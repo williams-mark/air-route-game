@@ -48,7 +48,7 @@ export function HubMoveCallout({ originId, destinationId, typeId, available, nee
       const what = buying === "openOutstation" ? "outstation" : "hub";
       return (
         <div className="rc-callout rc-callout-buying" role="alertdialog" aria-label={`Confirm ${what} at ${code}`}>
-          <p>Pay <b>{money(cost)}</b> now for a {what} at <b>{code}</b>? It stays if you cancel the route.</p>
+          <p>Separate purchase: pay <b>{money(cost)}</b> now for a {what} at <b>{code}</b>? It stays if you cancel the route draft.</p>
           <div className="rc-callout-acts">
             <button type="button" className="primary" onClick={() => run(buying, `${originId} is now one of your ${what}s.`)}>Pay {money(cost)}</button>
             <button type="button" onClick={() => setBuying(null)}>Back</button>
@@ -58,7 +58,7 @@ export function HubMoveCallout({ originId, destinationId, typeId, available, nee
     }
     return (
       <div className="rc-callout" role="group" aria-label={`${code} is not a hub`}>
-        <p title="Routes start from a hub or an outstation"><b>{code}</b> is not a base yet</p>
+        <p title="Routes start from a hub or an outstation. A base is bought on its own, outside the route draft."><b>{code}</b> is not a base yet · separate purchase</p>
         <div className="rc-callout-acts">
           <button type="button" className="primary" disabled={cash < stationCost} title={cash < stationCost ? "Not enough cash" : `${OUTSTATION_PARAMS.blockHoursPerWeek} block h/wk through ${code}`} onClick={() => setBuying("openOutstation")}>Open outstation for {money(stationCost)}</button>
           <button type="button" disabled={cash < hubCost} title={cash < hubCost ? "Not enough cash" : "No block-hour limit"} onClick={() => setBuying("unlockHub")}>Unlock hub for {money(hubCost)}</button>

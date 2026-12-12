@@ -42,8 +42,8 @@ export function RouteCreator() {
     <>
       <header className="rp-head rc-head">
         <h2 id="rp-title" tabIndex={-1} ref={titleRef}>New route</h2>
-        <span className="rc-pill" role="status" title="Paused sandbox: nothing is committed until Open route">
-          <IconPause size={13} />Sandbox
+        <span className="rc-pill" role="status" title="Paused. The route is a draft until Open route; opening a hub or outstation is a separate purchase, paid when you confirm it.">
+          <IconPause size={13} />Route draft
         </span>
         <button type="button" className="icon-btn sandbox-close" aria-label="Close sandbox and resume the clock" title="Close (Esc)" onClick={() => c.end()}><IconClose size={16} /></button>
       </header>

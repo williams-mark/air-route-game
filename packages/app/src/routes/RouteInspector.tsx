@@ -186,7 +186,7 @@ export function RouteInspector({ route }: { route: Route }) {
             </li></ul></div></div>
         )}
         {fareFloorText(report) && <div className="rp-warn" role="status"><b>Fare floor.</b> {fareFloorText(report)}</div>}
-        {fullRouteWarning(report, effTarget.text !== "off") && <div className="rp-warn" role="status"><b>{fullRouteWarning(report, effTarget.text !== "off")}</b></div>}
+        {fullRouteWarning(report, effTarget.text !== "off", fareLock) && <div className="rp-warn" role="status"><b>{fullRouteWarning(report, effTarget.text !== "off", fareLock)}</b></div>}
         {sched && sched.underSupplied > 0 && (
           <div className="rp-alert" role="status"><IconAlert size={16} /><div><b>Under-supplied: {sched.scheduledFrequency} of {route.weeklyFrequency} round trips a week can be flown</b>
             <ul><li>{catName ? `Not enough free aircraft in "${catName}" at ${route.origin} or ${route.destination}.` : "Not enough free aircraft of this type."} Order more, or lower the frequency.</li></ul></div></div>

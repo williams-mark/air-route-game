@@ -327,12 +327,24 @@ for (const theme of themes) {
       const unlockBox = p.getByRole("group", { name: "LAS is not a hub" });
       await unlockBox.waitFor({ timeout: 5000 });
       assert(await p.getByRole("button", { name: "Open route" }).isDisabled(), "Open route should be disabled before LAS has aircraft");
-      await unlockBox.getByRole("button", { name: /Unlock hub for \$/ }).click();
+      // Cash in the top bar ("$152.55M"; the hall look draws it with flaps, so wait for them to settle).
+      const cashM = async () => { await p.waitForTimeout(1500); const t = (await p.locator(".stat").filter({ has: p.locator(".k", { hasText: /^Cash$/ }) }).locator(".v").textContent()).replace(/\s/g, ""); return parseFloat(t.replace(/[^0-9.]/g, "")) * (t.includes("B") ? 1000 : t.includes("M") ? 1 : 1e-6); };
+      const unlockBtn = unlockBox.getByRole("button", { name: /Unlock hub for \$/ });
+      const costM = parseFloat((await unlockBtn.innerText()).replace(/[^0-9.]/g, "")) * ((await unlockBtn.innerText()).includes("M") ? 1 : 1e-3);
+      const cash0 = await cashM();
+      await unlockBtn.click();
       // The base is paid for at once, so the sandbox asks first and says it outlives Cancel.
       const confirmBox = p.getByRole("alertdialog", { name: "Confirm hub at LAS" });
       await confirmBox.waitFor({ timeout: 3000 });
-      assert(/stays if you cancel/.test(await confirmBox.innerText()), "the confirm step should say the hub stays after Cancel");
+      assert(/stays if you cancel/.test(await confirmBox.innerText()) && /Separate purchase/.test(await confirmBox.innerText()), "the confirm step should say the hub is a separate purchase that stays after Cancel");
+      // Backing out costs nothing.
+      await confirmBox.getByRole("button", { name: "Back" }).click();
+      assert(Math.abs((await cashM()) - cash0) < 0.006, "backing out of the hub purchase changed cash");
+      await unlockBtn.click();
       await confirmBox.getByRole("button", { name: /^Pay \$/ }).click();
+      // Paying charges the disclosed price once.
+      const paid = cash0 - (await cashM());
+      assert(Math.abs(paid - costM) < 0.011, `hub purchase charged ${paid.toFixed(2)}M, disclosed ${costM}M`);
       // Now a hub with nothing based there: the move control lists idle aircraft.
       const moveBox = p.getByRole("group", { name: "Move aircraft to LAS" });
       await moveBox.waitFor({ timeout: 5000 });

@@ -129,8 +129,12 @@ export function fareFloorText(rep: { evaluation: { loadFactor: number }; fareFlo
 export const FULL_ROUTE_WEEKS = 4;
 export const FULL_ROUTE_WARNING = "Route is full: raise fares or add frequency; set a target in Fare policy.";
 /** The warning text when the route has held >=98% load for 4+ weeks and has no fare target (own or from a policy); else null. */
-export function fullRouteWarning(rep: { fullWeeks?: number } | undefined, hasTarget: boolean): string | null {
-  return !hasTarget && (rep?.fullWeeks ?? 0) >= FULL_ROUTE_WEEKS ? FULL_ROUTE_WARNING : null;
+/** The same warning while the Board sets fares (regulated tutorial era): fares cannot move, so only capacity helps. */
+export const FULL_ROUTE_WARNING_REGULATED = "Route is full: add frequency or fly a bigger aircraft (the Board sets fares).";
+export function fullRouteWarning(rep: { fullWeeks?: number } | undefined, hasTarget: boolean, faresLocked = false): string | null {
+  if ((rep?.fullWeeks ?? 0) < FULL_ROUTE_WEEKS) return null;
+  if (faresLocked) return FULL_ROUTE_WARNING_REGULATED;
+  return hasTarget ? null : FULL_ROUTE_WARNING;
 }
 
 /** Load factor an opening fare is priced to clear at (the benchmark fare filled routes to 100% for weeks). */

@@ -317,3 +317,14 @@ describe("connectingText (route inspector Connecting line)", () => {
     expect(connectingText(0, 0, true, "available")).toMatch(/not flying/);
   });
 });
+
+describe("full-route warning", () => {
+  it("advises capacity, not fares, while the Board sets fares", async () => {
+    const { fullRouteWarning, FULL_ROUTE_WARNING, FULL_ROUTE_WARNING_REGULATED } = await import("./helpers");
+    expect(fullRouteWarning({ fullWeeks: 9 }, false)).toBe(FULL_ROUTE_WARNING);
+    expect(fullRouteWarning({ fullWeeks: 9 }, true)).toBeNull();
+    expect(fullRouteWarning({ fullWeeks: 9 }, false, true)).toBe(FULL_ROUTE_WARNING_REGULATED);
+    expect(FULL_ROUTE_WARNING_REGULATED).not.toMatch(/raise/i);
+    expect(fullRouteWarning({ fullWeeks: 0 }, false, true)).toBeNull();
+  });
+});
