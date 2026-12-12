@@ -53,7 +53,7 @@
 .start-map .hub { cursor: pointer; }
 .start-map .hub circle { fill: var(--airport-fill); stroke: var(--airport-stroke); }
 .start-map .hub .hit { fill: transparent; stroke: none; }
-.start-map .hub.hover circle:not(.hit), .start-map .hub:hover circle:not(.hit) { fill: var(--airport-hub); }
+.start-map .hub.hover circle:not(.hit) { fill: var(--airport-hub); }
 .start-map .hub.on circle { fill: var(--airport-hub); stroke: var(--airport-stroke); }
 .start-map .hub.on .ring { fill: none; stroke: var(--airport-hub); opacity: .6; }
 .start-map-zoom { display: flex; flex-wrap: wrap; gap: .3rem; }

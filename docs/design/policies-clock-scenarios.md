@@ -52,3 +52,16 @@ Not recommended: raising costs or difficulty to slow growth. That makes the game
 1. Amenities: four levers as above, or start with catering plus Wi-Fi only?
 2. Clock: build route ramp-up first? Has the earlier "never slow the clock for deliveries" view changed?
 3. Historical scenarios: fictional names on real history, or real names?
+
+## Owner answers (12 Dec 2026) and what was built
+1. Amenities: all of them, plus loyalty and co-brand cards. Built as a Service & loyalty page (Alt+[):
+   - Catering is the existing per-cabin service level (moved into a shared control, also on the Cabin page).
+   - Entertainment (none, streaming, seatback) and Wi-Fi (none, paid, free) are retrofitted 3 aircraft a week; cost and quality scale with the fitted share. Paid and free Wi-Fi share the hardware.
+   - Lounges open at hub airports only. Their value grows with the route's premium-seat share.
+   - Loyalty (none, miles, miles + elite tiers) adds quality everywhere and more on routes touching a hub, scaled by network size. It costs a fixed amount a day plus a share of ticket revenue.
+   - Co-brand cards (classic, premium, business) are deals with fictional banks: three seeded offers a year per product, trading a signing payment against the fee per cardholder. Cardholders grow toward a market sized from the airline's travellers, region (EU interchange cap from 2016) and tier. Deals run 5 years; cardholders stay if the deal is renewed. A deal needs a loyalty programme.
+   - Era gates are sourced (params.ts): seatback 1988, Wi-Fi 2008, frequent-flyer 1981, co-brand cards 1987. Streaming 2011 and every cost and effect size are ESTIMATES.
+   - Code: packages/sim/src/amenities (state in SimState.amenities, absent until first used, so old saves and tests are unchanged).
+   - Not yet: rivals have no amenities (they sit at neutral quality); no per-route amenity override.
+2. Clock: deliveries must not slow or pause the clock; speed 5 stays.
+3. Scenarios: fictional airline names in realistic situations (scenarios/catalog.ts).

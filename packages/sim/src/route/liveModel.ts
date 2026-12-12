@@ -1,4 +1,5 @@
 import type { Aircraft, AircraftType, Airport, CabinClass, Day, FarePolicy, Fares, Id, Route, ServiceLevel } from "@arg/contracts";
+import { amenityQualityOf, type AmenityQuality } from "../amenities/amenities";
 import { categoryBlockHours } from "../planner/categories";
 import { effectiveConnectionMarkdown, effectiveTargetLoadFactor, playerHubs } from "./farePolicy";
 import { assign, type AssignPrefs, type ScheduleResult } from "../fleet/scheduler";
@@ -43,6 +44,8 @@ export interface LiveModelInput {
   hubs?: readonly Id[];
   /** The airline's service level per cabin (WorldState.serviceLevels). Absent = standard. */
   serviceLevels?: Partial<Record<CabinClass, ServiceLevel>>;
+  /** The airline's amenities (amenities/amenities.ts amenityQualityOf). Absent = none. */
+  amenity?: AmenityQuality;
 }
 
 export interface LiveModelResult {
@@ -97,6 +100,7 @@ export function evaluateLiveRoutes(inp: LiveModelInput): LiveModelResult {
       rivalItineraries: a && b ? rivalItinerariesFor(inp.rivals, a, b, types) : undefined,
       competitors: a && b ? competitorItinerariesFor(inp.rivals, a, b, types, airports) : undefined,
       serviceLevels: inp.serviceLevels,
+      amenity: inp.amenity,
     };
     const weekAt = (r: Route) => (a && b ? simulateRouteWeek(r, airports, types, day, weekOpts) : null);
     let priced = route;
@@ -186,7 +190,7 @@ export function evaluateLiveRoutes(inp: LiveModelInput): LiveModelResult {
     const t = effectiveTargetLoadFactor(r, inp.farePolicies, airports, inp.hubs);
     if (t !== undefined) (loadCap ??= {})[r.id] = t;
   }
-  const net = evaluateNetwork({ loadCap, competitorsFor, connectionMarkdown: markdown, routes: pricedRoutes, airports, types, day, weeks, fleet: routeFleet, flights: routeFlights, operatedFraction: routeFraction, serviceLevels: inp.serviceLevels });
+  const net = evaluateNetwork({ loadCap, competitorsFor, connectionMarkdown: markdown, routes: pricedRoutes, airports, types, day, weeks, fleet: routeFleet, flights: routeFlights, operatedFraction: routeFraction, serviceLevels: inp.serviceLevels, amenity: inp.amenity });
   revenue += net.deltaRevenue / 7;
   routeCosts += net.deltaCosts / 7;
   for (const [id, evaluation] of Object.entries(net.evaluations)) {
@@ -289,6 +293,7 @@ function liveInput(state: SimState, day: Day, routes: readonly Route[], noise: (
     farePolicies: state.world.farePolicies,
     hubs: playerHubs(state),
     serviceLevels: state.world.serviceLevels,
+    amenity: amenityQualityOf(state),
     noise,
   };
 }

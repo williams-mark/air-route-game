@@ -26,6 +26,7 @@ import { applyRefit, type CabinCommand, type RefitResult } from "./cabin/refit";
 import { DEFAULT_SERVICE_LEVEL, SERVICE_LEVEL_NAME, SERVICE_LEVELS } from "./cabin/experience";
 import { CLASS_NAME } from "./cabin/rules";
 import { applyPlannerCommand, type PlannerOk } from "./planner/commands";
+import { applyAmenityCommand, type AmenityCommand, type AmenityResult } from "./amenities/amenities";
 import type { PlannerCommand } from "./planner/types";
 import { continueEndless } from "./campaign/campaign";
 
@@ -100,7 +101,8 @@ export type CommandErrorCode =
   | "unknown_category"
   | "invalid_category"
   | "already_outstation"
-  | "outstation_full";
+  | "outstation_full"
+  | "invalid_amenity";
 
 export interface CommandError {
   ok: false;
@@ -159,12 +161,13 @@ export type CampaignCommand = { kind: "continueEndless" };
 /** Open a route flown by an aircraft category (planner/categories.ts) instead of one type. `route.typeId` is the planning type. */
 export type CategoryRouteCommand = { kind: "openCategoryRoute"; route: Omit<Route, "id">; categoryId: Id };
 
-export type AnyCommand = Command | OfferCommand | CabinCommand | PlannerCommand | HubCommand | FinanceCommand | CampaignCommand | CategoryRouteCommand;
+export type AnyCommand = Command | OfferCommand | CabinCommand | PlannerCommand | HubCommand | FinanceCommand | CampaignCommand | CategoryRouteCommand | AmenityCommand;
 type OfferOk = Exclude<OfferResult, CommandError>;
 type FullResultMap = CommandResultMap & { acceptOffer: Extract<OfferOk, { kind: "acceptOffer" }>; dismissOffer: Extract<OfferOk, { kind: "dismissOffer" }>; refitAircraft: Extract<RefitResult, { ok: true }> }
   & { [K in PlannerCommand["kind"]]: Extract<PlannerOk, { kind: K }> }
   & { continueEndless: { ok: true; kind: "continueEndless" } }
-  & { openCategoryRoute: { ok: true; kind: "openCategoryRoute"; routeId: Id; route: Route; categoryId: Id; warnings: string[] } };
+  & { openCategoryRoute: { ok: true; kind: "openCategoryRoute"; routeId: Id; route: Route; categoryId: Id; warnings: string[] } }
+  & { [K in AmenityCommand["kind"]]: Extract<AmenityResult, { ok: true }> & { kind: K } };
 export type CommandResult<K extends AnyCommand["kind"] = AnyCommand["kind"]> = FullResultMap[K] | CommandError;
 export type ResultOf<C extends AnyCommand> = CommandResult<C["kind"]>;
 
@@ -672,6 +675,16 @@ function apply(state: SimState, cmd: AnyCommand): { state: SimState; result: Com
     }
     case "cancelOrder":
       return doCancelOrder(state, cmd.orderId);
+    case "setIfe":
+    case "setWifi":
+    case "setLounge":
+    case "setLoyalty":
+    case "signCardDeal":
+    case "endCardDeal": {
+      const r = applyAmenityCommand(state, cmd);
+      if (!r.result.ok) return { state, result: fail(r.result.error, r.result.message) };
+      return { state: r.notice ? pushEvents(r.state, [notice(r.state, r.notice)]) : r.state, result: r.result as CommandResult };
+    }
     case "continueEndless":
       return { state: continueEndless(state), result: { ok: true, kind: "continueEndless" } };
     case "sellAircraft":

@@ -1,3 +1,13 @@
+## claude/nifty-pasteur-xev7d3: owner batch of 12 Dec (categories, map start, amenities, scenarios, rivals, fonts)
+- Fonts: one type system (hub-board fonts) in both looks, form controls and map labels.
+- Rivals: airlines on every continent in every start year (South America and Africa were empty).
+- Categories by default: new games start with size-class categories; every order goes into a category (no "None"; "+ New category"); the route creator's "Fly with" defaults to the type's category.
+- Start screen: pick the home airport on a world map with continent zoom; the nearest dot to the click wins (London dots overlap). The list stays for keyboard use.
+- Scenarios: each has a fictional airline name and a realistic brief.
+- Service & loyalty page (Alt+[): catering, IFE, Wi-Fi, hub lounges, loyalty programme, co-brand cards with fictional banks. See docs/design/policies-clock-scenarios.md, "Owner answers". Amenity quality feeds the demand model; costs and card income go into daily finance.
+- Known gaps: rivals have no amenities; Offers-panel purchases of an uncovered type are not forced into a category; starting routes stay on their own type; the Categories panel still has a block-text hint.
+- Gate: desktop 25, data 87, sim 558, app 371; build OK.
+
 ## claude/nifty-pasteur-xev7d3: Scenarios page and design note (12 Dec 2026)
 - docs/design/policies-clock-scenarios.md: amenities (catering, IFE, Wi-Fi, lounges) as company policy; ways to cool the clock (route ramp-up recommended; auto-slow on events conflicts with the owner's earlier "never slow for deliveries" request); a Scenarios page and history-inspired airlines (needs a decision on real names and a sourced data lane). Open questions for the owner at the end.
 - Scenarios page (start screen, Scenarios): six starts from 1970 to 2018 (scenarios/catalog.ts), picture cards, and the chosen one's brief and goal. The goal is checked and shown at the campaign review. The scenario id is kept in saves (bridge extras). No new data: every start is an existing year, hub and difficulty.

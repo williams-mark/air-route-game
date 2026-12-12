@@ -14,6 +14,8 @@ import { homeHubOf } from "./fleet/hubs";
 import { diversityOf } from "./fleet/diversity";
 import { plannerPrefs } from "./planner/forecast";
 import { refreshCategoryRanking } from "./planner/rebalance";
+import { amenityQualityOf, stepAmenities } from "./amenities/amenities";
+import { defaultLayout, layoutSeats } from "./fleet/layout";
 import { evaluateNetwork } from "./route/network";
 import { pushEvents } from "./commands";
 import { playerHubs } from "./route/farePolicy";
@@ -26,6 +28,7 @@ import { rivalItinerariesFor, stepRivals } from "./rivals";
 import { DEFAULT_SIM_PARAMS, FARE_FLOOR_NOTICE_DAYS, FULL_ROUTE_LOAD_FACTOR, type AircraftMeta, type CheckKind, type RouteReport, type SimParams, type SimState } from "./state";
 
 export { makeRng };
+export * from "./amenities";
 export * from "./demand/market";
 export * from "./demand/metros";
 export * from "./demand/choice";
@@ -258,6 +261,7 @@ export function stepDay(state: WorldState | SimState): WorldState | SimState {
     previousReports: state.routeReports,
     // The airline's service setting per cabin: the forecasts (liveInput) already use it, so the daily run must too.
     serviceLevels: world.serviceLevels,
+    amenity: amenityQualityOf(state),
   });
   const { schedule, reports } = live;
   // Fare floor and "full route" bookkeeping on the reports (weekly values carried through the other days of the week).
@@ -346,10 +350,22 @@ export function stepDay(state: WorldState | SimState): WorldState | SimState {
   const interest = overdraftInterestUsd(world.cash);
   // World field: HQ, sales and other indirect costs as a share of revenue, like the rivals (finance/indirect.ts).
   const indirect = playerIndirectUsd(state, revenue);
-  const costs = routeCosts + fleetCost + interest + indirect;
-  const profit = revenue - costs;
+  // Amenities, loyalty and card deals (amenities/amenities.ts): a company-level cost line, and card fees and paid Wi-Fi as income.
+  const amen = stepAmenities(state, {
+    aircraft: fleet.filter((ac) => ac.status !== "delivery" && !retiredIds.has(ac.id)).map((ac) => {
+      const t = types.get(ac.typeId);
+      return { seats: ac.layout.sections.length > 0 || !t ? layoutSeats(ac.layout) : layoutSeats(defaultLayout(t)) };
+    }),
+    blockHours: Object.values(schedule.aircraft).reduce((s, l) => s + l.blockHoursPerWeek / 7, 0),
+    passengers: Object.values(reports).reduce((s, r) => s + r.evaluation.passengersPerWeek / 7, 0),
+    ticketRevenue: revenue,
+  });
+  if (amen) for (const n of amen.notices) say(n);
+  const costs = routeCosts + fleetCost + interest + indirect + (amen?.costUsd ?? 0);
+  const totalRevenue = revenue + (amen?.revenueUsd ?? 0);
+  const profit = totalRevenue - costs;
   const cash = world.cash + profit + cashAdjust;
-  const snapshot: FinanceSnapshot = { day, cash, revenue, costs, profit };
+  const snapshot: FinanceSnapshot = { day, cash, revenue: totalRevenue, costs, profit };
 
   const snapshots = state.snapshots.length >= params.snapshotHistory
     ? [...state.snapshots.slice(state.snapshots.length - params.snapshotHistory + 1), snapshot]
@@ -369,6 +385,7 @@ export function stepDay(state: WorldState | SimState): WorldState | SimState {
     routeReports: reports,
     events,
     fleetMeta: meta,
+    ...(amen ? { amenities: amen.amenities } : {}),
     // Absent until the overhead is first charged, so airlines inside the free type allowance keep a byte-identical state.
     ...(diversity.dailyUsd > 0 || state.diversity
       ? { diversity: { lastUsd: diversity.dailyUsd, totalUsd: (state.diversity?.totalUsd ?? 0) + diversity.dailyUsd } }

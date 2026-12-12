@@ -4,7 +4,7 @@ import { startScreenWanted } from "./save/saves";
 import { parseVolume } from "./ui/clickSound";
 
 export type Selection = { kind: "route" | "airport"; id: string } | null;
-export type ViewId = "map" | "routes" | "fleet" | "planner" | "orders" | "cabin" | "finance" | "rivals" | "settings" | "hubboard" | "hubs" | "farepolicy";
+export type ViewId = "map" | "routes" | "fleet" | "planner" | "orders" | "cabin" | "finance" | "rivals" | "settings" | "hubboard" | "hubs" | "farepolicy" | "service";
 /** Visual skin: "hall" = departure-hall signage and split-flap boards (default); "classic" = the original panels. */
 export type Skin = "hall" | "classic";
 export const UI_SCALES = [90, 100, 110, 125] as const;

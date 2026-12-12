@@ -7,6 +7,7 @@ import type { BankruptcyRecord, RivalsState } from "./rivals/types";
 import type { RouteConnecting } from "./route/network";
 import type { RouteExperience } from "./cabin/experience";
 import type { PlannerState } from "./planner/types";
+import type { AmenityState } from "./amenities/amenities";
 
 // ---------------------------------------------------------------------------
 // SimState: WorldState (from contracts) plus sim-internal state
@@ -242,6 +243,8 @@ export interface SimState {
   diversity?: DiversityState;
   /** Fleet-planner steering of the scheduler (pins, preferred types, spares). Absent = defaults. */
   planner?: PlannerState;
+  /** In-flight entertainment, Wi-Fi, lounges, loyalty and card deals (amenities/amenities.ts). Absent = none chosen. */
+  amenities?: AmenityState;
   /** Monotonic counters for ids: route, aircraft, order. */
   counters: { route: number; aircraft: number; order: number };
 }

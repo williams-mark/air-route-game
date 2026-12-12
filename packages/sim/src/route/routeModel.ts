@@ -12,6 +12,7 @@ import { benchmarkFareFor, outsideFor } from "../demand/fares";
 import { marketOnDay, SEGMENTS, segmentMap, type DayMarket, type MarketParams, DEFAULT_MARKET_PARAMS } from "../demand/market";
 import { distanceKm } from "../geo";
 import { cabinFillRatios, layoutEffects } from "../cabin/effects";
+import { amenityBonus, type AmenityQuality } from "../amenities/amenities";
 import { combineExperience, experienceFareMultipliers, experienceProfile, type RouteExperience } from "../cabin/experience";
 import { defaultLayout } from "../fleet/layout";
 import { rivalSizingMarket } from "./rivalSizing";
@@ -270,6 +271,8 @@ export interface RouteWeekOptions {
   competitors?: Itinerary[];
   /** The airline's service level per cabin (absent = standard). Drives the premium fare multipliers. */
   serviceLevels?: Partial<Record<CabinClass, ServiceLevel>>;
+  /** The airline's amenities (IFE, Wi-Fi, lounges, loyalty): added to the player itinerary's quality. Absent = none. */
+  amenity?: AmenityQuality;
 }
 
 /**
@@ -318,7 +321,9 @@ export function simulateRouteWeek(
   const groups = (feasibleAny ? usable : all.slice(0, 1)).map((x) => ({ ...x, share: feasibleAny ? x.g.share / shareSum : 1 }));
   const avgSeats = groups.reduce((s, x) => s + x.share * x.seats, 0);
   const speed = groups.reduce((s, x) => s + x.share * x.g.type.cruiseKmh, 0);
-  const quality = groups.reduce((s, x) => s + x.share * (x.fx ? x.fx.qualityIndex : 0.5), 0);
+  const premiumSeats = groups.reduce((s, x) => s + x.share * x.cabins.filter((c) => c.cls === "J" || c.cls === "F").reduce((t, c) => t + c.seats, 0), 0);
+  const quality = groups.reduce((s, x) => s + x.share * (x.fx ? x.fx.qualityIndex : 0.5), 0)
+    + amenityBonus(opts.amenity, a.id, b.id, dist, avgSeats > 0 ? premiumSeats / avgSeats : 0);
   const experience = combineExperience(groups.map((x) => ({
     weight: x.share,
     seats: Object.fromEntries(x.cabins.map((c) => [c.cls, c.seats])) as Partial<Record<CabinClass, number>>,
@@ -556,6 +561,8 @@ export interface HubConnectionInput {
   reservedSeats2?: number;
   /** The airline's service level per cabin (absent = standard). */
   serviceLevels?: Partial<Record<CabinClass, ServiceLevel>>;
+  /** The airline's amenities (see RouteWeekOptions.amenity). */
+  amenity?: AmenityQuality;
   /** World field: the competing itineraries in the through market (replace the synthetic rivals; see RouteWeekOptions.competitors). */
   competitors?: Itinerary[];
 }
@@ -651,7 +658,7 @@ export function evaluateHubConnection(input: HubConnectionInput): HubConnection 
     id: `player:${a.id}-${h.id}-${b.id}`,
     carrier: "player",
     fare: throughFare,
-    quality: 0.5,
+    quality: 0.5 + amenityBonus(input.amenity, a.id, b.id, dist),
     marketDistanceKm: dist,
     legs: [
       mk(`player:${leg1.id}`, a.id, h.id, d1, grp1, leg1, f1, left1),

@@ -1,4 +1,5 @@
 import type { Aircraft, AircraftType, Airport, CabinClass, Day, Id, Route, ServiceLevel } from "@arg/contracts";
+import type { AmenityQuality } from "../amenities/amenities";
 import { marketOnDay, pairMarket } from "../demand/market";
 import { benchmarkFareFor } from "../demand/fares";
 import { distanceKm } from "../geo";
@@ -67,6 +68,8 @@ export interface NetworkInput {
   connectionMarkdown?: Readonly<Record<Id, number | undefined>>;
   /** The airline's service level per cabin (absent = standard); passed to every cabin-dependent evaluation. */
   serviceLevels?: Readonly<Partial<Record<CabinClass, ServiceLevel>>>;
+  /** The airline's amenities, added to the quality of its through itineraries. */
+  amenity?: AmenityQuality;
   /**
    * Target load factor per route (fare policy or the route's own). Connecting passengers may fill a leg only up to this share of
    * its seats, as an airline's revenue management holds back seats (owner, 22 Nov 2026: a route with an 85% target must not sit at
@@ -283,6 +286,7 @@ export function evaluateNetwork(input: NetworkInput): NetworkResult {
       week1: input.weeks[c.r1.id], week2: input.weeks[c.r2.id],
       reservedSeats1: reserved[c.r1.id] ?? 0, reservedSeats2: reserved[c.r2.id] ?? 0,
       serviceLevels: input.serviceLevels,
+      amenity: input.amenity,
       competitors: input.competitorsFor?.(c.a, c.b),
     });
     if (!conn || conn.connectingPassengers < 0.5) continue;

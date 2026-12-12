@@ -34,6 +34,7 @@ const LAZY: Partial<Record<ViewId, ReturnType<typeof lazy>>> = {
   finance: lazy(() => import("./views/FinanceView")),
   hubs: lazy(() => import("./views/HubsView")),
   farepolicy: lazy(() => import("./views/FarePolicyView")),
+  service: lazy(() => import("./views/ServiceView")),
   hubboard: lazy(() => import("./views/HubBoardView")),
   rivals: lazy(() => import("./views/RivalsView")),
   settings: lazy(() => import("./views/SettingsView")),

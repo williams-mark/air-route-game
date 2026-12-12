@@ -419,6 +419,25 @@ for (const theme of themes) {
     await shot(page, theme, "cabin");
   });
 
+  await check(theme, "service and loyalty: options, hub lounge, card offers", async () => {
+    await nav(page, "Service & loyalty");
+    await heading(page, "Service & loyalty");
+    const loyalty = page.getByRole("group", { name: "Loyalty programme" });
+    await loyalty.getByRole("button", { name: "Miles", exact: true }).click();
+    assert((await loyalty.getByRole("button", { name: "Miles", exact: true }).getAttribute("aria-pressed")) === "true", "loyalty choice did not stick");
+    const lax = page.locator("#svc-lounges button", { hasText: "LAX" });
+    await lax.click();
+    assert((await lax.getAttribute("aria-pressed")) === "true", "LAX lounge did not open");
+    const cards = await page.locator("#svc-cards").innerText();
+    assert(/Sign|Banks bid/.test(cards), `card tile shows neither offers nor the wait reason: ${cards.slice(0, 120)}`);
+    await page.locator(".toast-x").evaluateAll((els) => els.forEach((e) => e.click()));
+    await shot(page, theme, "service");
+    // Undo, so later checks see the starting airline.
+    await lax.click();
+    await loyalty.getByRole("button", { name: "None", exact: true }).click();
+    await nav(page, "Map");
+  });
+
   // Modals (B09): Tab and Shift+Tab stay inside, the page behind is inert, focus returns to the opener.
   const trapCheck = async (name, openFn, openerSel, dialogName) => {
     await check(theme, `${name}: traps focus, inerts the background, returns focus to the opener`, async () => {
