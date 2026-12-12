@@ -31,6 +31,7 @@ export function ScenariosPage({ onBack, onStart }: { onBack: () => void; onStart
       </div>
       <div className="scn-detail" aria-live="polite">
         <div>
+          <p className="scn-airline">{pick.airline}</p>
           <p className="scn-brief">{pick.brief}</p>
           <p className="scn-goal"><span className="scn-goal-tag">Goal by {pick.year + pick.campaignYears}</span> {goalText(pick.goal)}</p>
         </div>

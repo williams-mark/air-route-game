@@ -22,6 +22,16 @@ describe("scenario catalog", () => {
     }, 60_000);
   }
   it("ids are unique", () => expect(new Set(SCENARIOS.map((s) => s.id)).size).toBe(SCENARIOS.length));
+  it("each scenario has its own fictional airline name, short enough for the top bar, unlike any rival's", () => {
+    expect(new Set(SCENARIOS.map((s) => s.airline)).size).toBe(SCENARIOS.length);
+    for (const s of SCENARIOS) {
+      expect(s.airline.length).toBeGreaterThan(3);
+      expect(s.airline.length).toBeLessThanOrEqual(40);
+      const sim = startingScenario(airports, aircraftTypes, s.seed, { hub: s.hub, startYear: s.year, presentYear: 2026, difficulty: s.difficulty, rivalField: "world" });
+      const rivals = (sim.rivals?.airlines ?? []).map((a) => a.name.toLowerCase());
+      expect(rivals).not.toContain(s.airline.toLowerCase());
+    }
+  }, 120_000);
 });
 
 describe("goalMet", () => {

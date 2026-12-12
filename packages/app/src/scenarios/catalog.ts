@@ -3,8 +3,9 @@ import type { CampaignReview } from "@arg/sim";
 /**
  * Scenarios (docs/design/policies-clock-scenarios.md, section 3). Each one is a start the sim already supports (year, hub,
  * difficulty, campaign length) plus a goal checked at the campaign review. No figures are invented here: the world, fleet and
- * rivals come from the sourced data and the normal starting scenario. History-inspired scenarios with real airlines wait for an
- * owner decision on names and a sourced data lane.
+ * rivals come from the sourced data and the normal starting scenario. Owner decision (Dec 2026): the player's airline in each
+ * scenario has a fictional name, in a realistic situation for its place and year. Names were checked against well-known real
+ * airlines; none is meant to stand for one.
  */
 export type ScenarioGoal =
   | { kind: "profitableYears"; years: number } // the last N full years of the campaign all profitable
@@ -15,7 +16,9 @@ export type ScenarioGoal =
 export interface Scenario {
   id: string;
   title: string;
-  /** One line, shown on the card. */
+  /** The player's airline: fictional, and plausible for the place and year. */
+  airline: string;
+  /** One or two short lines, shown under the cards. */
   brief: string;
   year: number;
   hub: string;
@@ -30,12 +33,12 @@ export interface Scenario {
 }
 
 export const SCENARIOS: readonly Scenario[] = [
-  { id: "jet-age", title: "The jumbo arrives", brief: "New York, 1970. The 747 is brand new and the Atlantic is waiting.", year: 1970, hub: "JFK", difficulty: "medium", campaignYears: 15, seed: 1970, picture: "B747-100", goal: { kind: "fleetRank", rank: 3 } },
-  { id: "deregulation", title: "Open skies", brief: "Chicago, 1979. Deregulation is law; build a hub before the others do.", year: 1979, hub: "ORD", difficulty: "medium", campaignYears: 12, seed: 1979, picture: "B727-200ADV", goal: { kind: "routeRank", rank: 1 } },
-  { id: "pacific", title: "Pacific gateway", brief: "Tokyo Haneda, 1988. Connect Asia to the world on long-range twins.", year: 1988, hub: "HND", difficulty: "medium", campaignYears: 15, seed: 1988, picture: "B767-300ER", goal: { kind: "profitableYears", years: 5 } },
-  { id: "crossroads", title: "Desert crossroads", brief: "Dubai, 2005. Put a small airport between every continent.", year: 2005, hub: "DXB", difficulty: "medium", campaignYears: 15, seed: 2005, picture: "B777-300ER", goal: { kind: "fleetRank", rank: 1 } },
-  { id: "pandemic", title: "Through the storm", brief: "London, 2018. A pandemic is coming; still be standing and profitable after it.", year: 2018, hub: "LHR", difficulty: "hard", campaignYears: 8, seed: 2018, picture: "A350-900", goal: { kind: "profitableYears", years: 2 }, pandemic: true },
-  { id: "upstart", title: "The upstart", brief: "Las Vegas, 2015. Small fleet, cheap seats, double the money.", year: 2015, hub: "LAS", difficulty: "easy", campaignYears: 10, seed: 2015, picture: "B737-800", goal: { kind: "cashMultiple", multiple: 2 } },
+  { id: "jet-age", title: "The jumbo arrives", airline: "Hudson Atlantic Airways", brief: "New York, 1970. The 747 has just entered service. Hudson Atlantic, a small East Coast carrier, has won rights across the Atlantic.", year: 1970, hub: "JFK", difficulty: "medium", campaignYears: 15, seed: 1970, picture: "B747-100", goal: { kind: "fleetRank", rank: 3 } },
+  { id: "deregulation", title: "Open skies", airline: "Lakefront Air", brief: "Chicago, 1979. Deregulation is law and Washington is letting go of route awards. Lakefront Air, a Midwest regional, can grow at last.", year: 1979, hub: "ORD", difficulty: "medium", campaignYears: 12, seed: 1979, picture: "B727-200ADV", goal: { kind: "routeRank", rank: 1 } },
+  { id: "pacific", title: "Pacific gateway", airline: "Kanto Pacific Airways", brief: "Tokyo, 1988. Japan now lets more than one airline fly abroad. Kanto Pacific, a domestic carrier, buys long-range twins.", year: 1988, hub: "HND", difficulty: "medium", campaignYears: 15, seed: 1988, picture: "B767-300ER", goal: { kind: "profitableYears", years: 5 } },
+  { id: "crossroads", title: "Desert crossroads", airline: "Dunes Air International", brief: "Dubai, 2005. The Gulf is building airports for the whole world. Dunes Air, a new carrier, wants to link every continent.", year: 2005, hub: "DXB", difficulty: "medium", campaignYears: 15, seed: 2005, picture: "B777-300ER", goal: { kind: "fleetRank", rank: 1 } },
+  { id: "pandemic", title: "Through the storm", airline: "Albion Skyways", brief: "London, 2018. Albion Skyways is a mid-size Heathrow carrier, two years before a pandemic. Be standing and profitable after it.", year: 2018, hub: "LHR", difficulty: "hard", campaignYears: 8, seed: 2018, picture: "A350-900", goal: { kind: "profitableYears", years: 2 }, pandemic: true },
+  { id: "upstart", title: "The upstart", airline: "Mojave Jet", brief: "Las Vegas, 2015. Mojave Jet is a start-up selling cheap seats to a city that never sleeps. Double the money.", year: 2015, hub: "LAS", difficulty: "easy", campaignYears: 10, seed: 2015, picture: "B737-800", goal: { kind: "cashMultiple", multiple: 2 } },
 ];
 
 export const scenarioById = (id: string | null | undefined): Scenario | undefined => SCENARIOS.find((s) => s.id === id);

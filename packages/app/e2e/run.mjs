@@ -571,6 +571,7 @@ for (const theme of themes) {
     await p2.locator(".scn-start").click();
     await p2.locator(".topbar .brand").waitFor({ timeout: 15000 });
     assert(/DXB/.test(await p2.locator(".brand").innerText()), "hub chip should say DXB");
+    assert(/Dunes Air International/.test(await p2.locator(".brand").innerText()), "the scenario airline name should show in the top bar");
     assert(/2005/.test(await p2.locator(".stat", { hasText: "Date" }).locator(".v").textContent()), "the game should start in 2005");
     assert(errs.length === 0, `page errors: ${errs[0]}`);
     await p2.close();

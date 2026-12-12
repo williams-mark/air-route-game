@@ -18,6 +18,7 @@
 .scn-hard { color: var(--neg); }
 .scn-detail { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .8rem 1rem; border-radius: 12px; background: var(--panel-2); }
 .scn-detail p { margin: 0; }
+.scn-airline { margin: 0 0 .15rem; font-size: .78rem; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
 .scn-brief { font-weight: 600; }
 .scn-goal { margin-top: .25rem !important; color: var(--text-dim); font-size: .9rem; }
 .scn-goal-tag { display: inline-block; padding: .05rem .45rem; margin-right: .3rem; border-radius: 999px; background: var(--accent); color: var(--panel); font-size: .75rem; font-weight: 600; }
