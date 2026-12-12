@@ -13,7 +13,8 @@ import { useOffersUi } from "../offers/store";
 import { CabinDialog } from "../cabin/CabinDialog";
 import { useCabinDrafts } from "../cabin/store";
 import { ownedHubChoices } from "../hubs/hubs";
-import { aircraftCategories, categoriesOf, seatSplit } from "../fleet/categories";
+import { adoptTypeCommand, aircraftCategories, categoriesOf, defaultCategoryFor, seatSplit, suggestCategoryName } from "../fleet/categories";
+import { MAX_CATEGORIES } from "@arg/sim";
 import type { FleetItem } from "../sim/bridge";
 import { cancelTerms, leaseBill, needsOrderConfirm, ORDER_LOCK_MS, orderFundingQuote, orderQuoteKey, parseQuantity, pendingBalanceUsd } from "./orderExposure";
 
@@ -24,7 +25,9 @@ export default function OrdersView() {
   const [openOrder, setOpenOrder] = useState<string | null>(null);
   // Category commands change the planner, not the fleet list: bump this to re-read them.
   const [catVersion, setCatVersion] = useState(0);
-  const [orderCat, setOrderCat] = useState<string>("none");
+  // Every order goes into a category (owner rule): an existing one, or a new one named here. null = the default for the type.
+  const [orderCat, setOrderCat] = useState<string | null>(null);
+  const [newCatName, setNewCatName] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState<string | null>(null);
   const tab = useOffersUi((s) => s.tab);
   const setTab = useOffersUi((s) => s.setTab);
@@ -78,7 +81,14 @@ export default function OrdersView() {
   const categories = useMemo(() => categoriesOf(simNow), [simNow, catVersion, day]); // eslint-disable-line react-hooks/exhaustive-deps
   const cats = useMemo(() => aircraftCategories(simNow), [simNow, catVersion, fleet, day]); // eslint-disable-line react-hooks/exhaustive-deps
   const catNames = new Map(categories.map((c) => [c.id, c.name]));
-  const orderCategory = categories.some((c) => c.id === orderCat) ? orderCat : "none";
+  const canCreate = categories.length < MAX_CATEGORIES;
+  const defaultCat = defaultCategoryFor(simNow, type);
+  const orderCategory = orderCat === "new" && canCreate ? "new" : orderCat && categories.some((c) => c.id === orderCat) ? orderCat : defaultCat?.id ?? (canCreate ? "new" : categories[0]?.id ?? "new");
+  const suggestedName = type ? suggestCategoryName(simNow, type, typeShortName(type)) : "";
+  const catName = (newCatName ?? suggestedName).trim().slice(0, 40);
+  const catNameError = orderCategory !== "new" ? null : !catName ? "Name the category" : categories.some((c) => c.name.toLowerCase() === catName.toLowerCase()) ? "Name taken" : null;
+  // A new type resets the choice to that type's own default category.
+  useEffect(() => { setOrderCat(null); setNewCatName(null); }, [type?.id]);
   // Double-click guard: after an order the button stays disabled until the quote changes or the lock runs out. Purchases and deposits over $10M
   // first show an inline confirm step, since the deposit cannot be refunded if the order is cancelled.
   const quoteKey = orderQuoteKey({ typeId: type?.id ?? "", count, financing, deliveryHubId });
@@ -95,17 +105,32 @@ export default function OrdersView() {
   }, [lockedKey]);
   const needsConfirm = needsOrderConfirm(financing, deposit);
   const place = () => {
-    if (!type || parsedQty === null || funding?.refusal || lockedKey !== null) return;
+    if (!type || parsedQty === null || funding?.refusal || catNameError || lockedKey !== null) return;
     const res = bridge.dispatch({ kind: "orderAircraft", typeId: type.id, count, layout: custom ?? { sections: [] }, financing, deliveryHubId });
     setConfirming(false);
     if (res && !res.ok) { push("alert", res.error.message); return; }
     setLockedKey(quoteKey);
-    // Ordering into a category: the new aircraft join it straight away (they are in the fleet, on order, from now on).
+    // Into the category: a new one is created with the type as an automatic type (unless another category already claims it);
+    // an existing one adopts the type when nobody claims it. Aircraft that would still land elsewhere are placed explicitly.
     let catNote = "";
     const newIds = res && res.ok && res.orderId ? bridge.getSim?.()?.orders.find((o) => o.id === res.orderId)?.aircraftIds ?? [] : [];
-    if (newIds.length > 0 && orderCategory !== "none") {
-      const c = bridge.dispatch({ kind: "setAircraftCategory", aircraftIds: newIds, categoryId: orderCategory });
-      if (c && !c.ok) push("alert", c.error.message); else { catNote = ` In "${catNames.get(orderCategory) ?? orderCategory}".`; setCatVersion((n) => n + 1); }
+    let catId = orderCategory;
+    if (orderCategory === "new") {
+      const claimed = Object.values(bridge.getSim?.()?.planner?.categories ?? {}).some((c) => c.autoTypeIds.includes(type.id));
+      const c = bridge.dispatch({ kind: "createCategory", name: catName, autoTypeIds: claimed ? [] : [type.id] });
+      if (c && !c.ok) { push("alert", c.error.message); catId = ""; } else if (c && c.ok && "categoryId" in c) catId = String(c.categoryId);
+    } else {
+      const adopt = adoptTypeCommand(bridge.getSim?.() ?? null, orderCategory, type.id);
+      if (adopt) bridge.dispatch(adopt);
+    }
+    if (catId) {
+      const now = aircraftCategories(bridge.getSim?.() ?? null);
+      const stray = newIds.filter((id) => now.get(id) !== catId);
+      const c = stray.length > 0 ? bridge.dispatch({ kind: "setAircraftCategory", aircraftIds: stray, categoryId: catId }) : null;
+      if (c && !c.ok) push("alert", c.error.message);
+      else catNote = ` In "${bridge.getSim?.()?.planner?.categories?.[catId]?.name ?? catName}".`;
+      setCatVersion((n) => n + 1);
+      setOrderCat(null); setNewCatName(null);
     }
     push("good", `Ordered ${count} ${typeShortName(type)} on ${financing}. ${financing === "purchase" ? "Deposit" : "Down payment"} ${formatMoney(deposit)} paid.${catNote}`);
   };
@@ -148,11 +173,15 @@ export default function OrdersView() {
           </div>
           <div className="rp-field">
             <label htmlFor="ord-cat">Category</label>
-            <select id="ord-cat" value={orderCategory} onChange={(e) => setOrderCat(e.target.value)} disabled={categories.length === 0}
-              title={categories.length === 0 ? "Make aircraft categories in Fleet" : undefined}>
-              <option value="none">None</option>
+            <select id="ord-cat" value={orderCategory} onChange={(e) => setOrderCat(e.target.value)} title="Routes are flown by a category: any of its aircraft may fly them">
               {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              {canCreate && <option value="new">+ New category</option>}
             </select>
+            {orderCategory === "new" && (
+              <input id="ord-cat-name" aria-label="New category name" maxLength={40} value={newCatName ?? suggestedName} placeholder={suggestedName}
+                aria-invalid={!!catNameError || undefined} onChange={(e) => setNewCatName(e.target.value)} />
+            )}
+            {catNameError && <div className="rp-err" role="alert">{catNameError}</div>}
           </div>
           <div className="rp-field">
             <label htmlFor="ord-layout">Cabin</label>
@@ -198,7 +227,7 @@ export default function OrdersView() {
               <button type="button" onClick={() => setConfirming(false)}>Back</button>
             </div>
           ) : (
-            <button type="submit" className="primary" disabled={!type || parsedQty === null || !!funding?.refusal || lockedKey !== null}>Place order</button>
+            <button type="submit" className="primary" disabled={!type || parsedQty === null || !!funding?.refusal || !!catNameError || lockedKey !== null}>Place order</button>
           )}
         </form>
       </section>

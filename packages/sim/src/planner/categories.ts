@@ -3,7 +3,7 @@
 // ends. Once a month the routes of each category are ranked by load factor, and the scheduler gives the highest-ranked routes
 // first pick, largest aircraft (by seats) first, so bigger aircraft drift to the fullest routes.
 // Pure; all state lives in `SimState.planner` (optional fields, so old saves load unchanged).
-import type { Aircraft, Day, Id } from "@arg/contracts";
+import type { Aircraft, AircraftType, Day, Id } from "@arg/contracts";
 import { layoutSeats } from "../fleet/layout";
 import { distanceKm } from "../geo";
 import { blockHours } from "../finance/ledger";
@@ -39,6 +39,43 @@ export function categoryOfAircraft(pl: PlannerState | undefined, fleet: readonly
     if (auto) out.set(ac.id, auto.id);
   }
   return out;
+}
+
+/** The category whose automatic types include `typeId` (first by id, as categoryOfAircraft picks it), if any. */
+export function categoryCovering(pl: PlannerState | undefined, typeId: Id): AircraftCategory | undefined {
+  return Object.values(pl?.categories ?? {}).sort((a, b) => (a.id < b.id ? -1 : 1)).find((c) => c.autoTypeIds.includes(typeId));
+}
+
+/** Seats at or under which a single-aisle type counts as regional (CRJ/E-Jet/ATR/Dash 8 sizes; the A220-100 and 737-600 sit just above). */
+export const REGIONAL_MAX_SEATS = 110;
+
+/** Size class a new category is named after: Regional, Narrowbody or Widebody. */
+export function sizeClassName(type: Pick<AircraftType, "widebody" | "maxSeats">): string {
+  return type.widebody ? "Widebody" : type.maxSeats <= REGIONAL_MAX_SEATS ? "Regional" : "Narrowbody";
+}
+
+/**
+ * Starting categories: one per size class present in the fleet, each listing the fleet's types of that class as automatic types,
+ * so every starting aircraft is in a category and new routes can be flown by a category from day one. Ids follow the class order
+ * (Regional, Narrowbody, Widebody). Membership alone does not change scheduling: only routes assigned to a category do.
+ */
+export function startCategories(fleet: readonly Pick<Aircraft, "typeId">[], types: ReadonlyMap<Id, Pick<AircraftType, "widebody" | "maxSeats">>): Pick<PlannerState, "categories" | "categorySeq"> {
+  const byClass = new Map<string, Id[]>();
+  for (const name of ["Regional", "Narrowbody", "Widebody"]) byClass.set(name, []);
+  for (const ac of fleet) {
+    const t = types.get(ac.typeId);
+    if (!t) continue;
+    const ids = byClass.get(sizeClassName(t))!;
+    if (!ids.includes(ac.typeId)) ids.push(ac.typeId);
+  }
+  const categories: Record<Id, AircraftCategory> = {};
+  let seq = 0;
+  for (const [name, ids] of byClass) {
+    if (ids.length === 0) continue;
+    seq++;
+    categories[`cat-${seq}`] = { id: `cat-${seq}`, name, autoTypeIds: ids };
+  }
+  return { categories, categorySeq: seq };
 }
 
 /** Aircraft ids of each category. */

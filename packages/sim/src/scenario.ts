@@ -17,6 +17,8 @@ import { startCampaign } from "./campaign/campaign";
 import { competitorItinerariesFor, createRivals, DIFFICULTY, type Difficulty } from "./rivals";
 import { simulateRouteWeek } from "./route/routeModel";
 import type { SimState } from "./state";
+import { startCategories } from "./planner/categories";
+import { EMPTY_PLANNER } from "./planner/types";
 
 /** Placeholder airline for the 2015 campaign. */
 export const STARTING_AIRLINE = "Skybridge Pacific";
@@ -65,6 +67,8 @@ export interface ScenarioOptions {
   campaignYears?: number | null;
   /** Scripted 2020-2023 pandemic demand shock (demand/pandemic.ts). Default: on only for games starting in 1990 or earlier (`pandemicEnabled`); true or false forces it. Stored in `SimState.params.pandemic`. */
   pandemic?: boolean;
+  /** Put the starting fleet in size-class categories (planner/categories startCategories) so new routes default to one. The app's new games do. */
+  categories?: boolean;
   /**
    * The player's own starting fleet (type id, count): brand-new aircraft, owned outright and delivered on day one, worth at most
    * `START_FLEET_BUDGET_USD` at list price. The game then starts with no routes. Absent = the standard fleet and routes.
@@ -327,6 +331,14 @@ function withDifficulty(sim: SimState, difficulty: Difficulty | undefined): SimS
 }
 
 export function startingScenario(airports: Airport[], aircraftTypes: AircraftType[], seed = 2015, options: ScenarioOptions = {}): SimState {
+  // New games in the app start with the fleet in size-class categories, so new routes default to a category (owner request, Dec 2026).
+  const sim = buildStart(airports, aircraftTypes, seed, options);
+  if (!options.categories) return sim;
+  const cats = startCategories(sim.world.fleet, new Map(aircraftTypes.map((t) => [t.id, t])));
+  return { ...sim, planner: { ...(sim.planner ?? EMPTY_PLANNER), ...cats } };
+}
+
+function buildStart(airports: Airport[], aircraftTypes: AircraftType[], seed: number, options: ScenarioOptions): SimState {
   const typeById = new Map(aircraftTypes.map((t) => [t.id, t]));
   const apById = new Map(airports.map((a) => [a.id, a]));
   const hubId = options.hub ?? DEFAULT_HUB;

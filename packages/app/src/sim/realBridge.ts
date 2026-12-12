@@ -127,7 +127,7 @@ export class RealSimBridge implements SimBridge {
 
   constructor(opts: RealBridgeOptions = {}) {
     this.opts = opts;
-    this.reset(opts.initial ?? startingScenario(dataAirports, dataTypes, opts.seed ?? 2015), opts.startPaused ? 0 : 1, true);
+    this.reset(opts.initial ?? startingScenario(dataAirports, dataTypes, opts.seed ?? 2015, { categories: true }), opts.startPaused ? 0 : 1, true);
   }
 
   /** (Re)initialise all bridge state around `sim`. Used by the constructor, newGame and loadGame. */
@@ -199,7 +199,7 @@ export class RealSimBridge implements SimBridge {
     // New games use the generated world field of rival airlines (sim rivals/world; owner design of 20 Nov 2026).
     options = { rivalField: "world", ...options };
     const { tutorial, scenario: scenarioId, ...scenario } = options;
-    this.reset(startingScenario(dataAirports, dataTypes, seed, scenario), 1, true);
+    this.reset(startingScenario(dataAirports, dataTypes, seed, { categories: true, ...scenario }), 1, true);
     if (tutorial || scenarioId) { this.tutorial = tutorial ?? null; this.scenario = scenarioId ?? null; this.snap = this.build(); this.emit(); }
   }
 

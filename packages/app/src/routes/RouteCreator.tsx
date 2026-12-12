@@ -6,7 +6,7 @@ import { AircraftPicker } from "../aircraft/AircraftPicker";
 import { rangeNote, routeBlock, usableRangeKm } from "../aircraft/availability";
 import { usePickerMemory } from "../aircraft/memory";
 import { categoryBlockHours, dayToDate, routeHourSummary } from "@arg/sim";
-import { categoriesOf } from "../fleet/categories";
+import { categoriesOf, defaultCategoryFor } from "../fleet/categories";
 import { ownedOrOrderedTypeIds } from "../fleet/typeTable";
 import { useUi } from "../store";
 import { bridge, useSim } from "../sim/useSim";
@@ -145,7 +145,11 @@ function PairSandbox({ originId, destinationId }: { originId: string; destinatio
   );
   useEffect(() => { if (!fareTouched && suggested) setFareTextRaw(faresToText(suggested)); }, [suggested, fareTouched]);
   const categories = useMemo(() => categoriesOf(sim), [sim?.planner]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [categoryId, setCategoryId] = useState<string>("");
+  // Routes default to a category (owner rule): the one the chosen type's aircraft are in. null = that default; "" = this type only.
+  const [catChoice, setCategoryId] = useState<string | null>(null);
+  useEffect(() => { setCategoryId(null); }, [typeId]);
+  const defaultCat = useMemo(() => defaultCategoryFor(sim, aircraftTypes.find((t) => t.id === typeId)), [sim?.planner, sim?.world.fleet, typeId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const categoryId = catChoice ?? defaultCat?.id ?? "";
   const category = categories.find((x) => x.id === categoryId);
   const livePrevAll = useMemo(() => (sim && typeId ? previewNewRoute(sim, dDraft, undefined, category?.id) : null), [dDraft, typeId, sim?.world.day, sim?.world.fleet, category?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // No aircraft could fly it today: keep the standalone "planned, not yet operating" projection (what it would earn once you have the aircraft) instead of an idle-route loss.
@@ -265,6 +269,15 @@ function PairSandbox({ originId, destinationId }: { originId: string; destinatio
                 block={(t) => routeBlock(t, a, b, year.year, ownedIds.has(t.id))} memoryKey="route" />
             </div>
           )}
+          {categories.length > 0 && (
+            <div className="rp-field" title={category ? `Any aircraft of "${category.name}" based at ${originId} or ${destinationId} may fly it; the type is used for planning` : undefined}>
+              <label htmlFor="rc-cat">Fly with</label>
+              <select id="rc-cat" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+                <option value="">This type only</option>
+                {categories.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+              </select>
+            </div>
+          )}
           <div className="rc-freqrow">
             <FrequencyField value={freq} onChange={setFreq} compact />
             {useBest && useBest.frequency !== freq ? (
@@ -305,7 +318,7 @@ function PairSandbox({ originId, destinationId }: { originId: string; destinatio
             suggestedTitle={suggested ? `Clears about ${Math.round(OPENING_FARE_LOAD_FACTOR * 100)}% load at ${sugKey.freq}/wk on your fleet` : undefined}
             onSuggested={() => { if (suggested) { setFareTouched(false); setFareTextRaw(faresToText(suggested)); } }} />
           <details className="rc-more">
-            <summary>Options{lf.ok && lf.value ? ` · LF ${lf.value}%` : ""}{category ? ` · ${category.name}` : ""}</summary>
+            <summary>Options{lf.ok && lf.value ? ` · LF ${lf.value}%` : ""}</summary>
             <div className="rc-more-body">
               <div className="rp-field" title="Fares adjust to hit this load factor. Blank = off.">
                 <label htmlFor="rc-lf">Target load</label>
@@ -315,15 +328,6 @@ function PairSandbox({ originId, destinationId }: { originId: string; destinatio
                   <span aria-hidden="true">%</span>
                 </div>
               </div>
-              {categories.length > 0 && (
-                <div className="rp-field" title={category ? `Any aircraft of "${category.name}" based at ${originId} or ${destinationId} may fly it; the type is used for planning` : undefined}>
-                  <label htmlFor="rc-cat">Fly with</label>
-                  <select id="rc-cat" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-                    <option value="">This aircraft type</option>
-                    {categories.map((x) => <option key={x.id} value={x.id}>Category: {x.name}</option>)}
-                  </select>
-                </div>
-              )}
             </div>
           </details>
         </section>
