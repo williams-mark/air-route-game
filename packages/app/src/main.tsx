@@ -16,8 +16,17 @@ import { useUi } from "./store";
 
 installClickSound(() => { const s = useUi.getState(); return { on: s.soundOn, volume: s.soundVolume }; });
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
+// The map draws airport labels into a WebGL glyph atlas once, so Inter must be loaded before the map mounts or the labels
+// keep the fallback font. Bundled faces load in milliseconds; the timeout only guards a browser that never settles.
+const fontsReady = Promise.race([
+  Promise.all(["600 14px Inter", "700 14px Inter", "700 14px 'JetBrains Mono'"].map((f) => document.fonts.load(f))),
+  new Promise((r) => setTimeout(r, 1500)),
+]).catch(() => undefined);
+
+void fontsReady.then(() =>
+  createRoot(document.getElementById("root")!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  ),
 );

@@ -18,9 +18,18 @@
   --distress-bg: #fdecee; --distress-line: #bf2036; --distress-text: #5c0f1b; --credit-bar: #0a6cb5; --credit-bar-warn: #b87400; --credit-bar-over: #bf2036;
   --sv-body: #e3e8ed; --sv-wing: #c4ced8; --sv-engine: #d3dae1; --sv-tail: #ffffff; --sv-line: #5d6c7b; --sv-window: #5d6c7b; --sv-prop: #5d6c7b;
 }
+/* One type system for both looks, taken from the hub board: Inter for words, JetBrains Mono for live numbers (bundled in main.tsx). */
+:root {
+  --font-ui: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
 * { box-sizing: border-box; }
+/* Form controls do not inherit the page font by default (browsers draw them in the system font). */
+input, select, textarea, button, optgroup { font-family: inherit; }
+/* Live figures read like the hub board in both looks. */
+table.data td.num { font-family: var(--font-mono); font-size: .84rem; }
 html, body, #root { height: 100%; }
-body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font-ui); font-feature-settings: "cv11", "ss01"; overflow: hidden; }
 .panel { background: var(--panel); padding: 16px; border-radius: 8px; }
 
 .map-root { position: absolute; inset: 0; }

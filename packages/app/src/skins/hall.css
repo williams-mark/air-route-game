@@ -8,8 +8,6 @@
 /* ---------- tokens ----------
  * Colours come from the classic blue palette in theme.css (light and dark); the skin only adds sign, flap and lamp tokens on top. */
 :root[data-skin="hall"] {
-  --font-ui: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --sign: var(--accent); --sign-ink: #ffffff;
   --flap-top: #1f4670; --flap-bot: #183a5e; --flap-seam: #0d2440; --flap-ink: #ffffff; --flap-pos: #8ff0b6; --flap-neg: #ffb4a8;
   --lamp-off: var(--line); --lamp-hi: #16a34a; --lamp-mid: #d99a0b; --lamp-lo: #dc2626;
@@ -20,7 +18,6 @@
   --lamp-hi: #4ade80; --lamp-mid: #fbbf24; --lamp-lo: #f87171;
 }
 
-:root[data-skin="hall"] body { font-family: var(--font-ui); font-feature-settings: "cv11", "ss01"; }
 
 /* ---------- shell: the sign band replaces the side rail ---------- */
 :root[data-skin="hall"] .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--topbar-h) auto auto minmax(0, 1fr); }
