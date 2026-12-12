@@ -2,6 +2,8 @@
 - docs/design/policies-clock-scenarios.md: amenities (catering, IFE, Wi-Fi, lounges) as company policy; ways to cool the clock (route ramp-up recommended; auto-slow on events conflicts with the owner's earlier "never slow for deliveries" request); a Scenarios page and history-inspired airlines (needs a decision on real names and a sourced data lane). Open questions for the owner at the end.
 - Scenarios page (start screen, Scenarios): six starts from 1970 to 2018 (scenarios/catalog.ts), picture cards, and the chosen one's brief and goal. The goal is checked and shown at the campaign review. The scenario id is kept in saves (bridge extras). No new data: every start is an existing year, hub and difficulty.
 - Tests: catalog (each start valid, picture in service that year, starts and runs a week), goal checks, save round trip; e2e "scenarios page" in both themes.
+- Text audit (4-5 sentence rule), measured in the browser on the hall skin: Orders 0 sentences (confirm step is one line: deposit, not refundable), Offers 0, Competitors 4, Cabin designer 2-4. No change needed; explanatory notes stay behind the (i) toggle.
+- Gate: desktop 25, data 87, sim 537, app 361; e2e 54/54 in both skins.
 
 ## claude/nifty-pasteur-xev7d3: playtest follow-ups, part 2 (12 Dec 2026)
 - One profit basis: before the first daily report, the routes list, inspector and editor all show the live model's estimate, marked "prelim."; the editor's "now" figure and its delta come from the same two numbers. The editor's frequency chart is shape-only once a live preview exists.
