@@ -13,16 +13,20 @@ import { bridge, useSim } from "../sim/useSim";
 import { routeCompetitors } from "../rivals/helpers";
 import { AirportField } from "./AirportField";
 import { FrequencyBars } from "./charts";
-import { FareFields, FrequencyField, Stat, useDebounced } from "./editor";
+import { FrequencyField, useDebounced } from "./editor";
+import { Chip, HoursGauge, Ring } from "./creatorParts";
+import { fareNote } from "../shell/inputNotes";
+import { IconClose, IconPause, IconPeople, IconPlane, IconStar, IconSwap } from "../shell/icons";
 import {
-  bestFrequency, bestType, eligibleTypes, faresToText, frequencySweep, marketFares, marketInfo, parseFares, projectRoute, rivalPresence, routeName, isWorldField,
+  bestFrequency, bestType, CABINS, eligibleTypes, fareHint, faresToText, frequencySweep, marketFares, marketInfo, parseFares, projectRoute, rivalPresence, routeName, isWorldField,
   openingFares, OPENING_FARE_LOAD_FACTOR, operatingMix, parseTargetLf, previewNewRoute, substitutionText, TARGET_LF_MESSAGE, validateRouteDraft, type RouteDraft,
 } from "./helpers";
 import { pct, usd, usdSigned } from "./fmt";
 import { useCreation, useToasts } from "./store";
 import { HubMoveCallout } from "./HubMoveCallout";
 
-const SEG_LABEL = { business: "Business", leisure: "Leisure", vfr: "Visiting family", budget: "Budget" } as const;
+const SEG_LABEL = { business: "Business", leisure: "Leisure", vfr: "Family", budget: "Budget" } as const;
+const SEG_LONG = { business: "Business travellers", leisure: "Leisure travellers", vfr: "Visiting friends and relatives", budget: "Budget travellers" } as const;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export function RouteCreator() {
@@ -36,27 +40,24 @@ export function RouteCreator() {
   const destination = c.destination ? airportById.get(c.destination) : undefined;
   return (
     <>
-      <div className="sandbox-banner" role="status"><b>Paused sandbox.</b> Nothing is committed until Open route.</div>
-      <header className="rp-head">
-        <div>
-          <h2 id="rp-title" tabIndex={-1} ref={titleRef}>New route</h2>
-          <p>Pick two airports on the map or type codes.</p>
-        </div>
-        <button type="button" className="sandbox-close" aria-label="Close sandbox and resume the clock" title="Close the sandbox (Esc) and restore the game speed" onClick={() => c.end()}>Close sandbox</button>
+      <header className="rp-head rc-head">
+        <h2 id="rp-title" tabIndex={-1} ref={titleRef}>New route</h2>
+        <span className="rc-pill" role="status" title="Paused sandbox: nothing is committed until Open route">
+          <IconPause size={13} />Sandbox
+        </span>
+        <button type="button" className="icon-btn sandbox-close" aria-label="Close sandbox and resume the clock" title="Close (Esc)" onClick={() => c.end()}><IconClose size={16} /></button>
       </header>
       <div className="rp-scroll">
         <div className="rp-pair">
           <AirportField label="From" value={c.origin} onChange={(id) => (id ? c.assign(id, "origin") : c.clear("origin"))} exclude={c.destination ? [c.destination] : []}
             picking={c.pick === "origin"} onPickMode={() => c.setPick("origin")} autoFocus={!c.origin} />
-          <button type="button" className="icon-btn rp-swap" aria-label="Swap origin and destination" title="Swap" disabled={!c.origin && !c.destination} onClick={c.swap}>{"⇅"}</button>
+          <button type="button" className="icon-btn rp-swap" aria-label="Swap origin and destination" title="Swap" disabled={!c.origin && !c.destination} onClick={c.swap}><IconSwap size={16} /></button>
           <AirportField label="To" value={c.destination} onChange={(id) => (id ? c.assign(id, "destination") : c.clear("destination"))} exclude={c.origin ? [c.origin] : []}
             picking={c.pick === "destination"} onPickMode={() => c.setPick("destination")} />
         </div>
         {origin && destination ? (
           <PairSandbox key={`${origin.id}-${destination.id}`} originId={origin.id} destinationId={destination.id} />
-        ) : (
-          <p className="rp-empty">Pick both ends to see the market and a projection.</p>
-        )}
+        ) : null}
       </div>
     </>
   );
@@ -210,21 +211,109 @@ function PairSandbox({ originId, destinationId }: { originId: string; destinatio
     : null;
   const footMsgs = [existingMsg, issueMsg, fareMsg, lfMsg, openError].filter((m): m is string => !!m);
   const mix = (Object.keys(market.shares) as Array<keyof typeof market.shares>);
+  const kRivals = real
+    ? [
+      ...real.nonstop.map((r) => ({ key: `n-${r.name}`, text: `${r.name} ${r.weeklyFrequency}/wk`, title: `${r.name}: ${r.weeklyFrequency}/wk nonstop on ${r.typeId}, ${usd(r.fareBand.low)}–${usd(r.fareBand.high)}` })),
+      ...(real.oneStop.length > 0 ? [{ key: "one", text: `${real.oneStop.length} one-stop`, title: real.oneStop.map((o) => `${o.name} via ${o.via} ${o.weeklyFrequency}/wk`).join("\n") }] : []),
+    ]
+    : rival.directFrequency > 0 || rival.oneStop
+      ? [{ key: "r", text: `${rival.directFrequency}/wk · ~${usd(rival.fare)}`, title: `Rivals: ${rival.directFrequency}/wk nonstop, about ${rival.directSeats} seats a flight, about ${usd(rival.fare)}${rival.oneStop ? `; one-stop about ${usd(rival.oneStopFare ?? 0)}` : ""}` }]
+      : [];
+  const partial = !!livePrev && !livePrev.ownershipIncluded && livePrev.operatedFraction > 0 && livePrev.operatedFraction < 1;
+  const profitLabel = settling ? "Updating" : `Profit / wk${hoursShort ? ` at ${achievable}/wk` : ""}`;
+  const showProfit = !!ev && !noFlights;
+  const lfVal = showProfit ? ev!.loadFactor : null;
   return (
     <>
+      <section className="rc-strip" aria-label="Market">
+        <div className="rc-arc" role="img" aria-label={`${a.id} to ${b.id}, ${Math.round(market.distanceKm).toLocaleString()} km`}>
+          <b>{a.id}</b>
+          <svg viewBox="0 0 120 30" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M4 26 Q60 -6 116 26" className="rc-arc-line" />
+            <circle cx="4" cy="26" r="3" className="rc-arc-dot" /><circle cx="116" cy="26" r="3" className="rc-arc-dot" />
+          </svg>
+          <b>{b.id}</b>
+          <span className="rc-arc-km">{Math.round(market.distanceKm).toLocaleString()} km</span>
+        </div>
+        <div className="rc-mkt" title="Passengers a week, one way">
+          <IconPeople size={18} /><b>{Math.round(market.weeklyOneWay).toLocaleString()}</b><span>/wk</span>
+        </div>
+        <div className="rc-mix">
+          <div className="seg-bar" role="img" aria-label={`Segment mix: ${mix.map((m) => `${SEG_LABEL[m]} ${pct(market.shares[m])}`).join(", ")}`}>
+            {mix.map((m) => <span key={m} className={`seg-${m}`} style={{ flexGrow: market.shares[m] }} title={`${SEG_LABEL[m]} ${pct(market.shares[m])}`} />)}
+          </div>
+          <ul className="seg-legend" aria-hidden="true">{mix.map((m) => <li key={m} title={SEG_LONG[m]}><i className={`seg-${m}`} />{SEG_LABEL[m]} {pct(market.shares[m])}</li>)}</ul>
+        </div>
+        <div className="rc-rivals" data-testid="rc-competitors" aria-label="Competitors">
+          <IconPlane size={16} />
+          {kRivals.length === 0 ? <span className="rc-tag none">No rivals</span> : kRivals.map((r) => <span key={r.key} className="rc-tag" title={r.title}>{r.text}</span>)}
+        </div>
+      </section>
+
       <div className="rc-body">
-        <section className="rc-sec rc-plan" aria-labelledby="rp-plan">
-          <h3 id="rp-plan">Plan</h3>
+        <section className="rc-sec rc-plan" aria-label="Plan">
           {ownedTypes.length === 0 ? (
-            <p className="rp-err" role="alert">No aircraft owned or on order. Order a type first.</p>
+            <Chip tone="alert" role="alert" title="Order a type first (Orders)">No aircraft owned or on order</Chip>
           ) : types.length === 0 ? (
-            <p className="rp-err" role="alert">No aircraft can fly this pair (range, runway or overwater).</p>
+            <Chip tone="alert" role="alert" title="Range, runway or overwater rules rule out every type">No aircraft can fly this pair</Chip>
           ) : (
-            <div className="rp-field">
-              <AircraftPicker label="Aircraft type" value={typeId} onChange={setTypeId} year={year.year} types={ownedTypes}
+            <div className="rp-field" title={`${types.filter((t) => t.available).length} of ${aircraftTypes.length} types fly this pair${selectedType ? `; ${rangeNote(selectedType)}, usable ${usableRangeKm(selectedType).toLocaleString()} km` : ""}`}>
+              <AircraftPicker label="Aircraft" value={typeId} onChange={setTypeId} year={year.year} types={ownedTypes}
                 block={(t) => routeBlock(t, a, b, year.year)} memoryKey="route" />
+            </div>
+          )}
+          <div className="rc-freqrow">
+            <FrequencyField value={freq} onChange={setFreq} compact />
+            {useBest && useBest.frequency !== freq ? (
+              <button type="button" className="rc-best" onClick={() => setFreq(useBest.frequency)} aria-label={`Use best: ${useBest.frequency}/wk (${usdSigned(useBest.profit)})`} title={`Best: ${useBest.frequency}/wk, ${usdSigned(useBest.profit)} a week`}>
+                <IconStar size={14} />{useBest.frequency}/wk
+              </button>
+            ) : best && best.frequency === freq ? (
+              <span className="rc-best on" title="This frequency is the best"><IconStar size={14} />Best</span>
+            ) : null}
+          </div>
+          {hours && <HoursGauge needed={hours.needed} free={hours.free} available={hours.available} where={`${originId}${category ? ` (${category.name})` : ""}`} />}
+          {sim && <HubMoveCallout originId={originId} destinationId={destinationId} typeId={typeId} available={hours?.available ?? 0} needed={hours?.needed ?? 0} free={hours?.free ?? 0} />}
+          {sweep.length > 0 && (
+            <div className="rc-chart" title={livePrev ? "Shape of profit by frequency (standalone model). Click a bar to pick it." : "Click a bar to pick it."}>
+              <FrequencyBars points={sweep} bestFreq={best?.frequency ?? null} current={hoursShort ? achievable : freq} onPick={setFreq} />
+            </div>
+          )}
+        </section>
+
+        <section className="rc-sec rc-result" aria-label="Projection">
+          <div className="rc-out" aria-live="polite" aria-busy={settling} title={`${MONTHS[year.month]} ${year.year}${livePrev ? ", on your fleet" : ", standalone model"}`}>
+            <div className="rc-profit">
+              <span className="k">{profitLabel}</span>
+              <span className={`big ${!showProfit ? "" : ev!.profit >= 0 ? "pos" : "neg"}`}>{showProfit ? usdSigned(ev!.profit) : "–"}</span>
+            </div>
+            <Ring value={lfVal} label="Load" tone={lfVal === null ? undefined : lfVal >= 0.75 ? "pos" : lfVal >= 0.55 ? "mid" : "neg"} title="Load factor" />
+            <Ring value={week && !noFlights ? week.snapshot.playerShare : null} label="Share" title="Your share of the market" />
+          </div>
+          <div className="rc-chips">
+            {capLine && <Chip tone="warn" role="status" title={capLine}>Capped at {achievable}/wk</Chip>}
+            {substituted && <Chip tone="info" role="status">{substituted}</Chip>}
+            {planned && <Chip tone="info" role="status" title="No free aircraft today; figures use the standalone model">Planned, not flying yet</Chip>}
+            {partial && <Chip tone="info" role="status" title="Your fleet can fly this share of the round trips">Fleet flies {Math.round(livePrev!.operatedFraction * 100)}%</Chip>}
+            {ev && !ev.feasible && <Chip tone="alert" role="alert" title={ev.infeasibleReasons.join("; ")}>{ev.infeasibleReasons[0] ?? "Not feasible"}</Chip>}
+          </div>
+          <FareStrip text={fareText} onChange={setFareText} km={market.distanceKm} from={a} to={b}
+            suggested={suggested && fareTouched && parsed?.Y !== suggested.Y ? suggested.Y : null}
+            suggestedTitle={suggested ? `Clears about ${Math.round(OPENING_FARE_LOAD_FACTOR * 100)}% load at ${sugKey.freq}/wk on your fleet` : undefined}
+            onSuggested={() => { if (suggested) { setFareTouched(false); setFareTextRaw(faresToText(suggested)); } }} />
+          <details className="rc-more">
+            <summary>Options{lf.ok && lf.value ? ` · LF ${lf.value}%` : ""}{category ? ` · ${category.name}` : ""}</summary>
+            <div className="rc-more-body">
+              <div className="rp-field" title="Fares adjust to hit this load factor. Blank = off.">
+                <label htmlFor="rc-lf">Target load</label>
+                <div className="rc-lf-in">
+                  <input id="rc-lf" type="number" inputMode="numeric" min={50} max={95} step={1} placeholder="off" value={lfText}
+                    aria-invalid={!lf.ok || undefined} onChange={(e) => setLfText(e.target.value)} />
+                  <span aria-hidden="true">%</span>
+                </div>
+              </div>
               {categories.length > 0 && (
-                <div className="rc-flywith">
+                <div className="rp-field" title={category ? `Any aircraft of "${category.name}" based at ${originId} or ${destinationId} may fly it; the type is used for planning` : undefined}>
                   <label htmlFor="rc-cat">Fly with</label>
                   <select id="rc-cat" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
                     <option value="">This aircraft type</option>
@@ -232,92 +321,12 @@ function PairSandbox({ originId, destinationId }: { originId: string; destinatio
                   </select>
                 </div>
               )}
-              {category && <div className="af-sub">Any aircraft of "{category.name}" based at {originId} or {destinationId} may fly it; the type above is used for planning.</div>}
-              <div className="af-sub">
-                {types.filter((t) => t.available).length} of {aircraftTypes.length} types fly this pair
-                {selectedType && <span title={rangeNote(selectedType)}>{`; usable ${usableRangeKm(selectedType).toLocaleString()} km`}</span>}
-              </div>
             </div>
-          )}
-          <div className="rc-grid2">
-            <FrequencyField value={freq} onChange={setFreq} compact />
-            <div className="rp-field">
-              <label htmlFor="rc-lf">Target load factor <span className="hint">%, blank = off</span></label>
-              <div className="rc-lf-in">
-                <input id="rc-lf" type="number" inputMode="numeric" min={50} max={95} step={1} placeholder="off" value={lfText}
-                  aria-invalid={!lf.ok || undefined} onChange={(e) => setLfText(e.target.value)} />
-                <span aria-hidden="true">%</span>
-              </div>
-              <div className="rc-hint">Fares adjust to hit this</div>
-            </div>
-          </div>
-          {hours && (
-            <div className="rc-hours" aria-live="polite">
-              <span>Needs <b>{hours.needed.toFixed(1)}</b> block h/wk</span>
-              <span>Free at {originId}{category ? ` in "${category.name}"` : ""}: <b className={hoursShort ? "neg" : undefined}>{Math.max(0, hours.free).toFixed(1)}</b> of {hours.available.toFixed(1)}</span>
-              {hoursShort && <span className="rp-err" role="alert">Short at {originId}: fewer flights or another aircraft.</span>}
-            </div>
-          )}
-          {capLine && <p className="rc-capline" role="status">{capLine}</p>}
-          {suggested && (
-            <div className="rc-hint" aria-live="polite">
-              Suggested economy fare {usd(suggested.Y)}: clears about {Math.round(OPENING_FARE_LOAD_FACTOR * 100)}% load at {sugKey.freq}/wk on your fleet.
-              {fareTouched && parsed?.Y !== suggested.Y && <> <button type="button" className="link-btn" onClick={() => { setFareTouched(false); setFareTextRaw(faresToText(suggested)); }}>Use suggestion</button></>}
-            </div>
-          )}
-          {sim && <HubMoveCallout originId={originId} destinationId={destinationId} typeId={typeId} available={hours?.available ?? 0} needed={hours?.needed ?? 0} free={hours?.free ?? 0} />}
-          <FareFields text={fareText} onChange={setFareText} km={market.distanceKm} from={a} to={b} compact />
-          {footMsgs.length > 0 && <div className="rc-msgs">{footMsgs.map((m) => <p key={m} className="rp-err" role="alert">{m}</p>)}</div>}
+          </details>
         </section>
-
-        <div className="rc-col">
-        <section className="rc-sec rc-market" aria-labelledby="rp-market">
-          <h3 id="rp-market">Market</h3>
-          <div className="rc-kpis">
-            <Stat label="Distance" value={`${Math.round(market.distanceKm).toLocaleString()} km`} />
-            <Stat label="Market / wk" value={`${Math.round(market.weeklyOneWay).toLocaleString()}`} sub="one way" />
-          </div>
-          <div className="seg-bar" role="img" aria-label={`Segment mix: ${mix.map((m) => `${SEG_LABEL[m]} ${pct(market.shares[m])}`).join(", ")}`}>
-            {mix.map((m) => <span key={m} className={`seg-${m}`} style={{ flexGrow: market.shares[m] }} />)}
-          </div>
-          <ul className="seg-legend">{mix.map((m) => <li key={m}><i className={`seg-${m}`} />{SEG_LABEL[m]} {pct(market.shares[m])}</li>)}</ul>
-          {real ? (
-            <p className="rc-note" data-testid="rc-competitors">
-              <b>Competitors:</b>{" "}
-              {real.nonstop.length === 0 ? "no nonstop" : real.nonstop.map((c) => `${c.name} ${c.weeklyFrequency}/wk ${c.typeId} ${usd(c.fareBand.low)}–${usd(c.fareBand.high)}`).join("; ")}
-              {real.oneStop.length === 0 ? "; no one-stop" : `; one-stop: ${real.oneStop.slice(0, 3).map((o) => `${o.name} via ${o.via} ${o.weeklyFrequency}/wk`).join(", ")}${real.oneStop.length > 3 ? ` +${real.oneStop.length - 3} more` : ""}`}.
-            </p>
-          ) : (
-            <p className="rc-note">
-              <b>Competitors:</b> {rival.directFrequency}/wk, ~{rival.directSeats} seats, ~{usd(rival.fare)}
-              {rival.oneStop ? `; one-stop ~${usd(rival.oneStopFare ?? 0)}` : "; no one-stop"}.
-            </p>
-          )}
-        </section>
-
-        <section className="rc-sec rc-proj" aria-labelledby="rp-proj">
-          <h3 id="rp-proj">Projection <span className="hint">{MONTHS[year.month]} {year.year}{livePrev ? ", your fleet" : ""}{hoursShort ? `, at ${achievable}/wk (capped from ${freq})` : ""}</span></h3>
-          {capLine && <p className="rc-note" role="status"><b>Capped to {achievable}/wk.</b> {hours!.needed.toFixed(1)} block h/wk needed for {freq}/wk, {Math.max(0, hours!.free).toFixed(1)} free.</p>}
-          {substituted && <p className="rc-note" role="status"><b>{substituted}.</b></p>}
-          {planned && <p className="rc-note" role="status"><b>Planned, not operating.</b> No free aircraft; standalone model.</p>}
-          {livePrev && !livePrev.ownershipIncluded && livePrev.operatedFraction > 0 && livePrev.operatedFraction < 1 && <p className="rc-note" role="status">Fleet can fly {Math.round(livePrev.operatedFraction * 100)}% of round trips.</p>}
-          <div className="rp-proj rc-proj-kpis" aria-live="polite" aria-busy={settling}>
-            <div><span className="k">{settling ? "Updating" : `${livePrev && !livePrev.ownershipIncluded ? "Route profit/wk" : "Profit/wk"}${hoursShort ? ` at ${achievable}/wk` : ""}`}</span><span className={`big ${!ev || noFlights ? "" : ev.profit >= 0 ? "pos" : "neg"}`}>{ev && !noFlights ? usdSigned(ev.profit) : "–"}</span></div>
-            <div><span className="k">Load factor</span><span className="big">{ev && !noFlights ? pct(ev.loadFactor) : "–"}</span></div>
-            <div><span className="k">Share</span><span className="big">{week && !noFlights ? pct(week.snapshot.playerShare) : "–"}</span></div>
-          </div>
-          {ev && !ev.feasible && <p className="rp-err" role="alert">{ev.infeasibleReasons.join("; ")}</p>}
-          {sweep.length > 0 && <FrequencyBars points={sweep} bestFreq={best?.frequency ?? null} current={hoursShort ? achievable : freq} onPick={setFreq} />}
-          {sweep.length > 0 && livePrev && <p className="rc-note">The chart shows the shape of profit by frequency on a standalone model; the headline and the button use your fleet and competitors.</p>}
-          <div className="rp-actions">
-            <button type="button" disabled={!useBest || useBest.frequency === freq} onClick={() => useBest && setFreq(useBest.frequency)}>
-              {useBest ? `Use best: ${useBest.frequency}/wk (${usdSigned(useBest.profit)})` : best ? "This frequency is already the best" : "No feasible frequency"}
-            </button>
-          </div>
-        </section>
-        </div>
       </div>
       <div className="rc-foot">
+        <div className="rc-msgs" aria-live="polite">{footMsgs.map((m) => <Chip key={m} tone="alert" role="alert">{m}</Chip>)}</div>
         <button type="button" onClick={() => end()}>Cancel</button>
         <button type="button" className="primary" disabled={!typeId || !parsed || !lf.ok || !!blockedReason} title={blockedReason ?? undefined} onClick={open}>Open route</button>
       </div>
@@ -325,3 +334,36 @@ function PairSandbox({ originId, destinationId }: { originId: string; destinatio
   );
 }
 
+const SHORT_CABIN: Record<CabinClass, string> = { F: "First", J: "Business", W: "Premium", Y: "Economy" };
+
+/** Four fare boxes in a row. Economy is required; the market fare sits under each box as a one-tap fill. */
+function FareStrip({ text, onChange, km, from, to, suggested, suggestedTitle, onSuggested }: {
+  text: Record<CabinClass, string>; onChange: (t: Record<CabinClass, string>) => void; km: number; from: Airport; to: Airport;
+  suggested: number | null; suggestedTitle?: string; onSuggested: () => void;
+}) {
+  return (
+    <fieldset className="rc-fares">
+      <legend>Fares <span className="hint">one way</span>{suggested !== null && <button type="button" className="rc-sugg" title={suggestedTitle} onClick={onSuggested}><IconStar size={12} />{usd(suggested)}</button>}</legend>
+      <div className="rc-fare-row">
+        {[...CABINS].reverse().map((c) => {
+          const hint = fareHint(km, c, from, to);
+          const note = fareNote(text[c]);
+          return (
+            <div className={`rc-fare cab-${c}`} key={c}>
+              <label htmlFor={`rc-fare-${c}`}>{SHORT_CABIN[c]}</label>
+              <div className="rp-fare-in">
+                <span aria-hidden="true">$</span>
+                <input id={`rc-fare-${c}`} type="number" inputMode="numeric" min={1} step={1} value={text[c]} placeholder={c === "Y" ? "req." : "–"}
+                  title={c === "Y" ? "Required" : "Optional; blank = not offered"} onChange={(e) => onChange({ ...text, [c]: e.target.value })} aria-invalid={note !== null || undefined} />
+              </div>
+              {note && <div className="rp-input-note" role="status">{note}</div>}
+              <button type="button" className="link-btn rp-hint" onClick={() => onChange({ ...text, [c]: String(hint) })} title="Use the market fare" aria-label={`Market ${SHORT_CABIN[c]} fare $${hint}`}>
+                mkt ${hint}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}

@@ -3,9 +3,9 @@ import type { Id } from "@arg/contracts";
 import { aircraftTypes, airportById } from "@arg/data";
 import { basesOf, COMMAND_PARAMS, OUTSTATION_PARAMS, typeCanServe, weeklyCapacityHours } from "@arg/sim";
 import { bridge, useSim } from "../sim/useSim";
-import { usd } from "./fmt";
 import { hubCallout, moveCandidates, type HubCalloutState, type MoveCandidate } from "./hubMove";
 import { useToasts } from "./store";
+import { formatMoney } from "../sim/format";
 
 /**
  * Explains why the origin cannot fly the draft (not a hub, no aircraft of the type based there, too few free block hours)
@@ -41,17 +41,19 @@ export function HubMoveCallout({ originId, destinationId, typeId, available, nee
     };
     return (
       <div className="rc-callout" role="group" aria-label={`${code} is not a hub`}>
-        <p><b>{code} is not one of your hubs or outstations.</b> Aircraft can only fly routes from one. An outstation allows {OUTSTATION_PARAMS.blockHoursPerWeek} block hours a week through {code}; a hub has no limit.</p>
-        <button type="button" className="primary" disabled={cash < stationCost} title={cash < stationCost ? "Not enough cash" : undefined} onClick={() => run("openOutstation", `${originId} is now one of your outstations.`)}>Open outstation for {usd(stationCost)}</button>{" "}
-        <button type="button" disabled={cash < hubCost} title={cash < hubCost ? "Not enough cash" : undefined} onClick={() => run("unlockHub", `${originId} is now one of your hubs.`)}>Unlock hub for {usd(hubCost)}</button>
+        <p title="Routes start from a hub or an outstation"><b>{code}</b> is not a base yet</p>
+        <div className="rc-callout-acts">
+          <button type="button" className="primary" disabled={cash < stationCost} title={cash < stationCost ? "Not enough cash" : `${OUTSTATION_PARAMS.blockHoursPerWeek} block h/wk through ${code}`} onClick={() => run("openOutstation", `${originId} is now one of your outstations.`)}>Open outstation for {formatMoney(stationCost).replace(".00", "")}</button>
+          <button type="button" disabled={cash < hubCost} title={cash < hubCost ? "Not enough cash" : "No block-hour limit"} onClick={() => run("unlockHub", `${originId} is now one of your hubs.`)}>Unlock hub for {formatMoney(hubCost).replace(".00", "")}</button>
+        </div>
       </div>
     );
   }
 
   const typeName = aircraftTypes.find((t) => t.id === state.typeId)?.name ?? state.typeId;
   const why = state.kind === "none_based"
-    ? <>No <b>{typeName}</b> is based at {code}, so the route has no block hours to fly with.</>
-    : <>{code} is <b>{state.shortBy.toFixed(1)} block h/wk</b> short for this frequency on the {typeName}.</>;
+    ? <>No <b>{typeName}</b> at {code}</>
+    : <>{code} is <b>{state.shortBy.toFixed(1)} h/wk</b> short</>;
   const eligible = rows.filter((r) => r.eligible);
   const unavailable = rows.filter((r) => !r.eligible);
   const chosen = eligible.filter((r) => picked.has(r.id));
@@ -70,10 +72,10 @@ export function HubMoveCallout({ originId, destinationId, typeId, available, nee
   };
   return (
     <div className="rc-callout" role="group" aria-label={`Move aircraft to ${code}`}>
-      <p>{why} {rows.length === 0 ? "" : `Move aircraft to ${code}; idle aircraft only.`}</p>
-      {rows.length === 0 ? <p className="hint">You have no aircraft at other hubs or outstations to move here. Lower the frequency, pick another aircraft type, or order more aircraft (Orders).</p> : (
+      <p title={rows.length === 0 ? undefined : "Only idle aircraft can move"}>{why}</p>
+      {rows.length === 0 ? <p className="hint" title="Lower the frequency, pick another type, or order aircraft (Orders)">Nothing to move here</p> : (
         <>
-          {eligible.length === 0 && <p className="hint">No idle aircraft that can fly {code} to {destinationId} is at another hub.</p>}
+          {eligible.length === 0 && <p className="hint" title={`No idle aircraft at another base can fly ${code} to ${destinationId}`}>No idle aircraft fit</p>}
           {eligible.length > 0 && (
             <ul className="rc-move-list">
               {eligible.map((r) => <MoveRow key={r.id} r={r} checked={picked.has(r.id)} onToggle={() => toggle(r.id)} />)}
@@ -81,7 +83,7 @@ export function HubMoveCallout({ originId, destinationId, typeId, available, nee
           )}
           {unavailable.length > 0 && (
             <details className="rc-move-more">
-              <summary>Show {unavailable.length} unavailable aircraft</summary>
+              <summary>{unavailable.length} unavailable</summary>
               <ul className="rc-move-list">
                 {unavailable.map((r) => <MoveRow key={r.id} r={r} checked={false} onToggle={() => undefined} />)}
               </ul>

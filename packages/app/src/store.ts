@@ -72,7 +72,7 @@ const initial: Theme = (() => {
     if (q === "light" || q === "dark") return q;
   } catch { /* ignore */ }
   const s = read("arg-theme");
-  return s === "light" || s === "dark" ? s : "dark";
+  return s === "light" || s === "dark" ? s : "light";
 })();
 const initialSkin: Skin = (() => {
   try {

@@ -290,3 +290,32 @@ kbd { font: inherit; font-size: .74rem; padding: .08rem .4rem; border: 1px solid
 .cat-chip input { margin: 0; }
 .fleet-hub-filter label + select + label { margin-left: .8rem; }
 .cat-new input { width: 100%; min-width: 0; box-sizing: border-box; }
+
+/* Orders: financing as split bars, the quote as one cash bar. Colours from theme.css variables only. */
+.fin-split { display: flex; gap: 2px; height: 1.15rem; border-radius: 4px; overflow: hidden; margin: .15rem 0; }
+.fin-split i { display: flex; align-items: center; justify-content: center; font-style: normal; font-size: .66rem; font-weight: 700; color: var(--text-dim); background: var(--line); white-space: nowrap; overflow: hidden; }
+.fin-split i.now { background: var(--accent); color: var(--panel); }
+.fin-split i.monthly { gap: 3px; padding: 0 4px; background: none; }
+.fin-split i.monthly u { flex: 1; height: 70%; background: var(--line); border-radius: 1px; }
+.fin-card .fin-amt b { font-size: 1.05rem; }
+.order-quote { grid-column: 1 / -1; max-width: 44rem; display: grid; gap: .45rem; }
+.oq-price { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+.oq-tag { font-size: .78rem; font-weight: 600; padding: .1rem .5rem; border: 1px solid var(--line); border-radius: 999px; color: var(--text-dim); }
+.oq-tag.pos { color: var(--pos); border-color: currentColor; }
+.oq-arrow { color: var(--text-dim); }
+.oq-net b { font-size: 1.2rem; }
+.oq-net { color: var(--text-dim); font-size: .82rem; }
+.oq-bar { display: flex; gap: 2px; height: .8rem; border-radius: 999px; overflow: hidden; background: var(--line); }
+.oq-bar span, .oq-legend i { background: var(--line); }
+.oq-bar .now, .oq-legend i.now { background: var(--accent); }
+.oq-bar .later, .oq-legend i.later { background: color-mix(in srgb, var(--accent) 45%, var(--panel)); }
+.oq-bar .owed, .oq-legend i.owed { background: var(--text-dim); }
+.oq-bar .left, .oq-legend i.left { background: color-mix(in srgb, var(--pos) 55%, var(--panel)); }
+.oq-bar .neg, .oq-legend i.neg { background: var(--neg); }
+.oq-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .2rem 1.1rem; font-size: .76rem; color: var(--text-dim); }
+.oq-legend i { display: inline-block; width: .6rem; height: .6rem; border-radius: 2px; margin-right: .35rem; }
+.oq-legend b { color: var(--text); font-variant-numeric: tabular-nums; margin-left: .2rem; }
+.oq-legend b.neg { color: var(--neg); }
+.order-form .cabin-head-row { display: flex; gap: .4rem; align-items: center; flex-wrap: nowrap; }
+.order-form .cabin-head-row select { flex: 1; min-width: 0; }
+.order-form .cabin-head-row button { flex: none; width: 2.2rem; padding: .35rem 0; }

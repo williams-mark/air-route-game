@@ -1,0 +1,42 @@
+import type { ReactNode } from "react";
+import { IconAlert, IconClock, IconInfo, IconWarn } from "../shell/icons";
+
+/** A donut gauge for a 0..1 value (load factor, market share). The label sits under it; the number sits inside. */
+export function Ring({ value, label, title, tone }: { value: number | null; label: string; title?: string; tone?: "pos" | "neg" | "mid" }) {
+  const r = 22, c = 2 * Math.PI * r;
+  const v = value === null ? 0 : Math.max(0, Math.min(1, value));
+  return (
+    <div className="rc-ring" title={title}>
+      <svg viewBox="0 0 56 56" aria-hidden="true">
+        <circle cx="28" cy="28" r={r} className="rc-ring-track" />
+        {value !== null && <circle cx="28" cy="28" r={r} className={`rc-ring-fill ${tone ?? ""}`} strokeDasharray={`${v * c} ${c}`} transform="rotate(-90 28 28)" />}
+      </svg>
+      <span className="rc-ring-v">{value === null ? "–" : `${Math.round(v * 100)}%`}</span>
+      <span className="k">{label}</span>
+    </div>
+  );
+}
+
+/** Block hours the draft needs against what is free at the origin: one bar, red when it does not fit. */
+export function HoursGauge({ needed, free, available, where, title }: { needed: number; free: number; available: number; where: string; title?: string }) {
+  const f = Math.max(0, free);
+  const scale = Math.max(needed, f, 1);
+  const short = needed > f + 1e-9;
+  return (
+    <div className={`rc-hours ${short ? "short" : ""}`} title={title ?? `${where}: ${needed.toFixed(1)} block h/wk needed, ${f.toFixed(1)} of ${available.toFixed(1)} free`}
+      role="img" aria-label={`Block hours at ${where}: ${needed.toFixed(1)} needed, ${f.toFixed(1)} free`}>
+      <IconClock size={15} />
+      <div className="rc-hours-bar">
+        <span className="free" style={{ width: `${(f / scale) * 100}%` }} />
+        <span className="need" style={{ width: `${(Math.min(needed, scale) / scale) * 100}%` }} />
+      </div>
+      <span className="rc-hours-v"><b>{needed.toFixed(0)}</b>/{f.toFixed(0)} h</span>
+    </div>
+  );
+}
+
+/** A one-line status chip. Detail goes in the tooltip, so the panel never shows a paragraph. */
+export function Chip({ tone, children, title, role }: { tone: "warn" | "alert" | "info"; children: ReactNode; title?: string; role?: "alert" | "status" }) {
+  const Icon = tone === "alert" ? IconAlert : tone === "warn" ? IconWarn : IconInfo;
+  return <p className={`rc-chip ${tone}`} title={title} role={role}><Icon size={14} /><span>{children}</span></p>;
+}
