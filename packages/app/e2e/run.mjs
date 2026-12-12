@@ -547,6 +547,26 @@ for (const theme of themes) {
     await p2.close();
   });
 
+  await check(theme, "scenarios page: pick a scenario, start it at its hub and year", async () => {
+    const p2 = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    const errs = [];
+    p2.on("pageerror", (e) => errs.push(e.message));
+    await p2.addInitScript(() => { try { localStorage.clear(); } catch {} });
+    await p2.goto(`${base}?theme=${theme}`);
+    await p2.getByTestId("open-scenarios").click();
+    await p2.getByRole("heading", { level: 1, name: "Scenarios" }).waitFor({ timeout: 15000 });
+    assert((await p2.locator(".scn-card").count()) >= 6, "scenario cards missing");
+    await p2.getByTestId("scenario-crossroads").click();
+    assert(/Dubai, 2005/.test(await p2.locator(".scn-detail").innerText()), "the chosen scenario's brief should show");
+    await shot(p2, theme, "scenarios");
+    await p2.locator(".scn-start").click();
+    await p2.locator(".topbar .brand").waitFor({ timeout: 15000 });
+    assert(/DXB/.test(await p2.locator(".brand").innerText()), "hub chip should say DXB");
+    assert(/2005/.test(await p2.locator(".stat", { hasText: "Date" }).locator(".v").textContent()), "the game should start in 2005");
+    assert(errs.length === 0, `page errors: ${errs[0]}`);
+    await p2.close();
+  });
+
   await check(theme, "no console errors or page errors during the whole run", async () => {
     // WebGL/SwiftShader GPU stall warnings are logged as errors by Chromium in some builds; list them but fail on anything else.
     const real = problems.filter((p) => !/GPU stall|swiftshader|WebGL: INVALID_|GL Driver Message/i.test(p));

@@ -47,6 +47,8 @@ export interface BridgeExtras {
   tutorial?: TutorialState;
   /** Cabin designs saved for new orders, per aircraft type id (cabin/store.ts). Absent in older saves. */
   orderLayouts?: Record<string, CabinLayout>;
+  /** Scenario this campaign was started from (scenarios/catalog.ts). Absent for free games and in older saves. */
+  scenario?: string;
 }
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -64,6 +66,7 @@ export function validateExtras(x: unknown): string[] {
     || e.cooldown.some((c) => !Array.isArray(c) || c.length !== 2) || e.status.some((c) => !Array.isArray(c) || c.length !== 2)) out.push("the saved decision engine is damaged");
   if (typeof x.lowCash !== "boolean") out.push("the low-cash flag is invalid");
   if (x.orderLayouts !== undefined && (!isObj(x.orderLayouts) || Object.values(x.orderLayouts).some((l) => !isObj(l)))) out.push("the saved cabin designs are damaged");
+  if (x.scenario !== undefined && typeof x.scenario !== "string") out.push("the saved scenario is invalid");
   const tut = tutorialProblem(x.tutorial);
   if (tut) out.push(tut);
   return out;
@@ -112,6 +115,7 @@ export class RealSimBridge implements SimBridge {
   private ledger: DayRecord[] = [];
   /** Tutorial mode (null outside it). Kept beside the sim like the feed: it is game mode, not simulation. */
   private tutorial: TutorialState | null = null;
+  private scenario: string | null = null;
   private pending: PendingDecision[] = [];
   private engine = new DecisionEngine();
   /** No notice or delivery pauses the clock (the owner removed those pauses). */
@@ -130,12 +134,12 @@ export class RealSimBridge implements SimBridge {
   private reset(sim: SimState, speed: Speed, welcome: boolean, extras?: BridgeExtras): void {
     this.sim = sim;
     this.notices = []; this.lastOverdrawnAlert = -Infinity; this.nextNotice = 1; this.ledger = []; this.pending = []; this.engine = new DecisionEngine();
-    this.lowCash = false; this.offersOf = null; this.viewOf = null; this.rivalsOf = null; this.tutorial = null;
+    this.lowCash = false; this.offersOf = null; this.viewOf = null; this.rivalsOf = null; this.tutorial = null; this.scenario = null;
     this.clock = createClock({ startDay: this.sim.world.day, speed: this.frozen() ? 0 : speed, maxDtMs: this.opts.maxDtMs ?? 500 });
     this.sim = { ...this.sim, speed: this.clock.speed };
     if (extras) {
       this.notices = extras.notices; this.nextNotice = extras.nextNotice; this.ledger = extras.ledger; this.pending = extras.pending;
-      this.engine = DecisionEngine.fromJSON(extras.engine); this.lowCash = extras.lowCash; this.tutorial = extras.tutorial ?? null;
+      this.engine = DecisionEngine.fromJSON(extras.engine); this.lowCash = extras.lowCash; this.tutorial = extras.tutorial ?? null; this.scenario = extras.scenario ?? null;
     }
     // Saved cabin designs belong to the campaign: a new game starts without any, a loaded one gets its own back.
     useCabinDrafts.setState({ orderLayouts: extras?.orderLayouts ?? {} });
@@ -151,7 +155,7 @@ export class RealSimBridge implements SimBridge {
     const { state } = drainEvents(this.sim); // keep queued events out of the file; they are already shown in the feed
     return makeSave<BridgeExtras>({ ...state, pendingEvents: [], events: [] }, {
       appVersion: APP_VERSION,
-      extras: { notices: this.notices, nextNotice: this.nextNotice, ledger: this.ledger, pending: this.pending, engine: this.engine.toJSON(), lowCash: this.lowCash, ...(this.tutorial ? { tutorial: this.tutorial } : {}), orderLayouts: useCabinDrafts.getState().orderLayouts },
+      extras: { notices: this.notices, nextNotice: this.nextNotice, ledger: this.ledger, pending: this.pending, engine: this.engine.toJSON(), lowCash: this.lowCash, ...(this.tutorial ? { tutorial: this.tutorial } : {}), ...(this.scenario ? { scenario: this.scenario } : {}), orderLayouts: useCabinDrafts.getState().orderLayouts },
     });
   }
 
@@ -180,7 +184,7 @@ export class RealSimBridge implements SimBridge {
 
   private static readonly FIELDS = [
     "sim", "clock", "snap", "notices", "nextNotice", "ledger", "pending", "engine", "lowCash",
-    "offersOf", "offersCache", "viewOf", "rivalsOf", "rivalsCache", "tutorial",
+    "offersOf", "offersCache", "viewOf", "rivalsOf", "rivalsCache", "tutorial", "scenario",
   ] as const;
   private captureFields(): Record<string, unknown> {
     const self = this as unknown as Record<string, unknown>;
@@ -191,12 +195,12 @@ export class RealSimBridge implements SimBridge {
   }
 
   /** Start a fresh game with `seed`, optionally at another home airport and under another airline name (see sim `startingScenario`). */
-  newGame(seed: number, options: { hub?: string; name?: string; startYear?: number; presentYear?: number; campaignYears?: number | null; startFleet?: ReadonlyArray<readonly [string, number]>; rivalField?: "classic" | "world"; difficulty?: "easy" | "medium" | "hard"; tutorial?: TutorialState } = {}): void {
+  newGame(seed: number, options: { hub?: string; name?: string; startYear?: number; presentYear?: number; campaignYears?: number | null; startFleet?: ReadonlyArray<readonly [string, number]>; rivalField?: "classic" | "world"; difficulty?: "easy" | "medium" | "hard"; pandemic?: boolean; tutorial?: TutorialState; scenario?: string } = {}): void {
     // New games use the generated world field of rival airlines (sim rivals/world; owner design of 20 Nov 2026).
     options = { rivalField: "world", ...options };
-    const { tutorial, ...scenario } = options;
+    const { tutorial, scenario: scenarioId, ...scenario } = options;
     this.reset(startingScenario(dataAirports, dataTypes, seed, scenario), 1, true);
-    if (tutorial) { this.tutorial = tutorial; this.snap = this.build(); this.emit(); }
+    if (tutorial || scenarioId) { this.tutorial = tutorial ?? null; this.scenario = scenarioId ?? null; this.snap = this.build(); this.emit(); }
   }
 
   // --- Tutorial ------------------------------------------------------------
@@ -403,6 +407,7 @@ export class RealSimBridge implements SimBridge {
       review: this.reviewView(),
       diversity: fleetDiversity(sim),
       tutorial: this.tutorial,
+      scenario: this.scenario,
     };
   }
 

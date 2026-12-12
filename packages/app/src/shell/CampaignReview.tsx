@@ -6,6 +6,8 @@ import { useUi } from "../store";
 import { useToasts } from "../routes/store";
 import { saveToSlot } from "../save/saves";
 import { Modal } from "./Modal";
+import { DIFFICULTY } from "@arg/sim";
+import { goalMet, goalText, scenarioById } from "../scenarios/catalog";
 import "./campaign.css";
 
 const pct = (x: number | null) => (x === null ? "no routes" : `${(x * 100).toFixed(1)}%`);
@@ -25,6 +27,8 @@ export function CampaignReviewCard() {
   const r = sim.review;
   if (!r) return null;
   const sc = r.score;
+  const scenario = scenarioById(sim.scenario);
+  const met = scenario ? goalMet(scenario.goal, r, DIFFICULTY[scenario.difficulty].startingCashUsd) : false;
 
   const keepPlaying = async () => {
     setBusy(true);
@@ -47,6 +51,12 @@ export function CampaignReviewCard() {
           <span className="review-mult">{multipleText(sc.multiple)} start</span>
         </div>
       </div>
+
+      {scenario && (
+        <p className={`review-goal ${met ? "met" : "missed"}`} data-testid="scenario-goal">
+          <strong>{scenario.title}: goal {met ? "met" : "missed"}.</strong> {goalText(scenario.goal)}
+        </p>
+      )}
 
       <section className="review-score" aria-label="Score">
         <h2>Final equity {signed(sc.equityUsd)}</h2>

@@ -5,6 +5,8 @@ import { DIFFICULTY, earliestStartYear, hubCandidates, startFleetError, startYea
 import { StartFleet, prunePicks, type FleetPick } from "./StartFleet";
 import { countryName } from "../routes/geoNames";
 import { hubsByContinent, START_HUB_COUNT } from "./startHubs";
+import { ScenariosPage } from "../scenarios/ScenariosPage";
+import { goalText, type Scenario } from "../scenarios/catalog";
 import { bridge } from "../sim/useSim";
 import { formatDate, formatMoney } from "../sim/format";
 import { useUi } from "../store";
@@ -155,6 +157,18 @@ export function StartScreen() {
   const begin = (o: Outcome) => { setMsg(o); if (o.ok) { freshStart(); setStart(false); setDialog(null); push("good", o.message); } };
   const parsed = parseSeed(seed);
   const [slotBusy, setSlotBusy] = useState(false);
+  const [scenarios, setScenarios] = useState(false);
+  const startScenario = (sc: Scenario) => {
+    bridge.newGame?.(sc.seed, { hub: sc.hub, startYear: sc.year, presentYear, campaignYears: sc.campaignYears, difficulty: sc.difficulty, scenario: sc.id, ...(sc.pandemic ? { pandemic: true } : {}) });
+    bridge.setSpeed(0);
+    begin({ ok: true, message: `${sc.title}: ${goalText(sc.goal)} Paused: press Space to start.` });
+    useUi.setState({ briefing: true });
+  };
+  if (scenarios) return (
+    <Modal label="Scenarios" scrimClassName="start" className="start-card scenarios-open" initialFocus='.scn-card[aria-checked="true"]' closeOnEscape={false} closeOnBackdrop={false} onClose={() => undefined}>
+      <ScenariosPage onBack={() => setScenarios(false)} onStart={startScenario} />
+    </Modal>
+  );
   return (
     <Modal label="Start screen" scrimClassName="start" className="start-card" initialFocus="#start-seed" closeOnEscape={false} closeOnBackdrop={false} onClose={() => undefined}>
       <>
@@ -177,6 +191,10 @@ export function StartScreen() {
             <span>Learn the game step by step. The government awards your routes until the Airline Deregulation Act; then the skies open.</span>
           </button>
         )}
+        <button type="button" className="start-scenarios" data-testid="open-scenarios" onClick={() => setScenarios(true)}>
+          <strong>Scenarios</strong>
+          <span>Six starts from 1970 to 2018, each with a goal.</span>
+        </button>
         <form className="start-new" onSubmit={(e) => { e.preventDefault(); if (parsed === null) { setMsg({ ok: false, message: "Seed must be a whole number from 0 to 999999999." }); return; } if (yearErr) { setMsg({ ok: false, message: yearErr }); return; } if (fleetErr) { setMsg({ ok: false, message: fleetErr }); return; } bridge.newGame?.(parsed, { hub, name: airline, startYear: yearNum, presentYear, campaignYears: campaign === "endless" ? null : Number(campaign), difficulty, ...(fleetMode === "custom" ? { startFleet: shownPicks } : {}) }); bridge.setSpeed(0); begin({ ok: true, message: `New game (${difficulty}), seed ${parsed}, ${yearNum}, ${airline.trim() || STARTING_AIRLINE} at ${hub}. Paused: press Space to start.` }); useUi.setState({ briefing: true }); }}>
           <label htmlFor="start-airline">Airline name</label>
           <input id="start-airline" className="wide" maxLength={40} value={airline} placeholder={STARTING_AIRLINE} onChange={(e) => setAirline(e.target.value)} />

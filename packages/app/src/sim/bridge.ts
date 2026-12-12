@@ -107,6 +107,8 @@ export interface SimSnapshot {
   diversity?: FleetDiversity;
   /** Tutorial mode progress (real sim only; null or absent outside the tutorial). */
   tutorial?: TutorialState | null;
+  /** Scenario id the campaign started from (scenarios/catalog.ts; real sim only; null for free games). */
+  scenario?: string | null;
 }
 
 /** Outcome of a command. Bridges that cannot report an outcome return nothing, which the UI treats as accepted. */
@@ -125,7 +127,7 @@ export interface SimBridge {
   /** Save/load support (real bridge only). */
   serialize?(): SaveFile;
   loadGame?(save: SaveFile): void;
-  newGame?(seed: number, options?: { hub?: string; name?: string; startYear?: number; presentYear?: number; campaignYears?: number | null; startFleet?: ReadonlyArray<readonly [string, number]>; difficulty?: "easy" | "medium" | "hard"; tutorial?: TutorialState }): void;
+  newGame?(seed: number, options?: { hub?: string; name?: string; startYear?: number; presentYear?: number; campaignYears?: number | null; startFleet?: ReadonlyArray<readonly [string, number]>; difficulty?: "easy" | "medium" | "hard"; pandemic?: boolean; tutorial?: TutorialState; scenario?: string }): void;
   /** Tutorial mode (real bridge only). */
   setTutorial?(t: TutorialState | null): void;
 }

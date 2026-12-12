@@ -48,6 +48,20 @@ describe("save / load", () => {
     expect(useCabinDrafts.getState().orderLayouts[type.id]).toEqual(layout);
   });
 
+  it("keeps the scenario a campaign started from across save and load; a free game has none", async () => {
+    const a = mk();
+    a.newGame?.(1970, { hub: "JFK", startYear: 1970, presentYear: 2026, campaignYears: 15, difficulty: "medium", scenario: "jet-age" });
+    expect(a.getState().scenario).toBe("jet-age");
+    const store = new MemoryStore();
+    expect((await saveToSlot(a, "4", store)).ok).toBe(true);
+    const b = mk(999);
+    expect(b.getState().scenario ?? null).toBeNull();
+    expect((await loadFromSlot(b, "4", store)).ok).toBe(true);
+    expect(b.getState().scenario).toBe("jet-age");
+    b.newGame?.(5, { hub: "LAX" });
+    expect(b.getState().scenario).toBeNull();
+  }, 60_000);
+
   it("reports friendly errors for bad files and empty slots", async () => {
     const b = mk();
     expect(loadText(b, "nope")).toMatchObject({ ok: false });
