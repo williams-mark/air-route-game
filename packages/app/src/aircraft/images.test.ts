@@ -6,21 +6,21 @@ import { AIRCRAFT_DRAWINGS, aircraftImageUrl } from "./images";
 
 const pub = join(__dirname, "../../public/aircraft");
 
-describe("aircraft side-view drawings", () => {
+describe("aircraft side-view images", () => {
   it("every aircraft type has a drawing on disk", () => {
-    const missing = aircraftTypes.filter((t) => !AIRCRAFT_DRAWINGS.has(t.id) || !existsSync(join(pub, `${t.id}.svg`))).map((t) => t.id);
+    const missing = aircraftTypes.filter((t) => !AIRCRAFT_DRAWINGS.has(t.id) || !existsSync(join(pub, `${t.id}.webp`))).map((t) => t.id);
     expect(missing).toEqual([]);
   });
-  it("drawings are standalone SVG with a title", () => {
+  it("images are WebP files of a sensible size", () => {
     for (const id of AIRCRAFT_DRAWINGS) {
-      const svg = readFileSync(join(pub, `${id}.svg`), "utf8");
-      expect(svg.startsWith("<svg"), id).toBe(true);
-      expect(svg.includes("<title>"), id).toBe(true);
-      expect(/<script|href="http/.test(svg), id).toBe(false);
+      const buf = readFileSync(join(pub, `${id}.webp`));
+      expect(buf.subarray(0, 4).toString("latin1"), id).toBe("RIFF");
+      expect(buf.subarray(8, 12).toString("latin1"), id).toBe("WEBP");
+      expect(buf.length, id).toBeLessThan(120_000);
     }
   });
   it("builds URLs under the base path", () => {
-    expect(aircraftImageUrl("B737-800", "/game/")).toBe("/game/aircraft/B737-800.svg");
+    expect(aircraftImageUrl("B737-800", "/game/")).toBe("/game/aircraft/B737-800.webp");
     expect(aircraftImageUrl("NOPE", "/")).toBeNull();
   });
 });

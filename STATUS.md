@@ -1,3 +1,11 @@
+## claude/nifty-pasteur-xev7d3: rendered aircraft side views (12 Dec 2026)
+- 125 photoreal white-tail side views from the owner's zip replace the generated SVGs: `packages/app/public/aircraft/<typeId>.webp` (trimmed to the alpha box, 800 px wide, WebP q88, ~3 MB total). `aircraft/images.ts` points at `.webp`; the test checks every type has a valid WebP under 120 KB. Source note in `packages/data/SOURCES.md`.
+- `scripts/sideviews/render.mjs` now refuses to run without `--out`, so it cannot overwrite the renders.
+- Images fill their frame (not to common scale); tiles use object-fit contain. Soft drop shadow in `aircraft/picker.css`, both themes.
+- Possible re-render nits for the image author: Concorde (no nose droop/delta read), 747-8 (hump looks flat), Trident (reads as a 727).
+- Checks: typecheck, test (25/87/533/342), build pass; e2e 52/52 in hall and classic. Fleet and picker screenshots reviewed in light and dark.
+- Playtest report (`d296682` build, 64/100) triaged in chat; see "Playtest follow-ups" when started.
+
 ## claude/nifty-pasteur-xev7d3: blue light look, route creator rebuilt, Orders as graphics, flat buttons (12 Dec 2026)
 - Owner feedback: no yellow with black; light mode with the classic blue; still far too much text, never a text block, show information as graphics; Orders and the route creator singled out; the route creator redone; buttons looked dated (glossy).
 - Hall skin now uses the classic blue palette from `theme.css` (no own palette); signs are blue, flap tiles navy, the Routes board and time controls follow the theme. Default theme is light for new players (`store.ts`, `index.html`); a saved choice still wins.
@@ -5,7 +13,6 @@
 - Orders (`views/OrdersView.tsx`, `shell.css`): financing cards are split bars (20/80, 10% + monthly ticks); the eight-line quote is one price line and a cash bar (deposit now, at delivery, already owed, room left) with a legend; details in tooltips.
 - Buttons (`ui/buttons.css`): no gloss; solid face, hairline shadow, lift on hover, scale(.97) on press. Hall signs flat too.
 - Checks: typecheck, test (25/87/533/342), build pass; e2e 52/52 in hall and classic, both themes. Screenshots reviewed: creator at 1440x900 and 1280x720 (light, dark, classic), Orders light.
-- Aircraft zip: the owner pointed at a file on their Windows PC; no computer folder is shared with this cloud session, so it has not been unpacked yet.
 - Next: Competitors and Cabin designer text pass.
 
 ## claude/nifty-pasteur-xev7d3: departure-hall look (concept C), the new default (12 Dec 2026)

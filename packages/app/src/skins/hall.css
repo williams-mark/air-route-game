@@ -152,7 +152,6 @@
 /* ---------- Fleet: aircraft at the gate ---------- */
 :root[data-skin="hall"] .fleet-type-toggle { display: inline-flex; align-items: center; gap: .6rem; font-weight: 800; text-decoration: none; color: var(--text); }
 :root[data-skin="hall"] .fleet-type-img { height: 2.3rem; width: 8.5rem; object-fit: contain; object-position: left center; }
-:root[data-skin="hall"][data-theme="dark"] .fleet-type-img { filter: drop-shadow(0 1px 0 rgba(0,0,0,.5)); }
 
 /* ---------- pages with their own header rows (Hubs, Fare policy, Hub board) ---------- */
 :root[data-skin="hall"] :is(.hubs-head, .fp-head, .hb-head) { align-items: center; margin-bottom: 1rem; }

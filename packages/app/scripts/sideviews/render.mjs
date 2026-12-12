@@ -7,6 +7,9 @@ import { jet } from "./jet.mjs";
 const here = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
 const outDir = args.includes("--out") ? args[args.indexOf("--out") + 1] : join(here, "../../public/aircraft");
+// The game now uses the rendered WebP images in public/aircraft (Dec 2026); this generator is kept for reference only.
+// Without --out it would drop SVGs beside them and rewrite the manifest, so it refuses unless --out is given.
+if (!args.includes("--out")) { console.error("sideviews: the game uses public/aircraft/*.webp now. Render elsewhere with --out DIR."); process.exit(1); }
 const only = args.includes("--only") ? args[args.indexOf("--only") + 1].split(",") : null;
 mkdirSync(outDir, { recursive: true });
 const all = {};
