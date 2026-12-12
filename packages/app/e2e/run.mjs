@@ -282,6 +282,9 @@ for (const theme of themes) {
     await page.keyboard.press("Enter");
     await page.waitForTimeout(800);
     await shot(page, theme, "route-sandbox");
+    // New routes default to the category the type's aircraft are in (new games start with size-class categories).
+    const flyWith = await page.locator("#rc-cat option:checked").innerText();
+    assert(flyWith === "Narrowbody", `route creator should default to the Narrowbody category, got "${flyWith}"`);
     await page.getByRole("button", { name: "Open route" }).click();
     await page.waitForTimeout(800);
     await shot(page, theme, "route-opened");
@@ -350,6 +353,9 @@ for (const theme of themes) {
     await nav(page, "Orders / Offers");
     await page.locator(".order-form .ap-toggle").waitFor();
     await page.locator("#ord-qty").fill("2");
+    // Every order goes into a category: there is no "None", and the default is an existing category or a named new one.
+    const catOpts = await page.locator("#ord-cat option").allInnerTexts();
+    assert(!catOpts.some((o) => /^none$/i.test(o)) && catOpts.length > 0, `order category options: ${catOpts.join(", ")}`);
     await page.getByRole("button", { name: "Place order" }).click();
     // A purchase (or any deposit over $10M) now asks for confirmation before it is placed; nothing may be ordered until Confirm.
     const confirmGroup = page.getByRole("group", { name: "Confirm order" });
@@ -535,7 +541,10 @@ for (const theme of themes) {
     await p2.locator("#start-hub").waitFor({ timeout: 30000 });
     assert((await p2.locator("#start-hub option").count()) >= 55, "hub list should offer about 60 airports");
     await p2.locator("#start-airline").fill("Thames Air");
-    await p2.locator("#start-hub").selectOption("LHR");
+    // The home airport is picked on the map: zoom to Europe and click London Heathrow; the list follows.
+    await p2.locator(".start-map").getByRole("button", { name: "Europe" }).click();
+    await p2.locator('.start-map .hub[data-id="LHR"]').click();
+    assert((await p2.locator("#start-hub").inputValue()) === "LHR", "clicking LHR on the map should choose it");
     await p2.getByRole("button", { name: "New game" }).click();
     await p2.locator(".topbar .brand strong", { hasText: "Thames Air" }).waitFor({ timeout: 15000 });
     assert(/LHR/.test(await p2.locator(".brand").innerText()), "hub chip should say LHR");

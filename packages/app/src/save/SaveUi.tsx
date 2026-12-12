@@ -5,6 +5,7 @@ import { DIFFICULTY, earliestStartYear, hubCandidates, startFleetError, startYea
 import { StartFleet, prunePicks, type FleetPick } from "./StartFleet";
 import { countryName } from "../routes/geoNames";
 import { hubsByContinent, START_HUB_COUNT } from "./startHubs";
+import { StartHubMap } from "./StartHubMap";
 import { ScenariosPage } from "../scenarios/ScenariosPage";
 import { goalText, type Scenario } from "../scenarios/catalog";
 import { bridge } from "../sim/useSim";
@@ -198,6 +199,7 @@ export function StartScreen() {
         <form className="start-new" onSubmit={(e) => { e.preventDefault(); if (parsed === null) { setMsg({ ok: false, message: "Seed must be a whole number from 0 to 999999999." }); return; } if (yearErr) { setMsg({ ok: false, message: yearErr }); return; } if (fleetErr) { setMsg({ ok: false, message: fleetErr }); return; } bridge.newGame?.(parsed, { hub, name: airline, startYear: yearNum, presentYear, campaignYears: campaign === "endless" ? null : Number(campaign), difficulty, ...(fleetMode === "custom" ? { startFleet: shownPicks } : {}) }); bridge.setSpeed(0); begin({ ok: true, message: `New game (${difficulty}), seed ${parsed}, ${yearNum}, ${airline.trim() || STARTING_AIRLINE} at ${hub}. Paused: press Space to start.` }); useUi.setState({ briefing: true }); }}>
           <label htmlFor="start-airline">Airline name</label>
           <input id="start-airline" className="wide" maxLength={40} value={airline} placeholder={STARTING_AIRLINE} onChange={(e) => setAirline(e.target.value)} />
+          <StartHubMap hubs={hubs} value={hub} onChange={setHub} />
           <label htmlFor="start-hub">Home airport</label>
           <select id="start-hub" value={hub} onChange={(e) => setHub(e.target.value)}>
             {hubGroups.map((g) => (
