@@ -30,7 +30,7 @@ export function HoursGauge({ needed, free, available, where, title }: { needed: 
         <span className="free" style={{ width: `${(f / scale) * 100}%` }} />
         <span className="need" style={{ width: `${(Math.min(needed, scale) / scale) * 100}%` }} />
       </div>
-      <span className="rc-hours-v"><b>{needed.toFixed(0)}</b>/{f.toFixed(0)} h</span>
+      <span className="rc-hours-v">{free < 0 ? <><b>{needed.toFixed(0)}</b> h · short {(-free).toFixed(0)}</> : <><b>{needed.toFixed(0)}</b>/{f.toFixed(0)} h</>}</span>
     </div>
   );
 }
@@ -39,4 +39,24 @@ export function HoursGauge({ needed, free, available, where, title }: { needed: 
 export function Chip({ tone, children, title, role }: { tone: "warn" | "alert" | "info"; children: ReactNode; title?: string; role?: "alert" | "status" }) {
   const Icon = tone === "alert" ? IconAlert : tone === "warn" ? IconWarn : IconInfo;
   return <p className={`rc-chip ${tone}`} title={title} role={role}><Icon size={14} /><span>{children}</span></p>;
+}
+
+/**
+ * The existing routes a change would fly fewer round trips on (the scheduler gives its aircraft hours to the change), with the company
+ * effect and a way to keep them. Shown in the route creator and the route editor; the open/apply button then says it cuts flights.
+ */
+export function DisplacedBlock({ cuts, companyEffect, onProtect, usdSigned }: {
+  cuts: { name: string; before: number; after: number }[]; companyEffect: number | null; onProtect: () => void; usdSigned: (v: number) => string;
+}) {
+  if (cuts.length === 0) return null;
+  return (
+    <div className="rc-displace" role="status" aria-label="Flights this change cuts">
+      <IconWarn size={14} />
+      <span className="rc-displace-t">
+        Cuts {cuts.map((c, i) => <span key={c.name}>{i > 0 && " · "}<b className="rc-nw">{c.name} {c.before}→{c.after}</b></span>)} /wk
+        {companyEffect !== null && <> · company {usdSigned(companyEffect)}/wk</>}
+      </span>
+      <button type="button" className="link-btn" onClick={onProtect}>Protect them</button>
+    </div>
+  );
 }

@@ -2,13 +2,14 @@ import { shortTypeLabel, typeShortName } from "../aircraft/names";
 import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { CabinClass, Route } from "@arg/contracts";
 import { airportById, aircraftTypes } from "@arg/data";
-import { SERVICE_LEVEL_NAME, categoryBlockHours, modelRouteReports, connectingShare, dayToDate, onwardConnectionStatus, playerHubs, routeCategoryOf } from "@arg/sim";
+import { SERVICE_LEVEL_NAME, categoryBlockHours, protectedFrequency, modelRouteReports, connectingShare, dayToDate, onwardConnectionStatus, playerHubs, routeCategoryOf } from "@arg/sim";
 import { categoriesOf } from "../fleet/categories";
 import { cabinLoadsOf } from "../hubboard/hubBoard";
 import { useUi } from "../store";
 import { bridge, useSim } from "../sim/useSim";
 import { DEREGULATION_LABEL, regulated, type TutorialState } from "../tutorial/script";
 import { IconAlert } from "../shell/icons";
+import { DisplacedBlock } from "./creatorParts";
 import { MonthBars } from "./charts";
 import { FareFields, FrequencyField, Stat, useDebounced } from "./editor";
 import { CABINS, CABIN_NAME, FREQ_MAX, connectingText, describeEffectiveTarget, describeTargetLf, fareFloorText, fullRouteWarning, profitBasis, faresToText, formatTargetLf, liveSeasonal, livePreview, operatingMix, parseFares, parseTargetLf, ownershipReason, profitTier, projectRoute, routeName, seasonalProfit, substitutionText, typeOwnership } from "./helpers";
@@ -32,7 +33,7 @@ function LedgerRow({ line, sign }: { line: LedgerLine; sign: 1 | -1 }) {
 }
 
 export function RouteInspector({ route }: { route: Route }) {
-  const { day, reports, fleet } = useSim();
+  const { day, reports, fleet, routes } = useSim();
   const select = useUi((s) => s.select);
   const push = useToasts((s) => s.push);
   const [freq, setFreq] = useState(route.weeklyFrequency);
@@ -95,7 +96,9 @@ export function RouteInspector({ route }: { route: Route }) {
   // Forecasts run the same model as the daily report (assigned aircraft, real rivals, hub traffic, ownership treatment); the mock bridge has no sim and keeps the standalone projection.
   const sim = bridge.getSim?.() ?? null;
   const live = sim !== null;
-  const months = useMemo(() => liveSeasonal(sim, route.id, wkDay) ?? seasonalProfit(route, wkDay), [route, wkDay, live]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The week's first day can fall in the previous year (1 Jan 1979 rounds back into 1978): the chart and its title use today's year.
+  const seasonDay = dayToDate(wkDay).year === dayToDate(day).year ? wkDay : Math.floor(day);
+  const months = useMemo(() => liveSeasonal(sim, route.id, seasonDay) ?? seasonalProfit(route, seasonDay), [route, seasonDay, live]); // eslint-disable-line react-hooks/exhaustive-deps
   const mix = useMemo(() => operatingMix(sched, fleet), [sched, fleet]);
   const substituted = substitutionText(route.typeId, mix, shortTypeLabel);
   const ownership = typeOwnership(fleet, route.typeId, route.id);
@@ -127,6 +130,12 @@ export function RouteInspector({ route }: { route: Route }) {
     if (res && !res.ok) push("alert", res.error.message);
     else push("good", `Updated ${routeName(route)}: ${freq}/wk, economy ${usd(parsed.Y)}.`);
   };
+  const protect = () => {
+    if (!simNow) return;
+    const f = protectedFrequency(simNow, { ...route, weeklyFrequency: freq }, { routeId: route.id });
+    if (f > 0) { setFreq(f); push("info", `${f}/wk keeps your other routes' flights.`); }
+    else push("alert", "Even one flight a week would take aircraft time from your other routes.");
+  };
   const lfParsed = parseTargetLf(lfText);
   const lfShown = lfError ?? (lfParsed.ok ? null : lfParsed.message);
   const lfDirty = lfParsed.ok && (lfParsed.value ?? undefined) !== route.targetLoadFactor;
@@ -152,7 +161,7 @@ export function RouteInspector({ route }: { route: Route }) {
   const revenueLines = ev.lines.filter((l) => l.group === "revenue");
   const costLines = ev.lines.filter((l) => l.group === "cost");
   const cabinFare = (c: CabinClass): number | undefined => route.fares[c] ?? (c === "Y" ? route.fares.Y : undefined);
-  const year = dayToDate(wkDay);
+  const year = dayToDate(seasonDay);
 
   return (
     <>
@@ -292,9 +301,13 @@ export function RouteInspector({ route }: { route: Route }) {
               Everything but your change is held as in the {MONTHS_LONG[dayToDate(preview.day).month]} {dayToDate(preview.day).year} report: aircraft flying it, rivals, date and costs.
             </p>
           )}
+          {dirty && preview && (
+            <DisplacedBlock cuts={preview.displaced.map((d) => ({ ...d, name: routeName(routes.find((r) => r.id === d.routeId) ?? { origin: "?", destination: "?" }) }))}
+              companyEffect={delta + preview.otherRoutesDelta} onProtect={protect} usdSigned={usdSigned} />
+          )}
           {!parsed && <p className="rp-err" role="alert">Economy fare is required; other cabins must be positive numbers or blank.</p>}
           <div className="rp-actions">
-            <button type="button" className="primary" disabled={!canApply} onClick={apply}>Apply changes</button>
+            <button type="button" className="primary" disabled={!canApply} onClick={apply}>{dirty && preview && preview.displaced.length > 0 ? "Apply and cut flights" : "Apply changes"}</button>
             <button type="button" disabled={!dirty} onClick={() => { setFreq(route.weeklyFrequency); setFares(faresToText(route.fares)); }}>Reset</button>
           </div>
         </section>

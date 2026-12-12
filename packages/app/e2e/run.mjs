@@ -620,6 +620,40 @@ for (const theme of themes) {
     await p2.close();
   });
 
+  // Deep dive on 8d01b88: in Open skies, ORD-BOS at 12/wk in the Narrowbody pool silently cut ATL, DTW and PHL. The creator must
+  // name the cuts and "Protect them" must pick a frequency that cuts nothing.
+  await check(theme, "route creator names the flights a new route would cut, and Protect them clears it", async () => {
+    const p4 = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    const errs = [];
+    p4.on("pageerror", (e) => errs.push(e.message));
+    await p4.addInitScript(() => { try { localStorage.clear(); } catch {} });
+    await p4.goto(base + "?theme=" + theme + "&skin=" + SKIN);
+    await p4.getByTestId("open-scenarios").click();
+    await p4.getByTestId("scenario-deregulation").click();
+    await p4.locator(".scn-start").click();
+    await p4.locator(".topbar .brand").waitFor({ timeout: 15000 });
+    await p4.keyboard.press("n");
+    await p4.getByRole("combobox", { name: "From" }).fill("ord");
+    await p4.keyboard.press("Enter");
+    await p4.getByRole("combobox", { name: "To" }).fill("bos");
+    await p4.keyboard.press("Enter");
+    const freqIn = p4.locator(".rc-freqrow input[type=number]");
+    await freqIn.fill("12");
+    await freqIn.press("Tab");
+    const block = p4.locator(".rc-displace");
+    await block.waitFor({ timeout: 8000 });
+    const txt = await block.innerText();
+    assert(/ATL/.test(txt) && /DTW/.test(txt) && /PHL/.test(txt), "the cuts should name ATL, DTW and PHL: " + txt);
+    await shot(p4, theme, "route-displaced");
+    await block.getByRole("button", { name: "Protect them" }).click();
+    await p4.waitForTimeout(600);
+    assert((await p4.locator(".rc-displace").count()) === 0, "Protect them should leave no cuts");
+    const f = Number(await freqIn.inputValue());
+    assert(f > 0 && f < 12, "protected frequency should be below 12, got " + f);
+    assert(errs.length === 0, "page errors: " + errs[0]);
+    await p4.close();
+  });
+
   // Playtest brief: at step 9 one click on Finance switches screens, clears the route drawer and advances the tutorial.
   // Light theme clicks Finance with the drawer open; dark closes the drawer by hand first. Each skin's run covers both.
   const drawerPath = theme === "light";

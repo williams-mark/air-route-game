@@ -5,7 +5,7 @@ import { aircraftTypes, airportById } from "@arg/data";
 import { AircraftPicker } from "../aircraft/AircraftPicker";
 import { rangeNote, routeBlock, usableRangeKm } from "../aircraft/availability";
 import { usePickerMemory } from "../aircraft/memory";
-import { categoryBlockHours, dayToDate, routeHourSummary } from "@arg/sim";
+import { categoryBlockHours, dayToDate, protectedFrequency, routeHourSummary } from "@arg/sim";
 import { categoriesOf, defaultCategoryFor } from "../fleet/categories";
 import { ownedOrOrderedTypeIds } from "../fleet/typeTable";
 import { useUi } from "../store";
@@ -14,7 +14,7 @@ import { routeCompetitors } from "../rivals/helpers";
 import { AirportField } from "./AirportField";
 import { FrequencyBars } from "./charts";
 import { FrequencyField, useDebounced } from "./editor";
-import { Chip, HoursGauge, Ring } from "./creatorParts";
+import { Chip, DisplacedBlock, HoursGauge, Ring } from "./creatorParts";
 import { fareNote } from "../shell/inputNotes";
 import { IconClose, IconPause, IconPeople, IconPlane, IconStar, IconSwap } from "../shell/icons";
 import {
@@ -185,6 +185,14 @@ function PairSandbox({ originId, destinationId }: { originId: string; destinatio
   // Capped to nothing: there is no flight to project, so the KPIs show a dash rather than figures for a route that would not fly.
   const noFlights = hoursShort && achievable === 0;
   const capLine = hoursShort && hours ? (achievable === 0 ? `Needs ${hours.needed.toFixed(1)} block h/wk, ${Math.max(0, hours.free).toFixed(1)} free: not enough for even one flight a week, so there is nothing to project and Open route is disabled.` : `Needs ${hours.needed.toFixed(1)} block h/wk, ${Math.max(0, hours.free).toFixed(1)} free: flies ${achievable}/wk at most. The figures below are for ${achievable}/wk, not the ${freq}/wk requested, and Open route is disabled.`) : null;
+  // Existing routes this one would take round trips from (the scheduler's answer, before any cap): shown, and the button says so.
+  const cuts = (livePrev?.displaced ?? []).map((d) => ({ ...d, name: routeName(routes.find((r) => r.id === d.routeId) ?? { origin: "?", destination: "?" }) }));
+  const protect = () => {
+    if (!sim) return;
+    const f = protectedFrequency(sim, dDraft, { categoryId: category?.id });
+    if (f > 0) { setFreq(f); push("info", `${f}/wk keeps your other routes' flights.`); }
+    else push("alert", "Even one flight a week would take aircraft time from your other routes. Add aircraft or pick another type.");
+  };
   const [lfText, setLfText] = useState("");
   const lf = parseTargetLf(lfText);
   const [openError, setOpenError] = useState<string | null>(null);
@@ -313,6 +321,7 @@ function PairSandbox({ originId, destinationId }: { originId: string; destinatio
             {partial && <Chip tone="info" role="status" title="Your fleet can fly this share of the round trips">Fleet flies {Math.round(livePrev!.operatedFraction * 100)}%</Chip>}
             {ev && !ev.feasible && <Chip tone="alert" role="alert" title={ev.infeasibleReasons.join("; ")}>{ev.infeasibleReasons[0] ?? "Not feasible"}</Chip>}
           </div>
+          <DisplacedBlock cuts={cuts} companyEffect={livePrev ? livePrev.figures.profit + livePrev.otherRoutesDelta : null} onProtect={protect} usdSigned={usdSigned} />
           <FareStrip text={fareText} onChange={setFareText} km={market.distanceKm} from={a} to={b}
             suggested={suggested && fareTouched && parsed?.Y !== suggested.Y ? suggested.Y : null}
             suggestedTitle={suggested ? `Clears about ${Math.round(OPENING_FARE_LOAD_FACTOR * 100)}% load at ${sugKey.freq}/wk on your fleet` : undefined}
@@ -335,7 +344,7 @@ function PairSandbox({ originId, destinationId }: { originId: string; destinatio
       <div className="rc-foot">
         <div className="rc-msgs" aria-live="polite">{footMsgs.map((m) => <Chip key={m} tone="alert" role="alert">{m}</Chip>)}</div>
         <button type="button" onClick={() => end()}>Cancel</button>
-        <button type="button" className="primary" disabled={!typeId || !parsed || !lf.ok || !!blockedReason} title={blockedReason ?? undefined} onClick={open}>Open route</button>
+        <button type="button" className="primary" disabled={!typeId || !parsed || !lf.ok || !!blockedReason} title={blockedReason ?? undefined} onClick={open}>{cuts.length > 0 && !blockedReason ? "Open and cut flights" : "Open route"}</button>
       </div>
     </>
   );
