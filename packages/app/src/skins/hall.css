@@ -156,4 +156,4 @@
 :root[data-skin="hall"]:not([data-explain]) :is(.hubs-intro, .fp-head p, .hb-note, .hubs-unlock > .dim) { display: none; }
 :root[data-skin="hall"] button { border-radius: 8px; font-weight: 600; }
 :root[data-skin="hall"] button.primary:hover:not(:disabled) { filter: brightness(1.08); }
-:root[data-skin="hall"] button:not(.primary):not(.tool-btn):not([aria-pressed="true"]):not(.on) { background-color: var(--panel); }
+:root[data-skin="hall"] button:not(.primary):not(.tool-btn):not([aria-pressed="true"]):not(.on):not([aria-selected="true"]):not(.start-primary):not(.danger.solid) { background-color: var(--panel); }
