@@ -75,11 +75,14 @@ function LoyaltyCompare({ sim, run }: { sim: SimState; run: Run }) {
           <tr><th scope="col"><span className="sr-only">Measure</span></th>{cols.map((c) => <th key={c.tier} scope="col" aria-current={c.current || undefined}>{LOYALTY_NAME[c.tier]}</th>)}</tr>
         </thead>
         <tbody>
+          <tr className="svc-group"><th scope="rowgroup" colSpan={cols.length + 1}>Operating, next 30 days <span className="dim">· change vs your current programme</span></th></tr>
           <tr><th scope="row">Cost, 30 days</th>{cols.map((c) => <td key={c.tier} className="num">{c.cost30 > 0 ? formatMoney(-c.cost30) : "\u2013"}</td>)}</tr>
           <tr><th scope="row">Passengers a week</th>{cols.map((c) => <td key={c.tier} className="num">{c.current ? "Now" : signed(c.preview.weekly.passengers)}</td>)}</tr>
           <tr><th scope="row">Example route</th>{cols.map((c) => <td key={c.tier} className="num">{!c.current && c.example && Math.abs(c.preview.example!.passengers) >= 0.5 ? <>{c.example} {signed(c.preview.example!.passengers, "/wk")}</> : "\u2013"}</td>)}</tr>
           <tr><th scope="row">Profit, next 30 days</th>{cols.map((c) => <td key={c.tier} className={`num ${c.preview.profit30 < 0 ? "neg" : c.preview.profit30 > 0 ? "pos" : ""}`}>{c.current ? "Now" : formatMoney(c.preview.profit30, { sign: true })}</td>)}</tr>
-          <tr><th scope="row">Cards, first year</th>{cols.map((c) => <td key={c.tier} className="num pos" title={c.cards ? `${formatMoney(c.cards.signing)} signing payments + ${formatMoney(c.cards.payments)} per-cardholder payments` : undefined}>{c.cards ? formatMoney(c.cards.payments + c.cards.signing, { sign: true }) : "\u2013"}</td>)}</tr>
+          <tr className="svc-group svc-illus"><th scope="rowgroup" colSpan={cols.length + 1}>Card cash, illustrative <span className="dim">· first year, three typical deals, not yet signed</span></th></tr>
+          <tr className="svc-illus"><th scope="row">Signing payments</th>{cols.map((c) => <td key={c.tier} className="num">{c.cards ? formatMoney(c.cards.signing, { sign: true }) : "\u2013"}</td>)}</tr>
+          <tr className="svc-illus"><th scope="row">Per-cardholder payments</th>{cols.map((c) => <td key={c.tier} className="num" title="Depends on how many members take the card; builds up over the first months">{c.cards ? formatMoney(c.cards.payments, { sign: true }) : "\u2013"}</td>)}</tr>
           <tr><th scope="row">On switching</th>{cols.map((c) => <td key={c.tier} className="svc-switch">{c.current ? "Current" : c.locked ?? c.switching}</td>)}</tr>
           <tr><th scope="row"><span className="sr-only">Choose</span></th>{cols.map((c) => (
             <td key={c.tier}>
@@ -89,7 +92,7 @@ function LoyaltyCompare({ sim, run }: { sim: SimState; run: Run }) {
           ))}</tr>
         </tbody>
       </table>
-      <p className="svc-basis dim">Forecast against today: same fleet, fares and rivals, at full effect. Cards: all three deals at a typical bid, signing payments included. No switching charge.</p>
+      <p className="svc-basis dim">Operating rows: today's fleet, fares and rivals, at full effect. Card cash is separate and only real once you sign a deal. No switching charge.</p>
     </>
   );
 }
