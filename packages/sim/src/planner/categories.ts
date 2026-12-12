@@ -8,7 +8,7 @@ import { layoutSeats } from "../fleet/layout";
 import { distanceKm } from "../geo";
 import { blockHours } from "../finance/ledger";
 import { DEFAULT_HOME_HUB, hubOfAircraft, weeklyCapacityHours } from "../fleet/scheduler";
-import { flownBlockHours } from "../fleet/hubs";
+import { plannedShareHours } from "../fleet/hubs";
 import type { SimState } from "../state";
 import type { PlannerState } from "./types";
 
@@ -122,7 +122,8 @@ export function categoryBlockHours(state: SimState, categoryId: Id, hubId?: Id, 
     const t = types.get(r.typeId), a = airports.get(r.origin), b = airports.get(r.destination);
     if (t && a && b) used += r.weeklyFrequency * 2 * blockHours(distanceKm(a, b), t);
   }
-  used += flownBlockHours(state, (ac) => members.has(ac.id) && ac.status === "active" && (hubId === undefined || hubOfAircraft(ac, home) === hubId),
-    (rid) => rid !== excludeRouteId && routeCategoryOf(pl, rid) !== categoryId);
+  // Members also fly routes outside the category (their own type's routes, other pools): their planned share of those hours is taken.
+  used += plannedShareHours(state, (ac) => members.has(ac.id) && (hubId === undefined || hubOfAircraft(ac, home) === hubId),
+    (r) => r.id !== excludeRouteId && routeCategoryOf(pl, r.id) !== categoryId);
   return { available, used, free: available - used };
 }

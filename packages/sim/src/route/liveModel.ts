@@ -253,6 +253,8 @@ export interface RoutePreview {
   otherRoutesDelta: number;
   /** Largest effects on other routes, by absolute profit change. */
   otherRoutes: { routeId: Id; delta: number }[];
+  /** Other routes the change would fly fewer round trips on, because it takes their aircraft hours. */
+  displaced: DisplacedRoute[];
   /** Operating contribution = route revenue less route costs. Ownership of the owned fleet is charged at company level, not here. */
   ownershipIncluded: boolean;
   /** True when the change flips between owned-fleet and notional-fleet treatment (ownership cost enters or leaves the route figure). */
@@ -311,6 +313,22 @@ const withPatch = (r: Route, p: RoutePatch): Route => ({
  * difference to the live report. So an unchanged patch equals the live report exactly, and a one-dollar fare change shows only
  * what that dollar does. Returns null for an unknown route.
  */
+/** An existing route that a change would fly fewer round trips a week on (the scheduler takes its aircraft hours). */
+export interface DisplacedRoute { routeId: Id; before: number; after: number }
+
+/** Routes whose scheduled round trips fall between two runs of the live model, largest cut first. Notional fleets have no schedule. */
+function displacedRoutes(base: LiveModelResult, next: LiveModelResult, skip?: Id): DisplacedRoute[] {
+  const out: DisplacedRoute[] = [];
+  for (const id of Object.keys(base.reports)) {
+    if (id === skip) continue;
+    const before = base.reports[id]!.scheduling?.scheduledFrequency;
+    const after = next.reports[id]?.scheduling?.scheduledFrequency;
+    if (before === undefined || after === undefined || after >= before) continue;
+    out.push({ routeId: id, before, after });
+  }
+  return out.sort((x, y) => (y.before - y.after) - (x.before - x.after) || (x.routeId < y.routeId ? -1 : 1));
+}
+
 export function previewRoutePatch(state: SimState, routeId: Id, patch: RoutePatch): RoutePreview | null {
   const route = state.world.routes.find((r) => r.id === routeId);
   if (!route) return null;
@@ -349,6 +367,7 @@ export function previewRoutePatch(state: SimState, routeId: Id, patch: RoutePatc
     delta,
     otherRoutesDelta: others.reduce((s, x) => s + x.delta, 0),
     otherRoutes: others.slice(0, 5),
+    displaced: displacedRoutes(base, next, routeId),
     ownershipIncluded: (live ?? b).notionalFleet,
     ownershipTreatmentChanges: b.notionalFleet !== n.notionalFleet,
     drift: live ? live.evaluation.profit - b.evaluation.profit : 0,
@@ -358,6 +377,8 @@ export function previewRoutePatch(state: SimState, routeId: Id, patch: RoutePatc
 /** Preview of a route the player has not opened yet, added to the live network (fleet, rivals, hub traffic as in the daily step). */
 export function previewNewRoute(state: SimState, draft: Omit<Route, "id">, day: Day = state.world.day, categoryId?: Id): {
   figures: PreviewFigures; ownershipIncluded: boolean; otherRoutesDelta: number; otherRoutes: { routeId: Id; delta: number }[];
+  /** Existing routes that would fly fewer round trips a week once this one takes its aircraft hours. */
+  displaced: DisplacedRoute[];
   /** What the scheduler would assign (null for a notional fleet): which owned aircraft would fly it, and how many round trips. */
   scheduling: RouteReport["scheduling"];
   /** Share of the planned round trips the fleet can fly. */
@@ -395,8 +416,33 @@ export function previewNewRoute(state: SimState, draft: Omit<Route, "id">, day: 
   return {
     figures: figures(rep.evaluation), ownershipIncluded: rep.notionalFleet, scheduling: rep.scheduling, operatedFraction: rep.operatedFraction,
     requestedFrequency: draft.weeklyFrequency, achievableFrequency: achievable, hoursNeeded: hrs.needed, hoursFree: Math.max(0, hrs.free), capped: hoursLimited,
-    otherRoutesDelta: others.reduce((s, x) => s + x.delta, 0), otherRoutes: others.slice(0, 5),
+    otherRoutesDelta: others.reduce((s, x) => s + x.delta, 0), otherRoutes: others.slice(0, 5), displaced: displacedRoutes(base, next, id),
   };
+}
+
+/**
+ * Highest weekly frequency, at most `draft.weeklyFrequency`, at which the route (new, or `routeId` when editing one) takes no round
+ * trips from the player's other routes. Scheduler only (no demand model), so it is cheap enough to call on a click. 0 when even one
+ * round trip would cut another route.
+ */
+export function protectedFrequency(state: SimState, draft: Omit<Route, "id">, opts: { routeId?: Id; categoryId?: Id; day?: Day } = {}): number {
+  const id = opts.routeId ?? "__preview__";
+  const day = opts.day ?? state.world.day;
+  const cat = opts.categoryId && state.planner?.categories?.[opts.categoryId] ? opts.categoryId : undefined;
+  const withCat: SimState = cat && !opts.routeId ? { ...state, planner: { ...state.planner!, routeCategory: { ...(state.planner!.routeCategory ?? {}), [id]: cat } } } : state;
+  const others = state.world.routes.filter((r) => r.id !== id);
+  const run = (rs: readonly Route[]) => {
+    const inp = liveInput(withCat, day, rs, () => 1);
+    return assign(rs, inp.fleet, { airports: inp.airports, types: inp.types, prefs: inp.prefs, homeHub: inp.homeHub });
+  };
+  // Editing a route compares with today's schedule (the route at its current frequency), as the preview's `displaced` does.
+  const base = run(opts.routeId ? state.world.routes : others);
+  const keeps = (f: number) => {
+    const res = run([...others, { ...draft, id, weeklyFrequency: f }]);
+    return others.every((r) => (res.routes[r.id]?.scheduledFrequency ?? 0) >= (base.routes[r.id]?.scheduledFrequency ?? 0));
+  };
+  for (let f = Math.max(0, Math.floor(draft.weeklyFrequency)); f >= 1; f--) if (keeps(f)) return f;
+  return 0;
 }
 
 /** Weekly route profit by month of the year containing `day`, from the live model on the 15th of each month (no daily noise). */
