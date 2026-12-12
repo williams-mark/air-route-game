@@ -6,7 +6,7 @@
 - Scenarios: each has a fictional airline name and a realistic brief.
 - Service & loyalty page (Alt+[): catering, IFE, Wi-Fi, hub lounges, loyalty programme, co-brand cards with fictional banks. See docs/design/policies-clock-scenarios.md, "Owner answers". Amenity quality feeds the demand model; costs and card income go into daily finance.
 - Known gaps: rivals have no amenities; Offers-panel purchases of an uncovered type are not forced into a category; starting routes stay on their own type; the Categories panel still has a block-text hint.
-- Gate: desktop 25, data 87, sim 558, app 371; build OK.
+- Gate: desktop 25, data 87, sim 558, app 371; build OK; e2e 56/56 in both skins. Artifact republished.
 
 ## claude/nifty-pasteur-xev7d3: Scenarios page and design note (12 Dec 2026)
 - docs/design/policies-clock-scenarios.md: amenities (catering, IFE, Wi-Fi, lounges) as company policy; ways to cool the clock (route ramp-up recommended; auto-slow on events conflicts with the owner's earlier "never slow for deliveries" request); a Scenarios page and history-inspired airlines (needs a decision on real names and a sourced data lane). Open questions for the owner at the end.
