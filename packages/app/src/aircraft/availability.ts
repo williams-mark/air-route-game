@@ -36,8 +36,11 @@ export function rangeNote(t: Pick<AircraftType, "rangeKm">): string {
     `for alternates and holding and flies ${Math.round((LEDGER_PARAMS.routeExtension - 1) * 100)}% beyond the great-circle distance.`;
 }
 
-/** Why a type cannot fly a-b in `year`, or null. Uses canFlyRoute; the reason text is derived from range/runway. */
-export function routeBlock(t: AircraftType, a: Airport, b: Airport, year: number): string | null {
+/**
+ * Why a type cannot fly a-b in `year`, or null. Uses canFlyRoute; the reason text is derived from range/runway.
+ * `owned`: the airline already has this type, so the production date no longer matters (it gates orders, not flying).
+ */
+export function routeBlock(t: AircraftType, a: Airport, b: Airport, year: number, owned = false): string | null {
   if (!canFlyRoute(t, a, b)) {
     const km = distanceKm(a, b);
     if (km > usableRangeKm(t)) return `Range too short: route is ${Math.round(km).toLocaleString()} km, usable range ${usableRangeKm(t).toLocaleString()} km (nominal ${t.rangeKm.toLocaleString()} km)`;
@@ -47,6 +50,7 @@ export function routeBlock(t: AircraftType, a: Airport, b: Airport, year: number
     if (isOverwaterRoute(a, b)) return "Overwater: too far from a diversion airport for this type";
     return "Cannot fly this route";
   }
+  if (owned) return null;
   const av = availabilityOf(t, year);
   if (av === "future") return `Not built until ${t.introYear}`;
   return null;

@@ -163,7 +163,9 @@ export function RouteInspector({ route }: { route: Route }) {
             sub={`${pct(ev.margin)} margin, ${report && !report.notionalFleet ? "before aircraft ownership and overhead" : "incl. notional aircraft cost"}`} title={profitBasis(!(report && !report.notionalFleet)).tip} />
           <Stat label="Load factor" value={pct(ev.loadFactor)} sub={`${Math.round(ev.passengersPerWeek).toLocaleString()} of ${Math.round(ev.seatsPerWeek).toLocaleString()} seats`} />
           <Stat label="Break-even load" value={ev.breakEvenLoadFactor === null ? "n/a" : pct(ev.breakEvenLoadFactor)} sub={ev.breakEvenLoadFactor !== null && ev.loadFactor > ev.breakEvenLoadFactor ? "Above break-even" : "Below break-even"} />
-          <Stat label="Market share" value={pct(week.snapshot.playerShare)} sub={`of ${Math.round(week.snapshot.weeklyDemand).toLocaleString()} potential pax/wk`} />
+          {/* Two different denominators, named: share of the people who fly this market (any carrier), and share of everyone who might. */}
+          <Stat label="Share of flyers" value={pct(week.snapshot.playerShare)} title="Your passengers as a share of everyone who flies this market, with you or a rival"
+            sub={`You carry ${pct(week.snapshot.weeklyDemand > 0 ? Math.min(1, ev.passengersPerWeek / 2 / week.snapshot.weeklyDemand) : 0)} of ${Math.round(week.snapshot.weeklyDemand).toLocaleString()} potential/wk each way`} />
         </section>
         {(substituted || (!report && ownership.owned === 0 && route.typeId)) && (
           <div className="rp-alert" role="status"><IconAlert size={16} /><div>

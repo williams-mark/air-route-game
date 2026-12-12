@@ -92,7 +92,7 @@ export function RouteAircraft({ route }: { route: Route }) {
       ) : (
         <div className="rp-acswap">
           <AircraftPicker label="New aircraft type" value={newId} onChange={setNewId} year={year} types={aircraftTypes} hideBlocked defaultOpen={!changed}
-            block={(t) => (a && b ? routeBlock(t, a, b, year) : "Unknown airport")} owned={owned} memoryKey="swap" />
+            block={(t) => (a && b ? routeBlock(t, a, b, year, owned.has(t.id)) : "Unknown airport")} owned={owned} memoryKey="swap" />
           {changed && nextType && (
             <>
               <div className="rp-acswap-cmp" aria-live="polite">

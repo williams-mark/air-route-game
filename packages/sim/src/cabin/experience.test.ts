@@ -7,6 +7,7 @@ import { cabinsFor, simulateRouteWeek } from "../route/routeModel";
 import type { Aircraft } from "@arg/contracts";
 import { applyCommand } from "../commands";
 import { startingScenario } from "../scenario";
+import { runDays } from "../index";
 
 const type = (id: string): AircraftType => {
   const t = aircraftTypes.find((x) => x.id === id);
@@ -133,5 +134,25 @@ describe("setServiceLevel command", () => {
     const r3 = applyCommand(r1.state, { kind: "setServiceLevel", cabin: "Y", level: "gold" as never });
     expect(r3.result.ok).toBe(false);
     if (!r3.result.ok) expect(r3.result.error).toBe("invalid_service_level");
+  });
+});
+
+describe("service level in the daily run", () => {
+  it("reaches the daily route reports and results, not only the forecasts (matched seed)", () => {
+    const s0 = startingScenario(airports, aircraftTypes, 2015);
+    expect(s0.world.routes.length).toBeGreaterThan(0);
+    let up = applyCommand(s0, { kind: "setServiceLevel", cabin: "Y", level: "superior" }).state;
+    up = applyCommand(up, { kind: "setServiceLevel", cabin: "J", level: "superior" }).state;
+    const a = runDays(s0, 7), b = runDays(up, 7);
+    const flown = Object.keys(b.routeReports).filter((id) => b.routeReports[id]?.experience?.byCabin.Y);
+    expect(flown.length).toBeGreaterThan(0);
+    for (const id of flown) {
+      expect(b.routeReports[id]!.experience!.byCabin.Y!.serviceLevel).toBe("superior");
+      expect(a.routeReports[id]!.experience!.byCabin.Y!.serviceLevel).toBe("standard");
+    }
+    // Premium service lifts premium fares: same seed, same network, different money once a business cabin flies.
+    const withJ = flown.some((id) => b.routeReports[id]!.experience!.byCabin.J);
+    expect(withJ).toBe(true);
+    expect(b.world.cash).not.toBe(a.world.cash);
   });
 });

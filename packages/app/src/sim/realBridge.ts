@@ -3,7 +3,7 @@ import { shortTypeLabel } from "../aircraft/names";
 // The clock accumulates real time (rAF dt, clamped) into whole simulated days; days are stepped in a batch and the UI gets
 // exactly one snapshot per batch.
 import { formatMoney } from "./format";
-import type { Command, Day, Id, SimEvent } from "@arg/contracts";
+import type { CabinLayout, Command, Day, Id, SimEvent } from "@arg/contracts";
 import { aircraftTypes as dataTypes, airports as rawAirports, terminalsFor } from "@arg/data";
 import {
   applyCommand, createClock, makeSave, type SaveFile, defaultLayout, drainEvents, layoutSeats, maintenanceEnabled, LIFECYCLE_PARAMS, dayToDate, type CabinCommand, type OfferCommand, type PlannerCommand, startingScenario, stepDay, campaignReview, campaignReviewDue, type CampaignReview, type CampaignCommand, type CategoryRouteCommand,
@@ -16,6 +16,7 @@ import type {
 import { DecisionEngine, type EngineState, type PendingDecision } from "./decisions";
 import { buildRivalsView, type RivalsView } from "../rivals/helpers";
 import { dayRecord, type DayRecord } from "./finance";
+import { useCabinDrafts } from "../cabin/store";
 import { deregulateIfDue, regulationBlock, tutorialProblem, DEREGULATION_LABEL, type TutorialState } from "../tutorial/script";
 
 /** Data airports with the per-terminal fee tiers attached (packages/data keeps terminals in their own table), so the sim sees real terminals at big hubs. */
@@ -43,6 +44,8 @@ export interface BridgeExtras {
   lowCash: boolean;
   /** Tutorial game mode progress and the regulated era (tutorial/script.ts). Absent outside the tutorial and in older saves. */
   tutorial?: TutorialState;
+  /** Cabin designs saved for new orders, per aircraft type id (cabin/store.ts). Absent in older saves. */
+  orderLayouts?: Record<string, CabinLayout>;
 }
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -59,6 +62,7 @@ export function validateExtras(x: unknown): string[] {
   if (!isObj(e) || !Array.isArray(e.cooldown) || !Array.isArray(e.status) || typeof e.primed !== "boolean"
     || e.cooldown.some((c) => !Array.isArray(c) || c.length !== 2) || e.status.some((c) => !Array.isArray(c) || c.length !== 2)) out.push("the saved decision engine is damaged");
   if (typeof x.lowCash !== "boolean") out.push("the low-cash flag is invalid");
+  if (x.orderLayouts !== undefined && (!isObj(x.orderLayouts) || Object.values(x.orderLayouts).some((l) => !isObj(l)))) out.push("the saved cabin designs are damaged");
   const tut = tutorialProblem(x.tutorial);
   if (tut) out.push(tut);
   return out;
@@ -129,6 +133,8 @@ export class RealSimBridge implements SimBridge {
       this.notices = extras.notices; this.nextNotice = extras.nextNotice; this.ledger = extras.ledger; this.pending = extras.pending;
       this.engine = DecisionEngine.fromJSON(extras.engine); this.lowCash = extras.lowCash; this.tutorial = extras.tutorial ?? null;
     }
+    // Saved cabin designs belong to the campaign: a new game starts without any, a loaded one gets its own back.
+    useCabinDrafts.setState({ orderLayouts: extras?.orderLayouts ?? {} });
     if (welcome) this.say(0, "info", `Welcome to ${this.sim.airlineName}. Your fleet is waiting at ${this.sim.baseAirport ?? "your base"}.`);
     this.snap = this.build();
     if (this.listeners.size) for (const l of this.listeners) l();
@@ -141,7 +147,7 @@ export class RealSimBridge implements SimBridge {
     const { state } = drainEvents(this.sim); // keep queued events out of the file; they are already shown in the feed
     return makeSave<BridgeExtras>({ ...state, pendingEvents: [], events: [] }, {
       appVersion: APP_VERSION,
-      extras: { notices: this.notices, nextNotice: this.nextNotice, ledger: this.ledger, pending: this.pending, engine: this.engine.toJSON(), lowCash: this.lowCash, ...(this.tutorial ? { tutorial: this.tutorial } : {}) },
+      extras: { notices: this.notices, nextNotice: this.nextNotice, ledger: this.ledger, pending: this.pending, engine: this.engine.toJSON(), lowCash: this.lowCash, ...(this.tutorial ? { tutorial: this.tutorial } : {}), orderLayouts: useCabinDrafts.getState().orderLayouts },
     });
   }
 
@@ -156,12 +162,14 @@ export class RealSimBridge implements SimBridge {
     // Trial: the sim must be able to step the loaded state (pure, so this leaves `save.state` unchanged).
     stepDay(save.state);
     const keep = this.captureFields();
+    const keepLayouts = useCabinDrafts.getState().orderLayouts;
     try {
       this.reset(save.state, 0, false, extras);
       this.say(this.sim.world.day, "info", "Game loaded. Press Space to resume.");
       this.emit();
     } catch (e) {
       this.restoreFields(keep);
+      useCabinDrafts.setState({ orderLayouts: keepLayouts });
       throw e;
     }
   }

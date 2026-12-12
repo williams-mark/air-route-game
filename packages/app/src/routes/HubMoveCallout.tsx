@@ -19,6 +19,7 @@ export function HubMoveCallout({ originId, destinationId, typeId, available, nee
   const originOwned = sim ? basesOf(sim).includes(originId) : true;
   const state: HubCalloutState = sim ? hubCallout({ originOwned, typeId, available, needed, free }) : { kind: "none" };
   const [picked, setPicked] = useState<ReadonlySet<Id>>(new Set());
+  const [buying, setBuying] = useState<"openOutstation" | "unlockHub" | null>(null);
   const capacity = (t: Id) => { const ty = aircraftTypes.find((x) => x.id === t); return ty ? weeklyCapacityHours(ty) : 0; };
   // Range and runway for the drafted pair, as the sim's own scheduler check: types that cannot fly it are not offered as movable.
   const pairA = airportById.get(originId), pairB = airportById.get(destinationId);
@@ -36,15 +37,31 @@ export function HubMoveCallout({ originId, destinationId, typeId, available, nee
   if (state.kind === "unlock") {
     const hubCost = COMMAND_PARAMS.hubUnlockUsd, stationCost = COMMAND_PARAMS.outstationUsd;
     const run = (kind: "unlockHub" | "openOutstation", good: string) => {
+      setBuying(null);
       const res = bridge.dispatch({ kind, airportId: originId });
       if (res && !res.ok) push("alert", res.error.message); else push("good", good);
     };
+    const money = (v: number) => formatMoney(v).replace(".00", "");
+    // A base is bought at once (the forecast needs it), unlike the route: confirm the spend and say it outlives Cancel.
+    if (buying) {
+      const cost = buying === "openOutstation" ? stationCost : hubCost;
+      const what = buying === "openOutstation" ? "outstation" : "hub";
+      return (
+        <div className="rc-callout rc-callout-buying" role="alertdialog" aria-label={`Confirm ${what} at ${code}`}>
+          <p>Pay <b>{money(cost)}</b> now for a {what} at <b>{code}</b>? It stays if you cancel the route.</p>
+          <div className="rc-callout-acts">
+            <button type="button" className="primary" onClick={() => run(buying, `${originId} is now one of your ${what}s.`)}>Pay {money(cost)}</button>
+            <button type="button" onClick={() => setBuying(null)}>Back</button>
+          </div>
+        </div>
+      );
+    }
     return (
       <div className="rc-callout" role="group" aria-label={`${code} is not a hub`}>
         <p title="Routes start from a hub or an outstation"><b>{code}</b> is not a base yet</p>
         <div className="rc-callout-acts">
-          <button type="button" className="primary" disabled={cash < stationCost} title={cash < stationCost ? "Not enough cash" : `${OUTSTATION_PARAMS.blockHoursPerWeek} block h/wk through ${code}`} onClick={() => run("openOutstation", `${originId} is now one of your outstations.`)}>Open outstation for {formatMoney(stationCost).replace(".00", "")}</button>
-          <button type="button" disabled={cash < hubCost} title={cash < hubCost ? "Not enough cash" : "No block-hour limit"} onClick={() => run("unlockHub", `${originId} is now one of your hubs.`)}>Unlock hub for {formatMoney(hubCost).replace(".00", "")}</button>
+          <button type="button" className="primary" disabled={cash < stationCost} title={cash < stationCost ? "Not enough cash" : `${OUTSTATION_PARAMS.blockHoursPerWeek} block h/wk through ${code}`} onClick={() => setBuying("openOutstation")}>Open outstation for {money(stationCost)}</button>
+          <button type="button" disabled={cash < hubCost} title={cash < hubCost ? "Not enough cash" : "No block-hour limit"} onClick={() => setBuying("unlockHub")}>Unlock hub for {money(hubCost)}</button>
         </div>
       </div>
     );

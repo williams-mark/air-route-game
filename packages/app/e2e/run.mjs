@@ -325,6 +325,11 @@ for (const theme of themes) {
       await unlockBox.waitFor({ timeout: 5000 });
       assert(await p.getByRole("button", { name: "Open route" }).isDisabled(), "Open route should be disabled before LAS has aircraft");
       await unlockBox.getByRole("button", { name: /Unlock hub for \$/ }).click();
+      // The base is paid for at once, so the sandbox asks first and says it outlives Cancel.
+      const confirmBox = p.getByRole("alertdialog", { name: "Confirm hub at LAS" });
+      await confirmBox.waitFor({ timeout: 3000 });
+      assert(/stays if you cancel/.test(await confirmBox.innerText()), "the confirm step should say the hub stays after Cancel");
+      await confirmBox.getByRole("button", { name: /^Pay \$/ }).click();
       // Now a hub with nothing based there: the move control lists idle aircraft.
       const moveBox = p.getByRole("group", { name: "Move aircraft to LAS" });
       await moveBox.waitFor({ timeout: 5000 });

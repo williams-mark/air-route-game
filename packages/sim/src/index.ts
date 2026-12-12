@@ -256,6 +256,8 @@ export function stepDay(state: WorldState | SimState): WorldState | SimState {
     hubs: playerHubs(state),
     // The solve corrects for how far the whole flight (connections included) ended from the target last time (see liveModel).
     previousReports: state.routeReports,
+    // The airline's service setting per cabin: the forecasts (liveInput) already use it, so the daily run must too.
+    serviceLevels: world.serviceLevels,
   });
   const { schedule, reports } = live;
   // Fare floor and "full route" bookkeeping on the reports (weekly values carried through the other days of the week).

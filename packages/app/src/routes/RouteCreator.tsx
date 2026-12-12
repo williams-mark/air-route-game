@@ -70,7 +70,8 @@ function PairSandbox({ originId, destinationId }: { originId: string; destinatio
   const selectUi = useUi((s) => s.select);
   const a = airportById.get(originId)!, b = airportById.get(destinationId)!;
   const wkDay = Math.floor(day / 7) * 7;
-  const year = dayToDate(wkDay);
+  // The calendar year of today, not of the week's first day (1 Jan can fall in the previous year's last week).
+  const year = dayToDate(day);
   const market = useMemo(() => marketInfo(a, b), [a, b]);
   const rival = useMemo(() => rivalPresence(a, b), [a, b]);
   // World field: the airlines that really fly this trip (same as the Competitors screen), not the classic stand-in.
@@ -259,7 +260,7 @@ function PairSandbox({ originId, destinationId }: { originId: string; destinatio
           ) : (
             <div className="rp-field" title={`${types.filter((t) => t.available).length} of ${aircraftTypes.length} types fly this pair${selectedType ? `; ${rangeNote(selectedType)}, usable ${usableRangeKm(selectedType).toLocaleString()} km` : ""}`}>
               <AircraftPicker label="Aircraft" value={typeId} onChange={setTypeId} year={year.year} types={ownedTypes}
-                block={(t) => routeBlock(t, a, b, year.year)} memoryKey="route" />
+                block={(t) => routeBlock(t, a, b, year.year, ownedIds.has(t.id))} memoryKey="route" />
             </div>
           )}
           <div className="rc-freqrow">
@@ -288,7 +289,7 @@ function PairSandbox({ originId, destinationId }: { originId: string; destinatio
               <span className={`big ${!showProfit ? "" : ev!.profit >= 0 ? "pos" : "neg"}`}>{showProfit ? usdSigned(ev!.profit) : "–"}</span>
             </div>
             <Ring value={lfVal} label="Load" tone={lfVal === null ? undefined : lfVal >= 0.75 ? "pos" : lfVal >= 0.55 ? "mid" : "neg"} title="Load factor" />
-            <Ring value={week && !noFlights ? week.snapshot.playerShare : null} label="Share" title="Your share of the market" />
+            <Ring value={week && !noFlights ? week.snapshot.playerShare : null} label="Share" title="Your share of everyone who flies this market (you and rivals); not of all potential travellers" />
           </div>
           <div className="rc-chips">
             {capLine && <Chip tone="warn" role="status" title={capLine}>Capped at {achievable}/wk</Chip>}
