@@ -60,7 +60,7 @@ function FileButtons({ onResult, importOnly }: { onResult: (o: Outcome) => void;
   const input = useRef<HTMLInputElement>(null);
   return (
     <div className="save-files">
-      {!importOnly && <button onClick={() => onResult(exportToFile(bridge))}>Export to file</button>}
+      {!importOnly && <button onClick={() => { void exportToFile(bridge).then(onResult); }}>Export to file</button>}
       <button onClick={() => input.current?.click()}>Import from file</button>
       <input ref={input} type="file" accept=".json,application/json" hidden aria-label="Import save file" onChange={async (e) => {
         const f = e.target.files?.[0]; e.target.value = "";

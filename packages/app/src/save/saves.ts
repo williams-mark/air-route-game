@@ -61,16 +61,30 @@ export function exportFileName(save: SaveFile): string {
   return `air-route-game-${save.state.airlineName.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-day${save.state.world.day}.json`;
 }
 
-/** Offer the current game as a .json download. */
-export function exportToFile(bridge: SimBridge): Outcome {
+type ClaudeHost = { use?: (name: string) => Promise<{ save(f: { filename: string; data: string }): Promise<unknown> } | null> };
+
+/**
+ * Offer the current game as a .json download. Inside a Claude artifact the sandbox blocks anchor
+ * downloads, so the host's `downloads` capability is used when it is offered.
+ */
+export async function exportToFile(bridge: SimBridge): Promise<Outcome> {
   if (!bridge.serialize) return { ok: false, message: "This game mode cannot be saved." };
   const save = bridge.serialize();
-  const url = URL.createObjectURL(new Blob([stringifySave(save)], { type: "application/json" }));
+  const filename = exportFileName(save);
+  const text = stringifySave(save);
+  const host = (globalThis as { claude?: ClaudeHost }).claude;
+  if (host?.use) {
+    const downloads = await host.use("downloads").catch(() => null);
+    if (!downloads) return { ok: false, message: "Export is not available here. Saves stay in this browser." };
+    try { await downloads.save({ filename, data: text }); return { ok: true, message: `Exported ${filename}.` }; }
+    catch { return { ok: false, message: "Export cancelled." }; }
+  }
+  const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
   const a = document.createElement("a");
-  a.href = url; a.download = exportFileName(save);
+  a.href = url; a.download = filename;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
-  return { ok: true, message: `Exported ${a.download}.` };
+  return { ok: true, message: `Exported ${filename}.` };
 }
 
 export async function importFromFile(bridge: SimBridge, file: File): Promise<Outcome> {
