@@ -469,13 +469,16 @@ export function candidatePairs(ctx: RivalCtx, air: RivalAirline, limit = 14): { 
 }
 
 /** Quarterly route entries: evaluate candidate markets with a noisy profit estimate and enter the best ones. */
-function considerEntries(ctx: RivalCtx, air: RivalAirline, rivals: RivalsState, sink: Sink, maxNew: number, relaxed: boolean) {
+function considerEntries(
+  ctx: RivalCtx, air: RivalAirline, rivals: RivalsState, sink: Sink, maxNew: number, relaxed: boolean,
+  only?: { a: Airport; b: Airport }[], why = "",
+): number {
   const spec = ARCHETYPES[air.archetype];
   const maxRoutes = air.maxRoutes ?? spec.maxRoutes;
-  if (air.routes.length >= maxRoutes) return;
+  if (air.routes.length >= maxRoutes) return 0;
   const all = marketIndex(rivals);
   const scored: { a: Airport; b: Airport; plan: NonNullable<ReturnType<typeof planEntry>>; est: number; margin: number }[] = [];
-  for (const c of candidatePairs(ctx, air)) {
+  for (const c of only ?? candidatePairs(ctx, air)) {
     const plan = planEntry(ctx, air, all, c.a, c.b);
     if (!plan) continue;
     let best: { est: number; margin: number; freq: number } | null = null;
@@ -499,26 +502,27 @@ function considerEntries(ctx: RivalCtx, air: RivalAirline, rivals: RivalsState, 
       if ((air.pending?.length ?? 0) >= WORLD_FIELD.maxPending) { air.nextRoute--; continue; }
       (air.pending ??= []).push(route);
       if (!canAffordGrowth(air, ctx)) { air.pending.pop(); air.nextRoute--; continue; }
-      if (openPendingIfFlyable(ctx, air, route, rivals, sink)) { entered++; continue; }
+      if (openPendingIfFlyable(ctx, air, route, rivals, sink, why)) { entered++; continue; }
       const toOrder = (shortfall(air, ctx).get(route.typeId) ?? 0) - onOrder(air, route.typeId);
-      if (toOrder > 0) placeOrder(ctx, sink, air, route.typeId, toOrder, ` for ${route.origin}-${route.destination}`);
+      if (toOrder > 0) placeOrder(ctx, sink, air, route.typeId, toOrder, ` for ${route.origin}-${route.destination}${why}`);
       entered++;
       continue;
     }
     air.routes.push(route);
     if (!relaxed && !canAffordGrowth(air, ctx)) { air.routes.pop(); air.nextRoute--; continue; }
     for (const [typeId, n] of shortfall(air, ctx)) acquire(air, ctx, typeId, n);
-    openRoute(ctx, air, route, rivals, sink);
+    openRoute(ctx, air, route, rivals, sink, why);
     entered++;
   }
+  return entered;
 }
 
 /** Common bookkeeping when a route opens: memory, news and incumbents' reaction. */
-function openRoute(ctx: RivalCtx, air: RivalAirline, route: RivalRoute, rivals: RivalsState, sink: Sink) {
+function openRoute(ctx: RivalCtx, air: RivalAirline, route: RivalRoute, rivals: RivalsState, sink: Sink, why = "") {
   const key = marketKey(route.origin, route.destination);
   air.memory[key] ??= quietMemory(ctx, "self");
   const typeName = ctx.types.get(route.typeId)?.name ?? route.typeId;
-  emit(ctx, sink, air, "enter", `${air.name} launches ${route.origin}-${route.destination}, ${route.frequency}/wk with ${typeName}.`, {
+  emit(ctx, sink, air, "enter", `${air.name} launches ${route.origin}-${route.destination}, ${route.frequency}/wk with ${typeName}${why}.`, {
     origin: route.origin, destination: route.destination, frequency: route.frequency, typeId: route.typeId,
   });
   for (const other of rivals.airlines) {
@@ -835,6 +839,9 @@ export function stepRivalsWeek(
     if (isYear) annualFleet(ctx, sink, air, spec);
   });
 
+  // 6b. World field: rivals react within the week when the player cuts a market hard or leaves it.
+  if (ctx.world) reactToPlayerCuts(ctx, rivals, sink);
+
   // 7. Insolvency.
   for (const air of rivals.airlines) {
     if (air.status !== "active") continue;
@@ -845,6 +852,79 @@ export function stepRivalsWeek(
 
   rivals.news = [...rivals.news, ...sink.news].slice(-RP.newsLimit);
   return { rivals, bankruptcies, notices: sink.notices };
+}
+
+/** A cut of at least this share of the player's weekly flights in a market (or an exit) triggers a rival review of that market. */
+export const REACT_CUT_SHARE = 0.25;
+/** Days before the same airline reacts again to a cut in the same market. */
+export const REACT_COOLDOWN_DAYS = 91;
+
+/**
+ * Reactive reviews (deep dive on 8d01b88: rivals only moved on their own decision week, so a market the player abandoned stayed
+ * empty for up to a cycle and nobody said why anything happened). Each week the player's planned frequency by market is compared with
+ * last week's. A cut of REACT_CUT_SHARE or more, or an exit, brings forward one review of that market by one rival: an incumbent first
+ * (busiest first), which adds about half the flights the player removed (in its own seats); else an airline based at either end,
+ * which considers entering on the usual estimate and thresholds. Each airline then waits REACT_COOLDOWN_DAYS before reacting in that
+ * market again. The news names the cause and always reaches the player, even after an exit. Deterministic: no random draws except
+ * the entry estimate's usual noise.
+ */
+function reactToPlayerCuts(ctx: RivalCtx, rivals: RivalsState, sink: Sink) {
+  const now: Record<string, number> = {};
+  const seats: Record<string, number> = {};
+  for (const [k, p] of ctx.player) { now[k] = p.route.weeklyFrequency; seats[k] = p.seatsPerFlight; }
+  const before = rivals.playerFreq;
+  rivals.playerFreq = now;
+  if (!before) return;
+  for (const k of Object.keys(before).sort()) {
+    const was = before[k]!, is = now[k] ?? 0;
+    if (was <= 0 || is > was * (1 - REACT_CUT_SHARE)) continue;
+    const [o, d] = k.split("-") as [string, string];
+    const a = ctx.airports.get(o), b = ctx.airports.get(d);
+    if (!a || !b || !airportOpen(o, ctx.day) || !airportOpen(d, ctx.day)) continue;
+    const cause = is === 0 ? "after you left the route" : "after you cut your service";
+    const ready = (air: RivalAirline) => air.status === "active" && (air.reactedUntil?.[k] ?? -Infinity) <= ctx.day && air.cash > 0;
+    const incumbents = rivals.airlines
+      .flatMap((air) => (ready(air) ? air.routes.filter((r) => marketKey(r.origin, r.destination) === k).map((rt) => ({ air, rt })) : []))
+      .sort((x, y) => y.rt.frequency - x.rt.frequency || cmp(x.air.id, y.air.id));
+    const based = rivals.airlines
+      .filter((air) => ready(air) && !air.routes.some((r) => marketKey(r.origin, r.destination) === k) && (air.exitedUntil[k] ?? -Infinity) <= ctx.day)
+      .filter((air) => !(air.pending ?? []).some((r) => marketKey(r.origin, r.destination) === k))
+      .filter((air) => [...air.bases, ...(air.outstations ?? [])].some((id) => id === o || id === d))
+      .sort((x, y) => cmp(x.id, y.id));
+    const mark = (air: RivalAirline) => { (air.reactedUntil ??= {})[k] = ctx.day + REACT_COOLDOWN_DAYS; };
+    const tell = (from: number) => {
+      for (const n of sink.news.slice(from)) if (!n.playerMarket) sink.notices.push({ kind: "notice", day: ctx.day, text: n.text });
+    };
+    let acted = false;
+    for (const { air, rt } of incumbents) {
+      const spec = ARCHETYPES[air.archetype];
+      if (rt.frequency >= spec.maxFrequency) continue;
+      const from = sink.news.length;
+      const prev = rt.frequency;
+      const gapSeats = (was - is) * (seats[k] || rt.seatsPerFlight);
+      rt.frequency = Math.min(spec.maxFrequency, prev + Math.max(1, Math.round((0.5 * gapSeats) / rt.seatsPerFlight)));
+      if (!canAffordGrowth(air, ctx)) { rt.frequency = prev; continue; }
+      worldGrowthCheck(ctx, sink, air, rt, prev, ` ${cause}`);
+      mark(air);
+      if (rt.frequency > prev) {
+        emit(ctx, sink, air, "frequency", `${air.name} adds ${rt.frequency - prev} weekly flights on ${rt.origin}-${rt.destination} ${cause}.`, {
+          origin: rt.origin, destination: rt.destination, pct: Math.round(((rt.frequency - prev) / prev) * 100), frequency: rt.frequency,
+        });
+      }
+      tell(from);
+      acted = true;
+      break;
+    }
+    if (acted) continue;
+    for (const air of based) {
+      const home = air.bases.includes(o) || (air.outstations ?? []).includes(o) ? { a, b } : { a: b, b: a };
+      const from = sink.news.length;
+      mark(air);
+      const n = considerEntries(ctx, air, rivals, sink, 1, false, [home], ` ${cause}`);
+      tell(from);
+      if (n > 0) break;
+    }
+  }
 }
 
 function updatePricing(ctx: RivalCtx, sink: Sink, air: RivalAirline, rt: RivalRoute, all: Map<string, Entry[]>, spec: ArchetypeSpec) {
@@ -1115,14 +1195,14 @@ function routeNeed(ctx: RivalCtx, r: RivalRoute): number {
 }
 
 /** Open a route waiting for aircraft when the fleet now covers it (and the flying routes of its type). */
-function openPendingIfFlyable(ctx: RivalCtx, air: RivalAirline, route: RivalRoute, rivals: RivalsState, sink: Sink): boolean {
+function openPendingIfFlyable(ctx: RivalCtx, air: RivalAirline, route: RivalRoute, rivals: RivalsState, sink: Sink, why = ""): boolean {
   const flying = air.routes.filter((r) => r.typeId === route.typeId).reduce((s, r) => s + routeNeed(ctx, r), 0);
   if (Math.ceil(flying + routeNeed(ctx, route) - 1e-9) > ownedCount(air, route.typeId)) return false;
   if (!withinStations(air, ctx, route)) return false;
   air.pending = (air.pending ?? []).filter((r) => r !== route);
   route.enteredDay = ctx.day;
   air.routes.push(route);
-  openRoute(ctx, air, route, rivals, sink);
+  openRoute(ctx, air, route, rivals, sink, why);
   return true;
 }
 
@@ -1140,13 +1220,13 @@ function receiveDeliveries(ctx: RivalCtx, sink: Sink, air: RivalAirline, rivals:
 }
 
 /** World field growth: keep a frequency rise only within the outstation cap and with aircraft in hand; otherwise order them. */
-function worldGrowthCheck(ctx: RivalCtx, sink: Sink, air: RivalAirline, rt: RivalRoute, before: number) {
+function worldGrowthCheck(ctx: RivalCtx, sink: Sink, air: RivalAirline, rt: RivalRoute, before: number, why = "") {
   if (!withinStations(air, ctx, rt)) { rt.frequency = before; return; }
   const short = shortfall(air, ctx).get(rt.typeId) ?? 0;
   if (short <= 0) return;
   rt.frequency = before;
   const toOrder = short - onOrder(air, rt.typeId);
-  if (toOrder > 0) placeOrder(ctx, sink, air, rt.typeId, toOrder, ` to grow ${rt.origin}-${rt.destination}`);
+  if (toOrder > 0) placeOrder(ctx, sink, air, rt.typeId, toOrder, ` to grow ${rt.origin}-${rt.destination}${why}`);
 }
 
 /** Keep every outstation within its cap (a type change can raise frequencies): trim the busiest routes touching it. */

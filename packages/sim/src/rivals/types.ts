@@ -98,6 +98,8 @@ export interface RivalAirline {
   memory: Record<string, RivalMemory>;
   /** Market key -> day before which the airline will not re-enter after leaving. */
   exitedUntil: Record<string, number>;
+  /** World field: market key -> day before which the airline does not react again to the player cutting that market. */
+  reactedUntil?: Record<string, number>;
   /** Markets where the player's presence is already known (so only new player entries provoke). */
   playerSeen: string[];
   /** Persistent bias of this airline's profit estimates, as a fraction of route revenue (optimistic > 0). */
@@ -162,6 +164,8 @@ export interface RivalsState {
   field?: "classic" | "world";
   /** World field: how hard it competes (rivals/config.ts DIFFICULTY). Absent = medium. */
   intensity?: import("./config").WorldIntensity;
+  /** World field: the player's planned weekly frequency by market at the last weekly step, to spot cuts and exits. */
+  playerFreq?: Record<string, number>;
 }
 
 /** Fleet released by a bankrupt airline, for the offers lane (distressed lots). */
