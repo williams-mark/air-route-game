@@ -1,3 +1,16 @@
+## claude/nifty-pasteur-xev7d3: playtest follow-ups, part 2 (12 Dec 2026)
+- One profit basis: before the first daily report, the routes list, inspector and editor all show the live model's estimate, marked "prelim."; the editor's "now" figure and its delta come from the same two numbers. The editor's frequency chart is shape-only once a live preview exists.
+- Distress: the game pauses the day distress starts and again 14 days before bankruptcy.
+- New game: a fresh start clears selection and dialogs and fits the map to the new network; a "Your first week" briefing card (revenue, costs, profit, weakest route) follows. The start-year hint says the airport map is modern (older airports that shared a code, such as Stapleton DEN, show as today's).
+- Map shows one competitor at a time (the biggest by default), with "All competitors" in the picker.
+- Leases now always confirm, with the monthly bill, when it starts, and the last 30 days' earnings beside it.
+- Cabin editor shows profit per flight exactly, with a delta against the standard layout. Hub move dialog says a terminal changes fees only.
+- Sim, demand (choice.ts): recapture passes now weigh the outside option, and the no-travel option's fare term uses the same distance-scaled fare sensitivity as itineraries. Both bugs let an 85% fare policy walk long-haul economy to 5-7x the market (HND-SFO). Starting economies move under 10% (LAX -10% from Hawaii).
+- Sim, fare policy: the automatic controller no longer raises economy above 3x the benchmark fare (FARE_SOLVER_PARAMS.ceilingBenchmarkMultiple).
+- Sim, starting routes: the least-losing fallback for thin hubs compares every slot and avoids near-empty choices (GRU no longer puts a 777 on a 500 km hop).
+- Known: on Hard, rivals that cut a big market (HND-SFO) do not re-enter it, so a fare policy still earns well above passive play there (2-year probe, policy vs passive: Hard HND 174-442M vs 41-80M; Medium within about 1.5x). Rival re-entry into high-yield markets is the next sim item.
+- Gate: desktop 25, data 87, sim 537, app 351; e2e 52/52 in both skins.
+
 ## claude/nifty-pasteur-xev7d3: rendered aircraft side views (12 Dec 2026)
 - 125 photoreal white-tail side views from the owner's zip replace the generated SVGs: `packages/app/public/aircraft/<typeId>.webp` (trimmed to the alpha box, 800 px wide, WebP q88, ~3 MB total). `aircraft/images.ts` points at `.webp`; the test checks every type has a valid WebP under 120 KB. Source note in `packages/data/SOURCES.md`.
 - `scripts/sideviews/render.mjs` now refuses to run without `--out`, so it cannot overwrite the renders.

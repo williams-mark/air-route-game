@@ -227,8 +227,13 @@ export function itineraryUtility(
 /** Log-weight of the outside option (driving and/or not travelling) for a segment. */
 export function outsideUtility(seg: Segment, ctx: OutsideContext, p: ChoiceParams = DEFAULT_CHOICE_PARAMS): number {
   const sp = p.segments[seg];
-  const benchGc = benchmarkFare(ctx.distanceKm) * (ctx.fareLevel ?? 1) + sp.vot * (ctx.distanceKm * 1.04 / p.benchmarkSpeedKmh + p.benchmarkOverheadH);
-  const noTravel = Math.exp(-(sp.noTravelMultiplier * benchGc) / sp.theta);
+  // The fare part is weighed with the same distance-scaled fare sensitivity as an itinerary's fare (`itineraryUtility`), the time part
+  // with the plain theta. Dividing the whole benchmark cost by the plain theta made staying home far too costly on long haul once
+  // fareScaleExponent > 0, so a monopoly long-haul fare could rise ~$2,000 before demand noticed (playtest, Dec 2026: HND-SFO at 5x).
+  const thetaFare = sp.theta * (benchmarkFare(ctx.distanceKm) / p.fareScaleRefUsd) ** p.fareScaleExponent;
+  const benchFareUsd = benchmarkFare(ctx.distanceKm) * (ctx.fareLevel ?? 1);
+  const benchTimeUsd = sp.vot * (ctx.distanceKm * 1.04 / p.benchmarkSpeedKmh + p.benchmarkOverheadH);
+  const noTravel = Math.exp(-sp.noTravelMultiplier * (benchFareUsd / thetaFare + benchTimeUsd / sp.theta));
   let drive = 0;
   if (ctx.driveAvailable) {
     const road = ctx.distanceKm * p.driveCircuity;
@@ -422,8 +427,13 @@ export function runChoice(input: ChoiceInput): ChoiceResult {
         totals.lostNoSeats += pool;
         continue;
       }
+      // Spilled passengers still weigh the outside option (drive, rail or stay home), as in pass 0: without it a seat at any fare
+      // took the whole recapture pool once cheaper flights were full (playtest, Dec 2026: HND-SFO filled 85% at 7x the market fare).
+      m = Math.max(m, outU[s]);
       const w = us.map((u, i) => (open[i] ? Math.exp(u - m) : 0));
-      const denom = w.reduce((a, b) => a + b, 0);
+      const out = Math.exp(outU[s] - m);
+      const denom = w.reduce((a, b) => a + b, 0) + out;
+      totals.lostToOutside += (pool * out) / denom;
       for (let i = 0; i < n; i++) req[s][i] = (pool * w[i]!) / denom;
     }
     spill = allocate(req, true);

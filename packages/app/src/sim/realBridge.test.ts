@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { aircraftTypes, airports } from "@arg/data";
-import { dayToDate, startingScenario } from "@arg/sim";
-import { RealSimBridge, classifyNotice, trimNotices } from "./realBridge";
+import { CREDIT_PARAMS, dayToDate, startingScenario } from "@arg/sim";
+import { DISTRESS_FINAL_PAUSE_DAYS, RealSimBridge, classifyNotice, trimNotices } from "./realBridge";
 import { createBridge } from "./create";
 import { monthly } from "./finance";
 
@@ -232,7 +232,8 @@ describe("distress and bankruptcy in the bridge", () => {
     const b = broke(-300_000_000);
     b.setSpeed(5);
     b.advance(250);
-    for (let i = 0; i < 24 && !b.getState().credit?.bankrupt; i++) b.advance(500);
+    // The game pauses when distress starts and two weeks before the end; press play again each time.
+    for (let i = 0; i < 40 && !b.getState().credit?.bankrupt; i++) { if (b.getState().speed === 0) b.setSpeed(5); b.advance(500); }
     expect(b.getState().credit?.bankrupt).not.toBeNull();
     const day = b.getState().day;
     expect(b.getState().speed).toBe(0);
@@ -243,6 +244,19 @@ describe("distress and bankruptcy in the bridge", () => {
     // One ledger row per simulated day, no duplicates from the frozen state.
     expect(b.getState().ledger.length).toBe(day);
     expect(b.dispatch({ kind: "closeRoute", id: "route-1" })).toMatchObject({ ok: false, error: { code: "bankrupt" } });
+  });
+
+  it("pauses the day distress starts and again two weeks before bankruptcy", () => {
+    const b = broke(-300_000_000);
+    b.setSpeed(5);
+    b.advance(250);
+    expect(b.getState().credit?.distress?.daysLeft).toBe(CREDIT_PARAMS.graceDays);
+    expect(b.getState().speed).toBe(0);
+    b.setSpeed(5);
+    for (let i = 0; i < 40 && b.getState().speed !== 0; i++) b.advance(500);
+    expect(b.getState().speed).toBe(0);
+    expect(b.getState().credit?.distress?.daysLeft).toBe(DISTRESS_FINAL_PAUSE_DAYS);
+    expect(b.getState().credit?.bankrupt).toBeNull();
   });
 
   it("books overdraft interest in its own ledger column", () => {

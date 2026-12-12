@@ -18,6 +18,10 @@ interface UiState {
   selection: Selection;
   preset: CameraPresetId;
   presetNonce: number;
+  /** First-run briefing card (a new airline, not the tutorial); not persisted. */
+  briefing: boolean;
+  /** Increment to fit the map to the player's network (a new or loaded game). */
+  networkNonce: number;
   uiScale: number;
   paletteOpen: boolean;
   /** Save/load dialog (null = closed). */
@@ -98,6 +102,8 @@ export const useUi = create<UiState>((set) => ({
   selection: null,
   preset: "world",
   presetNonce: 0,
+  networkNonce: 0,
+  briefing: false,
   uiScale: initialScale,
   paletteOpen: false,
   saveDialog: null,

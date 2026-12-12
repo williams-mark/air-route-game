@@ -2,7 +2,7 @@ import { shortTypeLabel, typeShortName } from "../aircraft/names";
 import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { CabinClass, Route } from "@arg/contracts";
 import { airportById, aircraftTypes } from "@arg/data";
-import { SERVICE_LEVEL_NAME, categoryBlockHours, connectingShare, dayToDate, onwardConnectionStatus, playerHubs, routeCategoryOf } from "@arg/sim";
+import { SERVICE_LEVEL_NAME, categoryBlockHours, modelRouteReports, connectingShare, dayToDate, onwardConnectionStatus, playerHubs, routeCategoryOf } from "@arg/sim";
 import { categoriesOf } from "../fleet/categories";
 import { cabinLoadsOf } from "../hubboard/hubBoard";
 import { useUi } from "../store";
@@ -58,8 +58,15 @@ export function RouteInspector({ route }: { route: Route }) {
   const effTarget = describeEffectiveTarget(route, simNow?.world.farePolicies, simNow?.airports, simNow ? playerHubs(simNow) : undefined);
   const a = airportById.get(route.origin), b = airportById.get(route.destination);
   const type = aircraftTypes.find((t) => t.id === route.typeId);
-  // The sim's own report when there is one (real bridge); otherwise a projection from the route model.
-  const report = reports[route.id];
+  // The sim's own report when there is one. A route opened since the last daily step gets the live model's report for today
+  // (same basis as the reports and the change preview below), marked preliminary. Only the mock bridge falls back to a projection.
+  const liveReport = reports[route.id];
+  const modelReport = useMemo(
+    () => (liveReport || !simNow ? null : modelRouteReports(simNow)[route.id] ?? null),
+    [liveReport, route, simNow?.world.day, simNow?.world.routes, simNow?.world.fleet], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const report = liveReport ?? modelReport ?? undefined;
+  const preliminary = !liveReport && !!modelReport;
   const projected = useMemo(() => (report ? null : projectRoute(route, wkDay)), [report, route, wkDay]);
   const week = report ? { evaluation: report.evaluation, snapshot: report.market } : projected;
   const sched = report?.scheduling ?? null;
@@ -110,7 +117,9 @@ export function RouteInspector({ route }: { route: Route }) {
   const standalone = useMemo(() => (!live && dirty ? projectRoute(debounced, wkDay)?.evaluation : undefined), [live, dirty, debounced, wkDay]);
   const proj = preview ? preview.proposed : standalone ? { profit: standalone.profit, loadFactor: standalone.loadFactor } : undefined;
   const canApply = dirty && !!parsed && freq >= 1 && freq <= FREQ_MAX && !settling;
-  const delta = preview ? preview.delta.profit : proj && ev ? proj.profit - ev.profit : 0;
+  // "Now" is the preview's own current figure when there is one, and the change is always the difference of the two amounts shown.
+  const nowProfit = preview ? preview.current.profit : ev?.profit ?? 0;
+  const delta = proj ? proj.profit - nowProfit : 0;
 
   const apply = () => {
     if (!parsed) return;
@@ -159,7 +168,7 @@ export function RouteInspector({ route }: { route: Route }) {
           <div className="rp-alert" role="alert"><IconAlert size={16} /><div><b>This aircraft cannot operate the route</b><ul>{ev.infeasibleReasons.map((r) => <li key={r}>{r}</li>)}</ul></div></div>
         )}
         <section aria-label="Key figures" className="rp-stats">
-          <Stat label={`Route profit / week, ${profitBasis(!(report && !report.notionalFleet)).short}`} value={usdSigned(ev.profit)} tone={ev.profit >= 0 ? "pos" : "neg"}
+          <Stat label={`Route profit / week, ${preliminary ? "prelim., " : ""}${profitBasis(!(report && !report.notionalFleet)).short}`} value={usdSigned(ev.profit)} tone={ev.profit >= 0 ? "pos" : "neg"}
             sub={`${pct(ev.margin)} margin, ${report && !report.notionalFleet ? "before aircraft ownership and overhead" : "incl. notional aircraft cost"}`} title={profitBasis(!(report && !report.notionalFleet)).tip} />
           <Stat label="Load factor" value={pct(ev.loadFactor)} sub={`${Math.round(ev.passengersPerWeek).toLocaleString()} of ${Math.round(ev.seatsPerWeek).toLocaleString()} seats`} />
           <Stat label="Break-even load" value={ev.breakEvenLoadFactor === null ? "n/a" : pct(ev.breakEvenLoadFactor)} sub={ev.breakEvenLoadFactor !== null && ev.loadFactor > ev.breakEvenLoadFactor ? "Above break-even" : "Below break-even"} />
@@ -258,7 +267,7 @@ export function RouteInspector({ route }: { route: Route }) {
           <div className="rp-proj" aria-live="polite" aria-busy={settling}>
             <div>
               <span className="k">Route profit / week now</span>
-              <span className={`big ${ev.profit >= 0 ? "pos" : "neg"}`}>{usdSigned(ev.profit)}</span>
+              <span className={`big ${nowProfit >= 0 ? "pos" : "neg"}`}>{usdSigned(nowProfit)}</span>
             </div>
             <div>
               <span className="k">With your change</span>
@@ -276,7 +285,7 @@ export function RouteInspector({ route }: { route: Route }) {
           {dirty && preview && (
             <p className="rp-note">
               {preview.otherRoutesDelta !== 0 && Math.abs(preview.otherRoutesDelta) >= 1
-                ? `Other routes: ${usdSigned(preview.otherRoutesDelta)} a week (connecting passengers and shared aircraft), so the company effect is ${usdSigned(preview.delta.profit + preview.otherRoutesDelta)}. `
+                ? `Other routes: ${usdSigned(preview.otherRoutesDelta)} a week (connecting passengers and shared aircraft), so the company effect is ${usdSigned(delta + preview.otherRoutesDelta)}. `
                 : "No effect on your other routes. "}
               {preview.ownershipTreatmentChanges ? "This change moves the route between owned and notional aircraft, so lease cost enters or leaves the route figure. " : ""}
               Route profit is operating contribution: {preview.ownershipIncluded ? "it includes a notional lease charge for aircraft you do not own" : "aircraft ownership and corporate overhead are charged to the company, not to the route"}.
@@ -305,7 +314,7 @@ export function RouteInspector({ route }: { route: Route }) {
             </div>
           )}
         </section>
-        <p className="rp-foot">{report ? `Latest sim week, ${MONTHS_LONG[dayToDate(report.day).month]} ${dayToDate(report.day).year}. ${report.notionalFleet ? "Route profit includes a notional lease charge (you own no aircraft of this type), so it is after ownership; corporate overhead is not included." : "Route profit is before aircraft ownership and corporate overhead, which the airline pays whether or not the aircraft fly."}` : `Figures use the sim's route model for ${MONTHS_LONG[year.month]} ${year.year}; actual results vary with fleet and events.`}</p>
+        <p className="rp-foot">{report ? `${preliminary ? "Preliminary estimate for" : "Latest sim week,"} ${MONTHS_LONG[dayToDate(report.day).month]} ${dayToDate(report.day).year}${preliminary ? "; the first daily report replaces it" : ""}. ${report.notionalFleet ? "Route profit includes a notional lease charge (you own no aircraft of this type), so it is after ownership; corporate overhead is not included." : "Route profit is before aircraft ownership and corporate overhead, which the airline pays whether or not the aircraft fly."}` : `Figures use the sim's route model for ${MONTHS_LONG[year.month]} ${year.year}; actual results vary with fleet and events.`}</p>
       </div>
     </>
   );

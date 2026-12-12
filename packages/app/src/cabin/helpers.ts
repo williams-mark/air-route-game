@@ -137,6 +137,11 @@ export const usd = (n: number): string => {
   return n < 0 ? `-${s}` : s;
 };
 
+/** Whole dollars ("$7,214"), for comparing two close choices. */
+export const usdExact = (n: number): string => `${n < 0 ? "-" : ""}$${Math.round(Math.abs(n)).toLocaleString("en-US")}`;
+/** Signed whole-dollar difference ("+$318", "-$12", "$0"). */
+export const usdDelta = (n: number): string => (Math.round(n) === 0 ? "$0" : `${n > 0 ? "+" : "-"}$${Math.round(Math.abs(n)).toLocaleString("en-US")}`);
+
 export function signed(n: number, digits = 1): string {
   const v = n.toFixed(digits);
   return n > 0 ? `+${v}` : v;

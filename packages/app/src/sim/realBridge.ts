@@ -8,6 +8,7 @@ import { aircraftTypes as dataTypes, airports as rawAirports, terminalsFor } fro
 import {
   applyCommand, createClock, makeSave, type SaveFile, defaultLayout, drainEvents, layoutSeats, maintenanceEnabled, LIFECYCLE_PARAMS, dayToDate, type CabinCommand, type OfferCommand, type PlannerCommand, startingScenario, stepDay, campaignReview, campaignReviewDue, type CampaignReview, type CampaignCommand, type CategoryRouteCommand,
   validateSimState, type Clock, type SimState, type HubCommand, type FinanceCommand, homeHubOf, creditStatus, isBankrupt, fleetDiversity, holdingOf, playerIndirectUsd,
+  CREDIT_PARAMS,
 } from "@arg/sim";
 
 import type {
@@ -67,6 +68,9 @@ export function validateExtras(x: unknown): string[] {
   if (tut) out.push(tut);
   return out;
 }
+
+/** Days before bankruptcy at which the game pauses a second time (it also pauses the day distress starts). */
+export const DISTRESS_FINAL_PAUSE_DAYS = 14;
 
 /** Cash at which a bankruptcy warning is raised (once, until cash recovers). */
 export const LOW_CASH_USD = 15_000_000;
@@ -247,7 +251,14 @@ export class RealSimBridge implements SimBridge {
   private stepOne(): void {
     // A bankrupt airline is frozen: nothing more to simulate (and the sim would hand back its last events again).
     if (this.frozen()) { this.clock.setSpeed(0); return; }
+    const wasInDistress = this.sim.credit?.distressSinceDay != null;
     this.sim = stepDay(this.sim);
+    // Distress is easy to miss at high speed: pause the day it starts and again two weeks before bankruptcy, so there is time to act.
+    const since = this.sim.credit?.distressSinceDay;
+    if (since != null && !this.sim.credit?.bankrupt) {
+      const left = CREDIT_PARAMS.graceDays - (this.sim.world.day - since);
+      if (!wasInDistress || left === DISTRESS_FINAL_PAUSE_DAYS) this.clock.setSpeed(0);
+    }
     if (this.tutorial && !this.tutorial.deregulated) {
       const t = deregulateIfDue(this.tutorial, this.sim.world.day);
       if (t !== this.tutorial) {

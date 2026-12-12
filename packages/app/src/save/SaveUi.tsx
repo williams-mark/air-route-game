@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { freshStart } from "../shell/freshStart";
 import { aircraftTypes, airports } from "@arg/data";
 import { DIFFICULTY, earliestStartYear, hubCandidates, startFleetError, startYearError, STARTING_AIRLINE } from "@arg/sim";
 import { StartFleet, prunePicks, type FleetPick } from "./StartFleet";
 import { countryName } from "../routes/geoNames";
 import { hubsByContinent, START_HUB_COUNT } from "./startHubs";
-import { presetForAirport } from "../map/presets";
 import { bridge } from "../sim/useSim";
 import { formatDate, formatMoney } from "../sim/format";
 import { useUi } from "../store";
@@ -152,7 +152,7 @@ export function StartScreen() {
   const [showLoad, setShowLoad] = useState(false);
   const latest = metas ? latestSlot(metas) : null;
 
-  const begin = (o: Outcome) => { setMsg(o); if (o.ok) { setStart(false); setDialog(null); push("good", o.message); } };
+  const begin = (o: Outcome) => { setMsg(o); if (o.ok) { freshStart(); setStart(false); setDialog(null); push("good", o.message); } };
   const parsed = parseSeed(seed);
   const [slotBusy, setSlotBusy] = useState(false);
   return (
@@ -177,7 +177,7 @@ export function StartScreen() {
             <span>Learn the game step by step. The government awards your routes until the Airline Deregulation Act; then the skies open.</span>
           </button>
         )}
-        <form className="start-new" onSubmit={(e) => { e.preventDefault(); if (parsed === null) { setMsg({ ok: false, message: "Seed must be a whole number from 0 to 999999999." }); return; } if (yearErr) { setMsg({ ok: false, message: yearErr }); return; } if (fleetErr) { setMsg({ ok: false, message: fleetErr }); return; } bridge.newGame?.(parsed, { hub, name: airline, startYear: yearNum, presentYear, campaignYears: campaign === "endless" ? null : Number(campaign), difficulty, ...(fleetMode === "custom" ? { startFleet: shownPicks } : {}) }); bridge.setSpeed(0); const home = airports.find((x) => x.id === hub); if (home && hub !== "LAX") useUi.getState().flyTo(presetForAirport(home)); begin({ ok: true, message: `New game (${difficulty}), seed ${parsed}, ${yearNum}, ${airline.trim() || STARTING_AIRLINE} at ${hub}. Paused: press Space to start.` }); }}>
+        <form className="start-new" onSubmit={(e) => { e.preventDefault(); if (parsed === null) { setMsg({ ok: false, message: "Seed must be a whole number from 0 to 999999999." }); return; } if (yearErr) { setMsg({ ok: false, message: yearErr }); return; } if (fleetErr) { setMsg({ ok: false, message: fleetErr }); return; } bridge.newGame?.(parsed, { hub, name: airline, startYear: yearNum, presentYear, campaignYears: campaign === "endless" ? null : Number(campaign), difficulty, ...(fleetMode === "custom" ? { startFleet: shownPicks } : {}) }); bridge.setSpeed(0); begin({ ok: true, message: `New game (${difficulty}), seed ${parsed}, ${yearNum}, ${airline.trim() || STARTING_AIRLINE} at ${hub}. Paused: press Space to start.` }); useUi.setState({ briefing: true }); }}>
           <label htmlFor="start-airline">Airline name</label>
           <input id="start-airline" className="wide" maxLength={40} value={airline} placeholder={STARTING_AIRLINE} onChange={(e) => setAirline(e.target.value)} />
           <label htmlFor="start-hub">Home airport</label>
@@ -192,7 +192,7 @@ export function StartScreen() {
           </select>
           <label htmlFor="start-year">Start year</label>
           <input id="start-year" inputMode="numeric" value={yearText} onChange={(e) => setYearText(e.target.value)} aria-invalid={yearErr !== null} aria-describedby="start-year-hint" />
-          <p id="start-year-hint" className="start-hint">{yearErr ?? `${minYear} to ${presentYear}. Older starts use the aircraft that were in production that year.`}</p>
+          <p id="start-year-hint" className="start-hint">{yearErr ?? `${minYear} to ${presentYear}. Older starts use that year's aircraft on today's airport map: a city's newer airport stands in for the one it replaced (Denver International for Stapleton before 1995).`}</p>
           <label htmlFor="start-campaign">Campaign length</label>
           <select id="start-campaign" value={campaign} onChange={(e) => setCampaign(e.target.value)} aria-describedby="start-campaign-hint">
             <option value="10">10 years</option>

@@ -28,12 +28,42 @@ export function MapView() {
   const summaries = useRouteSummaries();
   const rivalMarkets = useSimSelector((st) => st.rivals.markets);
   const creation = useCreation();
+  // One rival at a time (playtest, Dec 2026): every carrier at once buries your own routes. The rival picked on the Competitors
+  // screen is shown first, else the one with the most seats; "all" is still one choice away.
+  const rivalList = useMemo(() => {
+    const seats = new Map<string, { id: string; name: string; seats: number }>();
+    for (const m of rivalMarkets) for (const c of m.carriers) {
+      const cur = seats.get(c.rivalId) ?? { id: c.rivalId, name: c.name, seats: 0 };
+      cur.seats += c.weeklySeats; seats.set(c.rivalId, cur);
+    }
+    return [...seats.values()].sort((x, y) => y.seats - x.seats || (x.name < y.name ? -1 : 1));
+  }, [rivalMarkets]);
+  const [rivalPick, setRivalPick] = useState<string | null>(null);
+  useEffect(() => { if (ui.selectedRival) setRivalPick(ui.selectedRival); }, [ui.selectedRival]);
+  const shownRival = rivalPick === "all" ? "all" : rivalList.find((r) => r.id === rivalPick)?.id ?? rivalList[0]?.id ?? null;
+  const overlay = useMemo(() => {
+    if (!ui.showCompetitors) return undefined;
+    if (shownRival === "all" || shownRival === null) return rivalMarkets;
+    return rivalMarkets
+      .map((m) => {
+        const carriers = m.carriers.filter((c) => c.rivalId === shownRival);
+        return { ...m, carriers, totalWeeklySeats: carriers.reduce((s, c) => s + c.weeklySeats, 0) };
+      })
+      .filter((m) => m.carriers.length > 0);
+  }, [ui.showCompetitors, shownRival, rivalMarkets]);
   const routes: MapRoute[] = useMemo(() => {
     const stress = Number(new URLSearchParams(location.search).get("stress"));
     if (stress > 0) return stressRoutes(airports, stress);
     const ids = new Set(airports.map((a) => a.id));
     return toMapRoutes(summaries).filter((r) => ids.has(r.origin) && ids.has(r.destination));
   }, [airports, summaries]);
+  // Route ends and bases, for the camera a new or loaded game opens on (freshStart bumps the nonce).
+  const networkFit = useMemo(() => {
+    const sim = bridge.getSim?.() ?? null;
+    const ids = new Set<string>(sim ? basesOf(sim) : [bridge.getState().airline.hub]);
+    for (const r of bridge.getState().routes) { ids.add(r.origin); ids.add(r.destination); }
+    return { nonce: ui.networkNonce, points: airports.filter((a) => ids.has(a.id)) };
+  }, [ui.networkNonce]); // eslint-disable-line react-hooks/exhaustive-deps
   const ghost = useMemo(
     () => (creation.open ? { a: airports.find((a) => a.id === creation.origin) ?? null, b: airports.find((a) => a.id === creation.destination) ?? null } : null),
     [creation.open, creation.origin, creation.destination, airports],
@@ -76,7 +106,8 @@ export function MapView() {
         ref={mapRef} airports={airports} routes={routes} simTime={simTime} theme={ui.theme}
         preset={ui.preset} presetNonce={ui.presetNonce} padding={padding}
         selectedRouteId={selRoute?.id ?? null} selectedAirportId={focusCity} focusAirportId={focusCity}
-        rivalMarkets={ui.showCompetitors ? rivalMarkets : undefined}
+        rivalMarkets={overlay}
+        networkFit={networkFit}
         ghost={ghost} showAllAirports={creation.open}
         onSelectRoute={(id) => { if (!creation.open) ui.select({ kind: "route", id }); }}
         onSelectAirport={openRouteAt}
@@ -87,6 +118,12 @@ export function MapView() {
         <button className="hud-btn" aria-pressed={ui.showCompetitors} onClick={() => ui.setShowCompetitors(!ui.showCompetitors)} title="Draw competitor routes on the map">
           <i className="rival-swatch" aria-hidden="true" />Show competitors
         </button>
+        {ui.showCompetitors && rivalList.length > 1 && (
+          <select className="hud-btn" aria-label="Competitor shown on the map" value={shownRival ?? ""} onChange={(e) => setRivalPick(e.target.value)}>
+            {rivalList.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+            <option value="all">All competitors</option>
+          </select>
+        )}
         {focusCity && (
           <button className="hud-btn" aria-pressed="true" onClick={() => setFocusCity(null)} title="Draw every route again" data-testid="map-focus">
             Routes at {focusCity} <span aria-hidden="true">✕</span><span className="sr-only">, show all routes</span>

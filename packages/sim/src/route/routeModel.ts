@@ -432,6 +432,13 @@ export const FARE_SOLVER_PARAMS = {
   /** Backstop for routes whose costs cannot be covered at any fare: no cut below this fraction of benchmarkFare(distance). */
   floorBenchmarkFraction: 0.5,
   /**
+   * Fare ceiling: the controller does not raise economy above this multiple of benchmarkFareFor(pair). Playtest (Dec 2026, Hard,
+   * HND): once rivals cut HND-SFO capacity, an 85% target walked economy to ~5x the benchmark (~$2,000) on business travellers who
+   * would pay rather than stay home. Defensible in a seat shortage, but not what an automatic policy should do on its own; the
+   * player can still set any fare by hand. Like the floor, it only stops raises: a fare already above it is never raised (it can still be cut toward the target).
+   */
+  ceilingBenchmarkMultiple: 3,
+  /**
    * Whole-flight correction (owner, 22 Nov 2026: "fares should rise until load factor falls to the target"). The solve models local
    * passengers only, and hub connecting passengers filled the seats afterwards, so hub routes sat at 100% under an 85% target.
    * Two parts: connecting passengers may fill a leg only up to its target (NetworkInput.loadCap), and the solve aims local

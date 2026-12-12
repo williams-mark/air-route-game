@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { aircraftTypes, airports } from "@arg/data";
 import { creditLimitUsd, FINANCING_PARAMS, startingScenario } from "@arg/sim";
-import { cancelTerms, needsOrderConfirm, ORDER_LOCK_MS, orderFundingQuote, orderQuoteKey, parseQuantity, pendingBalanceUsd } from "./orderExposure";
+import { cancelTerms, leaseBill, needsOrderConfirm, ORDER_LOCK_MS, orderFundingQuote, orderQuoteKey, parseQuantity, pendingBalanceUsd } from "./orderExposure";
 
 describe("pendingBalanceUsd", () => {
   it("sums the undelivered purchase balance and ignores leases and delivered aircraft", () => {
@@ -61,10 +61,23 @@ describe("cancelTerms", () => {
   });
 });
 
+describe("leaseBill", () => {
+  const t = aircraftTypes.find((x) => x.id === "A320")!;
+  it("prices the whole order a month as the daily step does, net of the volume discount", () => {
+    const list = t.listPriceUsdM * 1e6;
+    const full = leaseBill(t, 4, list, 0, 600);
+    const disc = leaseBill(t, 4, list * 0.9, 0, 600);
+    expect(full.leaseUsd).toBeGreaterThan(0);
+    expect(disc.leaseUsd).toBeCloseTo(full.leaseUsd * 0.9, 6);
+    expect(full.upliftUsd).toBeCloseTo(4 * 600 * FINANCING_PARAMS.leaseOperatingUplift * 30.4375, 6);
+    expect(full.firstDeliveryMonths[0]).toBeLessThan(full.firstDeliveryMonths[1]);
+  });
+});
+
 describe("order confirm and lock", () => {
-  it("confirms every purchase and any deposit over $10M, but lets small lease orders straight through", () => {
+  it("confirms every purchase and every lease (the lease's monthly bill is shown there)", () => {
     expect(needsOrderConfirm("purchase", 1e6)).toBe(true);
-    expect(needsOrderConfirm("lease", 10_000_000)).toBe(false);
+    expect(needsOrderConfirm("lease", 1e6)).toBe(true);
     expect(needsOrderConfirm("lease", 10_000_001)).toBe(true);
     expect(needsOrderConfirm("lease", 2_552_900_000)).toBe(true);
   });

@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect, type ReactNode } from "react";
+import { BriefingCard } from "./shell/BriefingCard";
 import { bridge, bumpSpeed, setSpeed, togglePause } from "./sim/useSim";
 import type { Speed } from "./sim/bridge";
 import { useUi, type ViewId } from "./store";
@@ -120,6 +121,7 @@ export function Shell() {
         <RoutePanel />
         <TimeControls />
         <TutorialCoach />
+        <BriefingCard />
       </div>
       <NotificationDock />
       <Toasts />

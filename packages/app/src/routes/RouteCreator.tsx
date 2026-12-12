@@ -19,7 +19,7 @@ import { fareNote } from "../shell/inputNotes";
 import { IconClose, IconPause, IconPeople, IconPlane, IconStar, IconSwap } from "../shell/icons";
 import {
   bestFrequency, bestType, CABINS, eligibleTypes, fareHint, faresToText, frequencySweep, marketFares, marketInfo, parseFares, projectRoute, rivalPresence, routeName, isWorldField,
-  openingFares, OPENING_FARE_LOAD_FACTOR, operatingMix, parseTargetLf, previewNewRoute, substitutionText, TARGET_LF_MESSAGE, validateRouteDraft, type RouteDraft,
+  openingFares, OPENING_FARE_LOAD_FACTOR, operatingMix, parseTargetLf, previewNewRoute, profitBasis, substitutionText, TARGET_LF_MESSAGE, validateRouteDraft, type RouteDraft,
 } from "./helpers";
 import { pct, usd, usdSigned } from "./fmt";
 import { useCreation, useToasts } from "./store";
@@ -221,7 +221,9 @@ function PairSandbox({ originId, destinationId }: { originId: string; destinatio
       ? [{ key: "r", text: `${rival.directFrequency}/wk · ~${usd(rival.fare)}`, title: `Rivals: ${rival.directFrequency}/wk nonstop, about ${rival.directSeats} seats a flight, about ${usd(rival.fare)}${rival.oneStop ? `; one-stop about ${usd(rival.oneStopFare ?? 0)}` : ""}` }]
       : [];
   const partial = !!livePrev && !livePrev.ownershipIncluded && livePrev.operatedFraction > 0 && livePrev.operatedFraction < 1;
-  const profitLabel = settling ? "Updating" : `Profit / wk${hoursShort ? ` at ${achievable}/wk` : ""}`;
+  // Same basis words as the route list and the route editor: the live model is before ownership unless it charges a notional lease.
+  const basis = profitBasis(livePrev ? livePrev.ownershipIncluded : true);
+  const profitLabel = settling ? "Updating" : `Profit / wk${hoursShort ? ` at ${achievable}/wk` : ""}, ${basis.short}`;
   const showProfit = !!ev && !noFlights;
   const lfVal = showProfit ? ev!.loadFactor : null;
   return (
@@ -276,14 +278,14 @@ function PairSandbox({ originId, destinationId }: { originId: string; destinatio
           {hours && <HoursGauge needed={hours.needed} free={hours.free} available={hours.available} where={`${originId}${category ? ` (${category.name})` : ""}`} />}
           {sim && <HubMoveCallout originId={originId} destinationId={destinationId} typeId={typeId} available={hours?.available ?? 0} needed={hours?.needed ?? 0} free={hours?.free ?? 0} />}
           {sweep.length > 0 && (
-            <div className="rc-chart" title={livePrev ? "Shape of profit by frequency (standalone model). Click a bar to pick it." : "Click a bar to pick it."}>
-              <FrequencyBars points={sweep} bestFreq={best?.frequency ?? null} current={hoursShort ? achievable : freq} onPick={setFreq} />
+            <div className="rc-chart" title={livePrev ? "Where profit peaks by frequency. Click a bar to price it on your fleet." : "Click a bar to pick it."}>
+              <FrequencyBars points={sweep} bestFreq={best?.frequency ?? null} current={hoursShort ? achievable : freq} onPick={setFreq} shapeOnly={!!livePrev} />
             </div>
           )}
         </section>
 
         <section className="rc-sec rc-result" aria-label="Projection">
-          <div className="rc-out" aria-live="polite" aria-busy={settling} title={`${MONTHS[year.month]} ${year.year}${livePrev ? ", on your fleet" : ", standalone model"}`}>
+          <div className="rc-out" aria-live="polite" aria-busy={settling} title={`${MONTHS[year.month]} ${year.year}${livePrev ? ", on your fleet" : ", standalone model"}. ${basis.tip}`}>
             <div className="rc-profit">
               <span className="k">{profitLabel}</span>
               <span className={`big ${!showProfit ? "" : ev!.profit >= 0 ? "pos" : "neg"}`}>{showProfit ? usdSigned(ev!.profit) : "–"}</span>

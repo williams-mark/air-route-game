@@ -216,9 +216,10 @@ export function deriveHubRoutes(airports: Airport[], aircraftTypes: AircraftType
   const used = new Set<string>();
   const usedTypeLoad = new Map<string, number>();
 
-  const trySlot = (slot: { typeId: string; minKm: number; maxKm: number }, allowLoss = false): boolean => {
+  type Slot = { typeId: string; minKm: number; maxKm: number };
+  const bestFor = (slot: Slot, allowLoss: boolean): { route: Route; score: number } | null => {
     const type = typeById.get(slot.typeId);
-    if (!type) return false;
+    if (!type) return null;
     const owned = startFleetCount.get(slot.typeId) ?? 0;
     const state = { ...base, world: { ...base.world, routes: chosen.map((r) => ({ ...r, fares: { ...r.fares } })) }, counters: { ...base.counters, route: chosen.length } };
     let best: { route: Route; score: number } | null = null;
@@ -239,18 +240,27 @@ export function deriveHubRoutes(airports: Airport[], aircraftTypes: AircraftType
         const need = pv.figures.aircraftEquivalent;
         if (need + (usedTypeLoad.get(slot.typeId) ?? 0) > owned) continue;
         // Profit per week, with a mild preference for routes that use the aircraft well and fill them.
-        const score = pv.figures.profit > 0 || !allowLoss ? pv.figures.profit * (pv.figures.loadFactor >= 0.55 ? 1 : 0.5) : pv.figures.profit;
+        // A losing fallback prefers a sensible aircraft for the market (not a near-empty widebody on a short hop) over a smaller loss.
+        const score = pv.figures.profit > 0 || !allowLoss ? pv.figures.profit * (pv.figures.loadFactor >= 0.55 ? 1 : 0.5)
+          : pv.figures.profit - (pv.figures.loadFactor < 0.45 ? 1e9 : 0);
         if ((pv.figures.profit > 0 || allowLoss) && (!best || score > best.score)) best = { route: { id: "", ...draft }, score };
       }
       if (best && seen >= 8) break; // enough of the demand-ranked list looked at
     }
-    if (!best) return false;
+    return best;
+  };
+  const commit = (slot: Slot, best: { route: Route }): void => {
+    const state = { ...base, world: { ...base.world, routes: chosen.map((r) => ({ ...r, fares: { ...r.fares } })) }, counters: { ...base.counters, route: chosen.length } };
     const r = { ...best.route, id: `route-${chosen.length + 1}` };
     const pv = previewNewRoute(state, r)!;
     usedTypeLoad.set(slot.typeId, (usedTypeLoad.get(slot.typeId) ?? 0) + pv.figures.aircraftEquivalent);
     used.add(r.destination);
     chosen.push(r);
-    return true;
+  };
+  const trySlot = (slot: Slot): boolean => {
+    const best = bestFor(slot, false);
+    if (best) commit(slot, best);
+    return !!best;
   };
 
   for (const slot of slots) trySlot(slot);
@@ -261,11 +271,18 @@ export function deriveHubRoutes(airports: Airport[], aircraftTypes: AircraftType
       trySlot({ typeId: slot.typeId, ...widen });
     }
   }
-  // Thin hubs (Johannesburg, Brasilia...): still short of three routes, accept the least-losing feasible ones rather than a stub network.
+  // Thin hubs (Johannesburg, Brasilia...): still short of three routes, accept the least-losing feasible ones rather than a stub network,
+  // compared across every slot so the first slot's type does not take a market another type suits far better.
   for (const widen of [{ minKm: 100, maxKm: 4000 }, { minKm: 100, maxKm: 12000 }]) {
-    for (const slot of slots) {
-      if (chosen.length >= 3) break;
-      trySlot({ typeId: slot.typeId, ...widen }, true);
+    while (chosen.length < 3) {
+      let pick: { slot: Slot; best: { route: Route; score: number } } | null = null;
+      for (const slot of slots) {
+        const w = { typeId: slot.typeId, ...widen };
+        const best = bestFor(w, true);
+        if (best && (!pick || best.score > pick.best.score)) pick = { slot: w, best };
+      }
+      if (!pick) break;
+      commit(pick.slot, pick.best);
     }
   }
   return chosen;

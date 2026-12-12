@@ -9,7 +9,7 @@ import type { RivalMapEdge } from "./layers";
 import { bandOf, buildAircraftLayer, buildGhostLayers, buildRivalEdges, buildRivalLayer, buildStaticLayers, declutterLabels, labelText, type Ghost, type ZoomBand } from "./layers";
 import { buildModel, toDisplay, type RouteGeo } from "./model";
 import { markerBudget, markerSpacing, selectMarkers } from "./lod";
-import { boundsFor, loadCamera, saveCamera } from "./presets";
+import { boundsFor, loadCamera, networkBounds, saveCamera } from "./presets";
 import type { CameraPresetId, MapRoute, Theme } from "./types";
 
 export interface AirMapHandle {
@@ -26,6 +26,8 @@ export interface AirMapProps {
   preset: CameraPresetId;
   /** Increment to (re)fly to `preset`. */
   presetNonce: number;
+  /** Increment `nonce` to fly to the bounds of `points` (the player's network). */
+  networkFit?: { nonce: number; points: ReadonlyArray<{ lon: number; lat: number }> };
   selectedRouteId?: string | null;
   selectedAirportId?: string | null;
   /** Draw only the routes (own and competitor) touching this airport; null = all. */
@@ -249,6 +251,15 @@ export const AirMap = forwardRef<AirMapHandle, AirMapProps>(function AirMap(prop
     if (!map || !ready || presetNonce === 0) return;
     map.flyTo({ ...fitCamera(map, preset, airportsRef.current, pad, focusRef.current), duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1800, essential: true });
   }, [presetNonce, ready]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Fit to the player's network (after the preset effect, so it wins when both fire together on a new game).
+  const fitNonce = props.networkFit?.nonce ?? 0;
+  useEffect(() => {
+    const map = mapRef.current, b = networkBounds(props.networkFit?.points ?? []);
+    if (!map || !ready || fitNonce === 0 || !b) return;
+    const cam = map.cameraForBounds([[b[0], b[1]], [b[2], b[3]]], { padding: pad, maxZoom: 6.5 });
+    if (cam) map.jumpTo(cam);
+  }, [fitNonce, ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Theme restyle.
   useEffect(() => {

@@ -15,7 +15,7 @@ import { useCabinDrafts } from "../cabin/store";
 import { ownedHubChoices } from "../hubs/hubs";
 import { aircraftCategories, categoriesOf, seatSplit } from "../fleet/categories";
 import type { FleetItem } from "../sim/bridge";
-import { cancelTerms, needsOrderConfirm, ORDER_LOCK_MS, orderFundingQuote, orderQuoteKey, parseQuantity, pendingBalanceUsd } from "./orderExposure";
+import { cancelTerms, leaseBill, needsOrderConfirm, ORDER_LOCK_MS, orderFundingQuote, orderQuoteKey, parseQuantity, pendingBalanceUsd } from "./orderExposure";
 
 type Financing = "purchase" | "lease";
 
@@ -63,6 +63,11 @@ export default function OrdersView() {
     ? orderFundingQuote(simQuote, { financing, count, depositUsd: deposit, netUnitUsd: unit, listEachUsd: listEach })
     : null;
 
+  // A lease's real cost is the monthly bill from delivery on: show it, when it starts, and how it compares with what the airline earns.
+  const bill = type ? leaseBill(type, count, unit, day, simQuote?.params.overheadPerAircraftPerDay ?? 0) : null;
+  const billMonthly = bill ? bill.leaseUsd + bill.upliftUsd : 0;
+  const ledgerNow = bridge.getState().ledger;
+  const earned30 = ledgerNow.length >= 30 ? ledgerNow.slice(-30).reduce((t, r) => t + r.profit, 0) : null;
   const custom = type ? orderLayouts[type.id] : undefined;
   // New aircraft are delivered to a hub the player owns; the home hub is the default.
   const simNow = bridge.getSim?.() ?? null;
@@ -172,7 +177,7 @@ export default function OrdersView() {
                 title="10% of list price down now (not refunded). Lease payments and a 15% higher fixed operating cost from delivery.">
                 <strong>Lease</strong>
                 <span className="fin-split" aria-hidden="true"><i className="now" style={{ flexGrow: 10 }}>10%</i><i className="monthly" style={{ flexGrow: 90 }}>{Array.from({ length: 12 }, (_, k) => <u key={k} />)}</i></span>
-                <span className="fin-amt"><b>{formatMoney(listEach * count * FINANCING_PARAMS.leaseDownFractionOfList)}</b> now · then monthly</span>
+                <span className="fin-amt"><b>{formatMoney(listEach * count * FINANCING_PARAMS.leaseDownFractionOfList)}</b> now · then {formatMoney(billMonthly)}/mo</span>
               </button>
             </div>
           </fieldset>
@@ -183,6 +188,12 @@ export default function OrdersView() {
           {confirming ? (
             <div ref={confirmRef} className="order-confirm" role="group" aria-label="Confirm order" data-testid="order-confirm">
               <p><b>{formatMoney(deposit)}</b> {financing === "purchase" ? "deposit" : "down payment"}, not refundable</p>
+              {financing === "lease" && bill && (
+                <p data-testid="lease-bill" title={`Lease ${formatMoney(bill.leaseUsd)} plus ${formatMoney(bill.upliftUsd)} higher running cost a month, once all ${count} have arrived`}>
+                  Then <b>{formatMoney(billMonthly)}</b> a month, starting at the first delivery in {bill.firstDeliveryMonths[0]}–{bill.firstDeliveryMonths[1]} months
+                  {earned30 !== null ? <>; the last 30 days earned <b className={earned30 < billMonthly ? "neg" : undefined}>{formatMoney(earned30, { sign: true })}</b></> : null}.
+                </p>
+              )}
               <button type="button" className="primary" disabled={lockedKey !== null} onClick={place}>Confirm</button>
               <button type="button" onClick={() => setConfirming(false)}>Back</button>
             </div>

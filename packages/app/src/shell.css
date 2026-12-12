@@ -319,3 +319,22 @@ kbd { font: inherit; font-size: .74rem; padding: .08rem .4rem; border: 1px solid
 .order-form .cabin-head-row { display: flex; gap: .4rem; align-items: center; flex-wrap: nowrap; }
 .order-form .cabin-head-row select { flex: 1; min-width: 0; }
 .order-form .cabin-head-row button { flex: none; width: 2.2rem; padding: .35rem 0; }
+
+/* First-run briefing (shell/BriefingCard.tsx): bottom centre of the map like the tutorial coach card, theme colours only. */
+.briefing {
+  position: absolute; z-index: 45; left: 50%; bottom: 5rem; transform: translateX(-50%);
+  width: min(26rem, calc(100% - 2rem)); background: var(--panel); color: var(--text);
+  border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: 10px; box-shadow: var(--shadow);
+  padding: .75rem 1rem .85rem; display: flex; flex-direction: column; gap: .45rem; font-size: .88rem;
+}
+.briefing h2 { margin: 0; font-size: 1.05rem; }
+.briefing p { margin: 0; line-height: 1.4; }
+.briefing .hint { color: var(--text-dim); font-size: .82rem; }
+.briefing-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; margin: 0; }
+.briefing-tiles > div { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: .35rem .55rem; }
+.briefing-tiles dt { font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: var(--text-dim); }
+.briefing-tiles dd { margin: .1rem 0 0; font-size: 1.05rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.briefing .pos { color: var(--pos); }
+.briefing .neg { color: var(--neg); }
+.briefing-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+@media (max-width: 720px) { .briefing { bottom: 4.8rem; } }

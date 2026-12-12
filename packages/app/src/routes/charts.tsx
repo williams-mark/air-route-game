@@ -36,7 +36,11 @@ export function MonthBars({ months, label }: { months: MonthProfit[]; label: str
 }
 
 /** Weekly profit by frequency (creation). The best bar is outlined and labelled; the chosen frequency gets a marker. */
-export function FrequencyBars({ points, bestFreq, current, onPick }: { points: SweepPoint[]; bestFreq: number | null; current: number; onPick?: (f: number) => void }) {
+/**
+ * Profit by frequency. With `shapeOnly` the money axis and amounts are hidden: the bars come from the standalone model, and next to
+ * the live-model headline only their shape (where profit peaks) is comparable, not their dollar values.
+ */
+export function FrequencyBars({ points, bestFreq, current, onPick, shapeOnly = false }: { points: SweepPoint[]; bestFreq: number | null; current: number; onPick?: (f: number) => void; shapeOnly?: boolean }) {
   const W = 360, H = 170, L = 46, R = 6, T = 22, B = 30;
   const vals = points.map((p) => (p.feasible ? p.profit : 0));
   const max = Math.max(...vals, 0), min = Math.min(...vals, 0);
@@ -45,13 +49,13 @@ export function FrequencyBars({ points, bestFreq, current, onPick }: { points: S
   const bw = (W - L - R) / points.length;
   const bestIdx = points.findIndex((p) => p.frequency === bestFreq);
   const bx = (i: number) => L + i * bw + bw / 2;
-  const summary = bestFreq ? `Best frequency ${bestFreq} per week, ${formatMoney(points[bestIdx]!.profit, { sign: true })} per week.` : "No feasible frequency.";
+  const summary = bestFreq ? `Best frequency ${bestFreq} per week${shapeOnly ? "" : `, ${formatMoney(points[bestIdx]!.profit, { sign: true })} per week`}.` : "No feasible frequency.";
   return (
     <svg className="chart rp-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Weekly profit by frequency, 1 to ${points.length} per week. ${summary}`}>
       {niceTicks(min, max).map((t, i) => (
         <g key={i}>
           <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} className="grid" />
-          <text x={L - 6} y={y(t) + 4} textAnchor="end" className="axis">{formatMoney(t)}</text>
+          {!shapeOnly && <text x={L - 6} y={y(t) + 4} textAnchor="end" className="axis">{formatMoney(t)}</text>}
         </g>
       ))}
       <line x1={L} x2={W - R} y1={y(0)} y2={y(0)} className="zero" />
@@ -62,7 +66,7 @@ export function FrequencyBars({ points, bestFreq, current, onPick }: { points: S
             className={`${!p.feasible ? "bar-off" : p.profit >= 0 ? "bar-pos" : "bar-neg"} ${p.frequency === bestFreq ? "bar-best" : ""} ${onPick ? "bar-click" : ""}`}
             onClick={onPick && p.feasible ? () => onPick(p.frequency) : undefined}
           >
-            <title>{`${p.frequency}/wk: ${p.feasible ? formatMoney(p.profit, { sign: true }) : "not feasible"}`}</title>
+            <title>{`${p.frequency}/wk: ${!p.feasible ? "not feasible" : shapeOnly ? "click to price it on your fleet" : formatMoney(p.profit, { sign: true })}`}</title>
           </rect>
           {(p.frequency === 1 || p.frequency % 7 === 0) && <text x={bx(i)} y={H - 14} textAnchor="middle" className="axis">{p.frequency}</text>}
         </g>

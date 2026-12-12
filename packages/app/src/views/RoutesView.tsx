@@ -116,8 +116,8 @@ export default function RoutesView() {
                 <td className="num">{r.scheduled !== undefined && r.scheduled < r.route.weeklyFrequency ? <span className="neg" title="Round trips actually flown with the aircraft you have">{r.scheduled} of {r.route.weeklyFrequency}</span> : r.route.weeklyFrequency}</td>
                 <td className="num">{hall && r.feasible && <Lamps value={r.loadFactor} />}{r.feasible ? `${Math.round(r.loadFactor * 100)}%` : "–"}</td>
                 <td className={`num ${r.margin < 0 ? "neg" : "pos"}`}>{r.feasible ? `${(r.margin * 100).toFixed(0)}%` : "–"}</td>
-                <td className={`num ${r.weeklyProfit < 0 ? "neg" : r.weeklyProfit > 0 ? "pos" : ""}`} title={profitBasis(r.afterOwnership).tip}>
-                  {formatMoney(r.weeklyProfit, { sign: true })}<span className="profit-basis"> {profitBasis(r.afterOwnership).short}</span>
+                <td className={`num ${r.weeklyProfit < 0 ? "neg" : r.weeklyProfit > 0 ? "pos" : ""}`} title={`${r.preliminary ? "Preliminary: today's model estimate, replaced by the first daily report. " : ""}${profitBasis(r.afterOwnership).tip}`}>
+                  {formatMoney(r.weeklyProfit, { sign: true })}<span className="profit-basis"> {r.preliminary ? "prelim., " : ""}{profitBasis(r.afterOwnership).short}</span>
                 </td>
                 <td><button className="row-act" aria-label={`Change aircraft on ${r.name}`} onClick={(e) => { e.stopPropagation(); swapAc(r.route.id); }}>Change aircraft</button></td>
               </tr>

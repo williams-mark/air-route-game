@@ -142,6 +142,10 @@ export function evaluateLiveRoutes(inp: LiveModelInput): LiveModelResult {
           floorBinding[route.id] = { floorFare: route.fares.Y * floorScale, target };
         }
       }
+      if (scale > 1) {
+        const ceiling = benchmarkFareFor(a, b) * FARE_SOLVER_PARAMS.ceilingBenchmarkMultiple / route.fares.Y;
+        scale = Math.max(1, Math.min(scale, ceiling));
+      }
       priced = { ...route, fares: scaleFares(route.fares, scale) };
       solvedFares[route.id] = priced.fares;
     }
@@ -260,6 +264,15 @@ export interface RoutePreview {
 export function networkWeeklyResult(state: SimState, day: Day = state.world.day): number {
   const r = evaluateLiveRoutes(liveInput(state, day, state.world.routes, () => 1));
   return (r.revenue - r.routeCosts) * 7;
+}
+
+/**
+ * The live model's reports for the current day, with the demand noise of each route's last report (1 for a new route): the
+ * figures the next daily step would show. The UI uses these for routes that have no report yet (opened today), so a new route
+ * is shown on the same date, fleet, connection and cost basis as every other route and as the route editor's preview.
+ */
+export function modelRouteReports(state: SimState, day: Day = state.world.day): Record<Id, RouteReport> {
+  return evaluateLiveRoutes(liveInput(state, day, state.world.routes, (r) => state.routeReports[r.id]?.demandScale ?? 1)).reports;
 }
 
 function liveInput(state: SimState, day: Day, routes: readonly Route[], noise: (r: Route) => number): LiveModelInput {
