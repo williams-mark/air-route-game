@@ -65,6 +65,13 @@ export default function SettingsView() {
           </div>
         </div>
         <div className="setting">
+          <div><strong id="s-sound">Click sound</strong></div>
+          <div className="sound-settings">
+            <input type="range" min={0} max={100} step={5} value={ui.soundVolume} disabled={!ui.soundOn} aria-label="Click volume" onChange={(e) => ui.setSoundVolume(Number(e.target.value))} />
+            <button type="button" role="switch" className="switch" aria-checked={ui.soundOn} aria-labelledby="s-sound" onClick={() => ui.setSoundOn(!ui.soundOn)}><span /></button>
+          </div>
+        </div>
+        <div className="setting">
           <div><strong id="s-dock">Notification panel</strong><p>Corner for decisions, offers and notices. Drag its handle on the map to place it anywhere; J shows or minimizes it.</p></div>
           <div className="dock-settings">
             <div className="seg" role="group" aria-labelledby="s-dock">

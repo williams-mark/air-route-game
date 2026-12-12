@@ -30,7 +30,7 @@ body { margin: 0; background: var(--bg); color: var(--text); font-family: system
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .seg button { border: 0; border-right: 1px solid var(--line); border-radius: 0; }
 .seg button:last-child { border-right: 0; }
-button { font: inherit; font-size: 13px; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 11px; cursor: pointer; }
+button { font: inherit; font-size: 13px; color: var(--text); background-color: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 11px; cursor: pointer; }
 button:hover { border-color: var(--accent); }
 button[aria-pressed="true"], button.on { background: var(--accent); color: var(--bg); border-color: var(--accent); }
 .zoom { left: 14px; top: 64px; display: flex; flex-direction: column; overflow: hidden; }

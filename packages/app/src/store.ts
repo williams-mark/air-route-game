@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type { CameraPresetId, Theme } from "./map/types";
 import { startScreenWanted } from "./save/saves";
+import { parseVolume } from "./ui/clickSound";
 
 export type Selection = { kind: "route" | "airport"; id: string } | null;
 export type ViewId = "map" | "routes" | "fleet" | "planner" | "orders" | "cabin" | "finance" | "rivals" | "settings" | "hubboard" | "hubs" | "farepolicy";
@@ -18,6 +19,9 @@ interface UiState {
   saveDialog: "save" | "load" | null;
   startOpen: boolean;
   showCompetitors: boolean;
+  /** Button click sound (Settings); volume 0-100. */
+  soundOn: boolean;
+  soundVolume: number;
   selectedRival: string | null;
   helpOpen: boolean;
   feedOpen: boolean;
@@ -33,6 +37,8 @@ interface UiState {
   setSaveDialog: (v: "save" | "load" | null) => void;
   setStartOpen: (v: boolean) => void;
   setShowCompetitors: (v: boolean) => void;
+  setSoundOn: (v: boolean) => void;
+  setSoundVolume: (v: number) => void;
   selectRival: (id: string | null) => void;
   setHelp: (v: boolean) => void;
   setFeedOpen: (v: boolean) => void;
@@ -77,6 +83,8 @@ export const useUi = create<UiState>((set) => ({
   saveDialog: null,
   startOpen: (() => { try { return startScreenWanted(location.search); } catch { return false; } })(),
   showCompetitors: read("arg-competitors") === "1",
+  soundOn: read("arg-sound") !== "0",
+  soundVolume: parseVolume(read("arg-volume")),
   selectedRival: null,
   helpOpen: false,
   feedOpen: true,
@@ -90,6 +98,8 @@ export const useUi = create<UiState>((set) => ({
   setSaveDialog: (saveDialog) => set({ saveDialog }),
   setStartOpen: (startOpen) => set({ startOpen }),
   setShowCompetitors: (showCompetitors) => { write("arg-competitors", showCompetitors ? "1" : "0"); set({ showCompetitors }); },
+  setSoundOn: (soundOn) => { write("arg-sound", soundOn ? "1" : "0"); set({ soundOn }); },
+  setSoundVolume: (v) => { const soundVolume = parseVolume(String(v)); write("arg-volume", String(soundVolume)); set({ soundVolume }); },
   selectRival: (selectedRival) => set({ selectedRival }),
   setHelp: (helpOpen) => set({ helpOpen }),
   setFeedOpen: (feedOpen) => set({ feedOpen }),

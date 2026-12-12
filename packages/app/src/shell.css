@@ -233,7 +233,7 @@ kbd { font: inherit; font-size: .74rem; padding: .08rem .4rem; border: 1px solid
 .gameover-card p { margin: 0; color: var(--text-dim); font-size: .9rem; line-height: 1.4; }
 .gameover-card dl.mini { font-size: .9rem; row-gap: .35rem; }
 .gameover-actions { display: flex; gap: .6rem; flex-wrap: wrap; margin-top: .3rem; }
-.gameover-actions .primary { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+.gameover-actions .primary { background-color: var(--accent); color: var(--bg); border-color: var(--accent); }
 
 /* Credit line (Finance view) */
 .credit-bar { height: .7rem; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); overflow: hidden; margin: .5rem 0 .2rem; }

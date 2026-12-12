@@ -82,11 +82,11 @@
 .rp-proj .k { display: block; font-size: .66rem; text-transform: uppercase; letter-spacing: .06em; color: var(--text-dim); }
 .rp-proj .big { font-size: 1.1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .rp-actions { display: flex; gap: .5rem; flex-wrap: wrap; margin: .6rem 0; }
-button.primary { background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 650; }
+button.primary { background-color: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 650; }
 button.primary:hover:not(:disabled) { filter: brightness(1.1); }
 button:disabled { opacity: .45; cursor: not-allowed; }
 button.danger { border-color: var(--neg); color: var(--neg); }
-button.danger.solid { background: var(--neg); color: var(--bg); }
+button.danger.solid { background-color: var(--neg); color: var(--bg); }
 :root[data-theme="light"] button.danger.solid { color: #fff; }
 .rp-danger { border-bottom: 0; }
 .rp-confirm { border: 1px solid var(--neg); border-radius: 10px; padding: .7rem .8rem; background: var(--panel-2); }

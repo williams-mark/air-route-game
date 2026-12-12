@@ -1,0 +1,64 @@
+/* Button depth and press feedback (imported last, after shell.css).
+   Raised buttons: a faint top sheen, a lit top edge and a short drop shadow; they sink 1px when pressed.
+   Toggled-on buttons (aria-pressed, .on) sit pressed in. Flat buttons (transparent rows, tabs, links, segment
+   cells, toolbar icons) get no depth and show a tint when pressed instead of moving.
+   The raised rules use :where() so they carry no specificity: any component rule that sets its own
+   background or box-shadow still wins. */
+
+:root[data-theme="dark"] {
+  /* Dark shadows vanish on a dark page, so depth here comes mostly from light: a lit top edge and a shaded base. */
+  --btn-sheen: linear-gradient(to bottom, rgba(255,255,255,.10), rgba(255,255,255,.02) 50%, rgba(0,0,0,.10));
+  --btn-raise: inset 0 1px 0 rgba(255,255,255,.14), inset 0 -1px 0 rgba(0,0,0,.28), 0 1px 0 rgba(0,0,0,.6), 0 3px 6px -2px rgba(0,0,0,.6);
+  --btn-raise-hover: inset 0 1px 0 rgba(255,255,255,.18), inset 0 -1px 0 rgba(0,0,0,.28), 0 1px 0 rgba(0,0,0,.6), 0 5px 10px -3px rgba(0,0,0,.65);
+  --btn-sunk: inset 0 2px 4px rgba(0,0,0,.5), inset 0 0 0 1px rgba(0,0,0,.15);
+  --btn-flat-press: rgba(255,255,255,.08);
+}
+:root[data-theme="light"] {
+  --btn-sheen: linear-gradient(to bottom, rgba(255,255,255,.7), rgba(255,255,255,0) 60%, rgba(20,40,60,.035));
+  --btn-raise: inset 0 1px 0 rgba(255,255,255,.95), inset 0 -1px 0 rgba(20,40,60,.06), 0 1px 0 rgba(20,40,60,.13), 0 2px 5px -1px rgba(20,40,60,.16);
+  --btn-raise-hover: inset 0 1px 0 rgba(255,255,255,.95), 0 1px 0 rgba(20,40,60,.13), 0 4px 9px -2px rgba(20,40,60,.2);
+  --btn-sunk: inset 0 2px 4px rgba(20,40,60,.2), inset 0 0 0 1px rgba(20,40,60,.05);
+  --btn-flat-press: rgba(20,40,60,.07);
+}
+
+:where(button) {
+  background-image: var(--btn-sheen);
+  box-shadow: var(--btn-raise);
+  transition: box-shadow .12s ease, transform .07s ease, background-color .12s ease, border-color .12s ease, filter .12s ease;
+}
+:where(button:hover:not(:disabled)) { box-shadow: var(--btn-raise-hover); }
+:where(button:active:not(:disabled)) { transform: translateY(1px); box-shadow: var(--btn-sunk); background-image: none; transition-duration: .04s; }
+:where(button[aria-pressed="true"], button.on) { box-shadow: var(--btn-sunk); background-image: none; }
+:where(button:disabled) { box-shadow: none; background-image: none; transform: none; }
+
+/* Flat buttons: no sheen, no shadow, no movement; a tint while pressed. */
+:is(.seg button, .zoom button, .speed > button, .tool-btn, .row-btn, .link-btn, .row-link, .th-btn, .pl-link,
+    .game-menu-list > button, .dock-row-head, .dock-grip, .pl-group, .pl-row-btn, .pl-tabs button, .orders-tabs button,
+    .rv-tabs button, .fp-pick, .toast-x, .offer-qty button) {
+  background-image: none;
+  box-shadow: none;
+}
+:is(.seg button, .zoom button, .speed > button, .tool-btn, .row-btn, .link-btn, .row-link, .th-btn, .pl-link,
+    .game-menu-list > button, .dock-row-head, .dock-grip, .pl-group, .pl-row-btn, .pl-tabs button, .orders-tabs button,
+    .rv-tabs button, .fp-pick, .toast-x, .offer-qty button):active:not(:disabled) {
+  transform: none;
+  box-shadow: none;
+  background-image: linear-gradient(var(--btn-flat-press), var(--btn-flat-press));
+}
+/* A pressed segment or speed cell already fills with the accent; it reads as pressed in. */
+:is(.seg button, .speed > button)[aria-pressed="true"] { box-shadow: var(--btn-sunk); }
+/* The segment group and speed bar are the raised object, not their cells. */
+.seg:not(.hud), .speed { box-shadow: var(--btn-raise); }
+
+/* Switch track: a groove, not a key. */
+.switch, .switch:hover:not(:disabled) { background-image: none; box-shadow: var(--btn-sunk); }
+.switch:active:not(:disabled) { transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  :where(button), :where(button:active:not(:disabled)) { transform: none; transition: none; }
+}
+
+/* Settings: click-sound volume beside its switch. */
+.sound-settings { display: flex; align-items: center; gap: .8rem; }
+.sound-settings input[type="range"] { width: 8rem; accent-color: var(--accent); }
+.sound-settings input[type="range"]:disabled { opacity: .4; }
