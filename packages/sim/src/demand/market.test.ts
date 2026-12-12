@@ -80,3 +80,17 @@ describe("seasonality", () => {
     expect(seasonality(JUL15, "business", LAX, SFO)).toBeLessThan(seasonality(FEB10, "business", LAX, SFO));
   });
 });
+
+describe("domestic income floor (owner, 12 Dec 2026: South America and Africa opened blank)", () => {
+  const ap = async () => new Map((await import("@arg/data")).airports.map((a) => [a.id, a]));
+  it("lifts the big middle-income domestic trunks and leaves US and European pairs alone", async () => {
+    const A = await ap();
+    const d = (x: string, y: string, p = DEFAULT_MARKET_PARAMS) => baseWeeklyDemand(A.get(x)!, A.get(y)!, p);
+    const noFloor = { ...DEFAULT_MARKET_PARAMS, domesticIncomeFloor: undefined };
+    for (const [x, y] of [["GRU", "GIG"], ["DEL", "BOM"], ["JNB", "CPT"], ["BOG", "MDE"]] as const) {
+      expect(d(x, y), `${x}-${y}`).toBeGreaterThan(3000);
+      expect(d(x, y) / d(x, y, noFloor), `${x}-${y}`).toBeGreaterThan(2.5);
+    }
+    for (const [x, y] of [["LAX", "SFO"], ["MAD", "BCN"], ["LAX", "MEX"], ["GRU", "LIS"]] as const) expect(d(x, y), `${x}-${y}`).toBeCloseTo(d(x, y, noFloor), 6);
+  });
+});

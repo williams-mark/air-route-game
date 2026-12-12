@@ -6,8 +6,11 @@ import { marketKey, type Difficulty } from "./index";
 // Balance probe (22 Nov 2026): a passive player (standard LAX start, no actions) in the world field, seed 2015, two years.
 // Before: every starting route ran full at the 1.4x repricing cap with only 1-2 of 4 contested; net margin 42-46% on every
 // difficulty (cash 90M -> 425M on hard, 250M -> 656M on easy). After: easy about 16%, medium about 14%, hard about 5%.
-const start = (difficulty: Difficulty, rivalField: "world" | "classic" = "world") =>
-  startingScenario(airports, aircraftTypes, 2015, { rivalField, difficulty });
+// 12 Dec 2026: the margin is the mean of three seeds. One seed's rival draw moves medium by several points (4.3-8.3% on four seeds
+// before the regional-hub change, 1.4-8.7% after), so a single seed tested the draw rather than the balance.
+const start = (difficulty: Difficulty, rivalField: "world" | "classic" = "world", seed = 2015) =>
+  startingScenario(airports, aircraftTypes, seed, { rivalField, difficulty });
+const MARGIN_SEEDS = [2015, 7, 411];
 
 describe("passive start in the world field", () => {
   const games = { easy: start("easy"), medium: start("medium"), hard: start("hard") };
@@ -37,13 +40,16 @@ describe("passive start in the world field", () => {
   it("a passive player earns a plausible margin over two years, easy above medium above hard", () => {
     const margin: Record<Difficulty, number> = { easy: 0, medium: 0, hard: 0 };
     for (const d of ["easy", "medium", "hard"] as const) {
-      const end = runDays(games[d], 728);
-      const days = end.snapshots.slice(-728);
-      const rev = days.reduce((t, x) => t + x.revenue, 0), cost = days.reduce((t, x) => t + x.costs, 0);
-      margin[d] = (rev - cost) / rev;
-      console.log(`PASSIVE ${d}: cash ${(games[d].world.cash / 1e6).toFixed(0)}M -> ${(end.world.cash / 1e6).toFixed(0)}M, net margin ${(margin[d] * 100).toFixed(1)}%`);
-      expect(end.world.cash, d).toBeGreaterThan(games[d].world.cash * 0.85);
-      expect(end.world.cash, d).toBeLessThan(games[d].world.cash * 1.8);
+      for (const seed of MARGIN_SEEDS) {
+        const g = seed === 2015 ? games[d] : start(d, "world", seed);
+        const end = runDays(g, 728);
+        const days = end.snapshots.slice(-728);
+        const rev = days.reduce((t, x) => t + x.revenue, 0), cost = days.reduce((t, x) => t + x.costs, 0);
+        margin[d] += (rev - cost) / rev / MARGIN_SEEDS.length;
+        console.log(`PASSIVE ${d} seed ${seed}: cash ${(g.world.cash / 1e6).toFixed(0)}M -> ${(end.world.cash / 1e6).toFixed(0)}M, net margin ${(((rev - cost) / rev) * 100).toFixed(1)}%`);
+        expect(end.world.cash, `${d} ${seed}`).toBeGreaterThan(g.world.cash * 0.85);
+        expect(end.world.cash, `${d} ${seed}`).toBeLessThan(g.world.cash * 1.8);
+      }
     }
     expect(margin.easy).toBeGreaterThan(0.08);
     expect(margin.easy).toBeLessThan(0.22);
@@ -53,5 +59,5 @@ describe("passive start in the world field", () => {
     expect(margin.hard).toBeLessThan(0.1);
     expect(margin.easy).toBeGreaterThan(margin.hard);
     expect(margin.medium).toBeGreaterThan(margin.hard);
-  }, 600_000);
+  }, 900_000);
 });

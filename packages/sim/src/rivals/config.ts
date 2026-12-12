@@ -1,4 +1,5 @@
 import type { Archetype, RivalScope } from "./types";
+import type { RegionGroup } from "../world/regions";
 
 /** Archetype traits. All money in USD; fares are multiples of `benchmarkFare(distance)`. See RIVALS.md. */
 export interface ArchetypeSpec {
@@ -313,7 +314,7 @@ export type Difficulty = "easy" | "medium" | "hard";
  * leaner costs, and three airlines based at or near the player's hub, so the starting routes have competition from day one.
  */
 export const DIFFICULTY: Record<Difficulty, { startingCashUsd: number; intensity: WorldIntensity }> = {
-  easy: { startingCashUsd: 250_000_000, intensity: { airlines: 35, decisionCycleWeeks: 10, entriesPerDecision: 1, entryShareScale: 0.8, overheadDelta: 0.03, homeRivals: 0, startCoverage: 0.65 } },
+  easy: { startingCashUsd: 250_000_000, intensity: { airlines: 35, decisionCycleWeeks: 10, entriesPerDecision: 1, entryShareScale: 0.8, overheadDelta: 0.03, homeRivals: 0, startCoverage: 0.6 } },
   medium: { startingCashUsd: 150_000_000, intensity: { airlines: 50, decisionCycleWeeks: 8, entriesPerDecision: 2, entryShareScale: 1, overheadDelta: 0, homeRivals: 1, startCoverage: 0.8 } },
   hard: { startingCashUsd: 90_000_000, intensity: { airlines: 65, decisionCycleWeeks: 6, entriesPerDecision: 3, entryShareScale: 1.2, overheadDelta: -0.03, homeRivals: 3, startCoverage: 1 } },
 };
@@ -324,6 +325,12 @@ export const intensityOf = (rivals: { intensity?: WorldIntensity } | null | unde
 export const WORLD_FIELD = {
   airlines: 50,
   topAirports: 100,
+  /**
+   * Hubs reserved for regions the demand ranking leaves out. The 100 busiest airports by the model's demand hold 3 in Latin America,
+   * 1 in Africa and none in South Asia, so those continents opened blank on the map (probe, 12 Dec 2026). Each group listed here gets
+   * this many hubs, drawn from its own busiest airports, before the rest of the field is spread over the top airports.
+   */
+  regionHubs: { latinAmerica: 4, africa: 4, southAsia: 2, southeastAsia: 2, middleEast: 1, oceania: 1 } as Readonly<Partial<Record<RegionGroup, number>>>,
   /** Each airline decides once per cycle, in its own week (assigned at the start so every week has about the same number). */
   decisionCycleWeeks: 8,
   /** Archetype mix of the generated airlines (interisland is not generated). */

@@ -75,6 +75,11 @@ export interface RivalAirline {
   name: string;
   /** World field: added to the airline's indirect cost share (WorldIntensity.overheadDelta). Absent = 0. */
   overheadDelta?: number;
+  /**
+   * World field: multiplier on the airline's indirect cost share for a base where wages are lower than in the US and Europe
+   * (`wageOverheadScale`). Absent = 1.
+   */
+  overheadScale?: number;
   archetype: Archetype;
   bases: Id[];
   /** Home region and market search area (older saves: derived from the bases). */

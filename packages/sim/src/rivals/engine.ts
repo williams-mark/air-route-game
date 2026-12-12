@@ -1,7 +1,7 @@
 import type { Aircraft, AircraftType, Airport, Day, Id, Route, SimEvent } from "@arg/contracts";
 import { canFlyRoute } from "@arg/data";
 import { airportEpoch, airportOpen, closureOf } from "../world/closures";
-import { isEurope } from "../world/regions";
+import { isEurope, regionGroupOf, TIERS, type RegionGroup } from "../world/regions";
 import { runChoice, type Itinerary } from "../demand/choice";
 import { benchmarkFareFor, outsideFor } from "../demand/fares";
 import { baseWeeklyDemand, marketOnDay, segmentMap } from "../demand/market";
@@ -448,7 +448,8 @@ export function candidatePairs(ctx: RivalCtx, air: RivalAirline, limit = 14): { 
     if (!a || !airportOpen(a.id, ctx.day)) continue;
     for (const { b, demand } of baseCandidates(ctx, air, a)) {
       const k = marketKey(a.id, b.id);
-      if (have.has(k) || seen.has(k) || (air.exitedUntil[k] ?? 0) > ctx.day) continue;
+      // No entry means never left: compare with -Infinity, not day 0, which is still ahead in a campaign that starts before 2015.
+      if (have.has(k) || seen.has(k) || (air.exitedUntil[k] ?? -Infinity) > ctx.day) continue;
       seen.add(k);
       out.push({ a, b, demand });
     }
@@ -796,7 +797,7 @@ export function stepRivalsWeek(
         if (air.cash > 0) considerEntries(ctx, air, rivals, sink, (ctx.intensity ?? DIFFICULTY.medium.intensity).entriesPerDecision, air.routes.length < 2);
         considerOutstation(ctx, sink, air);
         reviewFarePolicy(ctx, sink, air);
-        if (ctx.day - (air.lastFleetDay ?? 0) >= 364) { air.lastFleetDay = ctx.day; annualFleet(ctx, sink, air, spec); }
+        if (ctx.day - (air.lastFleetDay ?? -Infinity) >= 364) { air.lastFleetDay = ctx.day; annualFleet(ctx, sink, air, spec); }
         enforceStations(ctx, air, spec);
       }
       return;
@@ -1030,7 +1031,8 @@ export function rivalItinerariesFor(
 
 /** Costs the route ledger does not carry, as a share of revenue: the archetype's, plus the world-field calibration add-on. */
 function indirectPct(air: RivalAirline): number {
-  return ARCHETYPES[air.archetype].indirectCostPct + (air.scope?.world ? WORLD_FIELD.extraIndirectPct[air.archetype] + (air.overheadDelta ?? 0) : 0);
+  if (!air.scope?.world) return ARCHETYPES[air.archetype].indirectCostPct;
+  return (ARCHETYPES[air.archetype].indirectCostPct + WORLD_FIELD.extraIndirectPct[air.archetype]) * (air.overheadScale ?? 1) + (air.overheadDelta ?? 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -1201,6 +1203,23 @@ export function topAirportsByDemand(airports: ReadonlyMap<string, Airport>, n: n
   return ids.map((id) => airports.get(id)!).filter(Boolean);
 }
 
+/**
+ * Hubs for the regions in WORLD_FIELD.regionHubs: per group, its 12 largest open airports by metro population are scored like
+ * `topAirportsByDemand`, and `n` of the best 2n are drawn (so different seeds use different cities). Skips `taken`.
+ */
+function regionalHubs(airports: ReadonlyMap<string, Airport>, day: Day, rng: () => number, taken: ReadonlySet<string>): Airport[] {
+  const open = [...airports.values()].filter((a) => airportOpen(a.id, day)).sort((x, y) => y.metroPopulation - x.metroPopulation || cmp(x.id, y.id));
+  const partners = open.slice(0, 120);
+  const out: Airport[] = [];
+  for (const [group, n] of Object.entries(WORLD_FIELD.regionHubs) as [RegionGroup, number][]) {
+    const pool = open.filter((a) => regionGroupOf(a.country) === group && !taken.has(a.id)).slice(0, 12)
+      .map((a) => ({ a, s: partners.reduce((t, p) => t + (p.id === a.id ? 0 : baseWeeklyDemand(a, p, undefined, day)), 0) }))
+      .sort((x, y) => y.s - x.s || cmp(x.a.id, y.a.id)).slice(0, 2 * n).map((x) => x.a);
+    out.push(...shuffled(pool, rng).slice(0, n));
+  }
+  return out;
+}
+
 function shuffled<T>(list: readonly T[], rng: () => number): T[] {
   const out = [...list];
   for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [out[i], out[j]] = [out[j]!, out[i]!]; }
@@ -1225,7 +1244,23 @@ export function worldName(rng: () => number, used: ReadonlySet<string>): string 
 /** World-field state of a new airline: no outstations or orders yet, standard fares, its decision week. */
 function worldify(air: RivalAirline, ctx: RivalCtx, decisionWeek: number) {
   const overheadDelta = (ctx.intensity ?? DIFFICULTY.medium.intensity).overheadDelta;
-  Object.assign(air, { outstations: [], decisionWeek, lastDecisionDay: ctx.day, orders: [], pending: [], fareLevel: 1, lastFleetDay: ctx.day, ...(overheadDelta ? { overheadDelta } : {}) });
+  const base = ctx.airports.get(air.bases[0]!);
+  const overheadScale = base ? wageOverheadScale(base) : 1;
+  Object.assign(air, {
+    outstations: [], decisionWeek, lastDecisionDay: ctx.day, orders: [], pending: [], fareLevel: 1, lastFleetDay: ctx.day,
+    ...(overheadDelta ? { overheadDelta } : {}), ...(overheadScale !== 1 ? { overheadScale } : {}),
+  });
+}
+
+/**
+ * Indirect costs (head office, sales, IT, ground staff) are mostly local wages, but the world field's shares were calibrated on US and
+ * European airlines and charged everywhere, so no airline based in Latin America, Africa or South Asia could cover them (probe,
+ * 12 Dec 2026). Outside the US, Canada and Europe the share scales with the region's labour cost tier: 0.4 + 0.6 x labour. ESTIMATE.
+ */
+export function wageOverheadScale(base: Airport): number {
+  const g = regionGroupOf(base.country);
+  if (g === "us" || g === "northAmerica" || g === "europe") return 1;
+  return 0.4 + 0.6 * TIERS[g].labour;
 }
 
 /**
@@ -1247,7 +1282,9 @@ function createWorldRivals(airports: readonly Airport[], types: readonly Aircraf
     ? [...top].sort((x, y) => distanceKm(home, x) - distanceKm(home, y) || (x.id < y.id ? -1 : 1)).slice(0, intensity.homeRivals)
     : [];
   const nearIds = new Set(near.map((a) => a.id));
-  const hubs = [...near, ...shuffled(top.filter((a) => !nearIds.has(a.id)), ctx.rng)].slice(0, intensity.airlines);
+  const regional = regionalHubs(ctx.airports, day, ctx.rng, nearIds);
+  const chosen = new Set([...nearIds, ...regional.map((a) => a.id)]);
+  const hubs = [...near, ...regional, ...shuffled(top.filter((a) => !chosen.has(a.id)), ctx.rng)].slice(0, intensity.airlines);
   const weeks = shuffled(hubs.map((_, i) => i % intensity.decisionCycleWeeks), ctx.rng);
   const used = new Set<string>();
   hubs.forEach((hub, i) => {
