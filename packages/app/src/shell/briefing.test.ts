@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { aircraftTypes, airports } from "@arg/data";
-import { runDays, startingScenario } from "@arg/sim";
+import { modelRouteReports, runDays, startingScenario } from "@arg/sim";
 import { briefingOf } from "./briefing";
 
 describe("first-run briefing", () => {
@@ -20,5 +20,10 @@ describe("first-run briefing", () => {
     expect(b.routes).toBe(state.world.routes.length);
     expect(b.weakest).not.toBeNull();
     expect(state.world.routes.some((r) => r.id === b.weakest!.id)).toBe(true);
+  });
+
+  it("splits the week into routes and company costs that add up, and gives the weakest route at the inspector's rate", () => {
+    expect(b.routesProfit + b.companyCosts).toBeCloseTo(b.profit, 2);
+    expect(b.weakest!.profit).toBe(modelRouteReports(state)[b.weakest!.id]!.evaluation.profit);
   });
 });

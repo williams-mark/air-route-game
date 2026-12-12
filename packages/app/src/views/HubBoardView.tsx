@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { shortTypeLabel } from "../aircraft/names";
-import { CLASS_NAME, homeHubOf, playerHubs, typeBlockHours } from "@arg/sim";
+import { CLASS_NAME, homeHubOf, hubFlownHours, playerHubs, typeBlockHours } from "@arg/sim";
 import { pct, usd } from "../routes/fmt";
 import { bridge, useSim } from "../sim/useSim";
 import { boardHubOptions, buildBoardRows, buildConnectingAnalysis, buildHourRows, hubTypeIds, summarizeBoard } from "../hubboard/hubBoard";
@@ -23,7 +23,7 @@ export default function HubBoardView() {
   const summary = useMemo(() => summarizeBoard(routes, reports, hub), [routes, reports, hub]);
   const conn = useMemo(() => buildConnectingAnalysis(routes, reports, hub), [routes, reports, hub]);
   const hourRows = useMemo(
-    () => buildHourRows(hubTypeIds(fleet, routes, hub, home), (t) => (sim ? typeBlockHours(sim, t, hub) : { available: 0, used: 0, free: 0 })),
+    () => buildHourRows(hubTypeIds(fleet, routes, hub, home), (t) => (sim ? { ...typeBlockHours(sim, t, hub), flown: hubFlownHours(sim, hub, t) } : { available: 0, used: 0, free: 0 })),
     [fleet, routes, hub, home, day, sim], // eslint-disable-line react-hooks/exhaustive-deps
   );
   return (
@@ -84,15 +84,15 @@ export default function HubBoardView() {
                   <li key={h.typeId}>
                     <div className="hb-hours-top">
                       <b>{shortTypeLabel(h.typeId)}</b>
-                      <span>{hours(h.used)} used / {hours(h.available)} h, <span className={h.free < 0 ? "neg" : undefined}>{hours(h.free)} free</span></span>
+                      <span>{hours(h.flown)} flown · {hours(h.used)} committed / {hours(h.available)} h, <span className={h.free < 0 ? "neg" : undefined}>{hours(h.free)} free</span></span>
                     </div>
-                    <div className="hb-bar" role="img" aria-label={`${shortTypeLabel(h.typeId)}: ${hours(h.used)} of ${hours(h.available)} block hours used`}>
+                    <div className="hb-bar" role="img" aria-label={`${shortTypeLabel(h.typeId)}: ${hours(h.used)} of ${hours(h.available)} block hours committed, ${hours(h.flown)} flown`}>
                       <i className={h.usedShare > 1 ? "over" : undefined} style={{ width: `${Math.min(100, h.usedShare * 100)}%` }} />
                     </div>
                   </li>
                 ))}
               </ul>
-              <p className="hb-note">Pools count active aircraft based at {hub} and the routes that start there; routes ending at {hub} use the hub of their origin.</p>
+              <p className="hb-note">Flown: yesterday's schedule. Committed: routes planned on the type from {hub}, plus its hours on category routes.</p>
             </div>
           )}
         </section>

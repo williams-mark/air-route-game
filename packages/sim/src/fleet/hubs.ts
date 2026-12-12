@@ -83,10 +83,43 @@ export function blockHoursPerFrequency(_route: Pick<Route, "origin" | "destinati
 export interface HubBlockHours {
   /** Weekly block hours of the active aircraft of the type based at the hub. */
   available: number;
-  /** Weekly block hours the routes of that type starting at the hub already need. */
+  /**
+   * Weekly block hours committed: what the routes of that type starting at the hub need as planned, plus what those aircraft
+   * flew yesterday on category routes (which plan against the category's pool, not the type's).
+   */
   used: number;
   /** available - used (may be negative when the fleet is over-committed). */
   free: number;
+}
+
+/**
+ * Weekly block hours flown in yesterday's schedule (the route reports' aircraft assignments) by aircraft for which `aircraft` is
+ * true, on routes for which `route` is true. Each assigned round trip counts with the aircraft's own type. 0 before the first report.
+ */
+export function flownBlockHours(state: SimState, aircraft: (ac: Aircraft) => boolean, route: (routeId: Id) => boolean = () => true): number {
+  const airports = new Map(state.airports.map((a) => [a.id, a]));
+  const types = new Map(state.aircraftTypes.map((t) => [t.id, t]));
+  const fleet = new Map(state.world.fleet.map((ac) => [ac.id, ac]));
+  let flown = 0;
+  for (const r of state.world.routes) {
+    const trips = state.routeReports[r.id]?.scheduling?.roundTripsByAircraft;
+    if (!trips || !route(r.id)) continue;
+    const a = airports.get(r.origin), b = airports.get(r.destination);
+    if (!a || !b) continue;
+    const km = distanceKm(a, b);
+    for (const [id, n] of Object.entries(trips)) {
+      const ac = fleet.get(id);
+      const t = ac && types.get(ac.typeId);
+      if (ac && t && aircraft(ac)) flown += n * blockHoursPerFrequency(r, t, km);
+    }
+  }
+  return flown;
+}
+
+/** Weekly block hours flown yesterday by the type's aircraft based at a hub, on every route: the operated figure beside `used`. */
+export function hubFlownHours(state: SimState, hubId: Id, typeId: Id): number {
+  const home = homeHubOf(state);
+  return flownBlockHours(state, (ac) => ac.typeId === typeId && ac.status === "active" && hubOfAircraft(ac, home) === hubId);
 }
 
 /**
@@ -107,6 +140,9 @@ export function hubBlockHours(state: SimState, hubId: Id, typeId: Id, excludeRou
       if (!a || !b) continue;
       used += r.weeklyFrequency * blockHoursPerFrequency(r, type, distanceKm(a, b));
     }
+    // The same aircraft also fly category routes; those hours are taken whichever pool planned them.
+    const ids = new Set(based.map((ac) => ac.id));
+    used += flownBlockHours(state, (ac) => ids.has(ac.id), (rid) => rid !== excludeRouteId && !!routeCategoryOf(state.planner, rid));
   }
   return { available, used, free: available - used };
 }

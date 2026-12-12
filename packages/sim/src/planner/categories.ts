@@ -8,6 +8,7 @@ import { layoutSeats } from "../fleet/layout";
 import { distanceKm } from "../geo";
 import { blockHours } from "../finance/ledger";
 import { DEFAULT_HOME_HUB, hubOfAircraft, weeklyCapacityHours } from "../fleet/scheduler";
+import { flownBlockHours } from "../fleet/hubs";
 import type { SimState } from "../state";
 import type { PlannerState } from "./types";
 
@@ -97,7 +98,8 @@ export const seatsOf = (ac: Pick<Aircraft, "layout">): number => layoutSeats(ac.
 
 /**
  * Block hours of one category at a hub (or summed over all hubs): weekly hours of its active aircraft based there, and the
- * hours its categorised routes from that hub need (planned with each route's own aircraft type). `excludeRouteId` leaves a
+ * hours its categorised routes from that hub need (planned with each route's own aircraft type) plus what its aircraft flew
+ * yesterday on other routes (type routes or another category's), which plan against other pools. `excludeRouteId` leaves a
  * route out of `used` (for editing it).
  */
 export function categoryBlockHours(state: SimState, categoryId: Id, hubId?: Id, excludeRouteId?: Id): { available: number; used: number; free: number } {
@@ -120,5 +122,7 @@ export function categoryBlockHours(state: SimState, categoryId: Id, hubId?: Id, 
     const t = types.get(r.typeId), a = airports.get(r.origin), b = airports.get(r.destination);
     if (t && a && b) used += r.weeklyFrequency * 2 * blockHours(distanceKm(a, b), t);
   }
+  used += flownBlockHours(state, (ac) => members.has(ac.id) && ac.status === "active" && (hubId === undefined || hubOfAircraft(ac, home) === hubId),
+    (rid) => rid !== excludeRouteId && routeCategoryOf(pl, rid) !== categoryId);
   return { available, used, free: available - used };
 }

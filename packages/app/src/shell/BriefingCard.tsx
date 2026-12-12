@@ -28,8 +28,9 @@ export function BriefingCard() {
         <div><dt>Costs</dt><dd>{formatMoney(b.costs)}</dd></div>
         <div><dt>Profit</dt><dd className={tone(b.profit)}>{formatMoney(b.profit, { sign: true })}</dd></div>
       </dl>
+      <p className="hint briefing-split">Routes <b className={tone(b.routesProfit)}>{formatMoney(b.routesProfit, { sign: true })}</b> · company costs <b className="neg">{formatMoney(b.companyCosts)}</b></p>
       {b.weakest ? (
-        <p>Look first at <b>{b.weakest.origin}–{b.weakest.destination}</b>: <span className={tone(b.weakest.profit)}>{formatMoney(b.weakest.profit, { sign: true })}</span> that week, your weakest route.</p>
+        <p>Look first at <b>{b.weakest.origin}–{b.weakest.destination}</b>: <span className={tone(b.weakest.profit)}>{formatMoney(b.weakest.profit, { sign: true })}</span> a week at today's rate, your weakest route.</p>
       ) : <p>You fly nothing yet: open your first route from {hub}.</p>}
       <div className="briefing-actions">
         {b.weakest && <button type="button" className="primary" onClick={inspect}>Inspect {b.weakest.origin}–{b.weakest.destination}</button>}
