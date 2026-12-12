@@ -1,3 +1,14 @@
+## claude/nifty-pasteur-xev7d3: loyalty readable (playtest brief on e9955db, 12 Dec 2026)
+- Loyalty comparison on the Service page: None / Miles / Miles + elite tiers as columns, on today's fleet, fares and rivals at full effect (sim `previewAmenities`, the same cost lines the daily step books). Rows: cost over 30 days, passengers a week, an example route, profit over the next 30 days, card money in year one (sim `cardYearEstimate`: all three deals at a typical bid, signing included), and what a switch does. A tier switch never moves cash. Closing is blocked while a deal runs.
+- Co-brand cards: each offer shows its term end and low/base/high totals (sim `cardDealForecast`, market x 0.7/1/1.3). "Review" opens the terms with the early-exit rule before Sign. A running deal keeps its signed terms on screen (bank, signing date, payment, rate, end). "End deal" confirms and shows the repayment.
+- Exploit closed: ending a deal repays the unserved share of the signing payment (`earlyExitRepayment`). Ten sign/end loops used to mint $21M.
+- 30-day ledger (sim `AmenityState.ledger`, `ledgerTotals`): costs by line, card payments, Wi-Fi sales, signing payments and repayments, cardholders with the change. The game counts cardholders only; programme members are not modelled, and the page says so.
+- Finance: a "Service & loyalty" cost column (these costs used to sit in "Fleet & corporate"). Revenue splits into "Tickets" and "Card & Wi-Fi". Signing payments are cash, not revenue. The indirect-cost line now scales with ticket revenue only (card income was inflating it).
+- Tests: sim loyalty.test.ts (11: clawback loops, pro-rata, ledger reconciles to lastCostUsd, forecast closed form, preview = model difference, a full agreement from signing through save/load, downgrade, expiry and renewal); app helpers (preview cost matches the next day's booked cost to 1%), finance; e2e "service and loyalty" now drives the comparison and the review step.
+- Balance finding (not changed): on a 4-route, 8-aircraft start, Miles alone costs $2.6M over 180 days and elite $4.3M. With all three cards it is ahead only on the signing money (+$1.7M at LAX, -$0.3M at LHR). The flat $6-10K/day programme cost does not scale with airline size; scaling it with fleet or passengers is the obvious fix and needs an owner call.
+- Not yet done from the brief: P1 fleet hours (planned vs operated) and briefing vs inspector forecast; P2 tutorial step 9 and the regulated-fare advice; sandbox wording.
+- Gate: desktop 25, data 87, sim 569, app 373; build OK.
+
 ## claude/nifty-pasteur-xev7d3: owner batch of 12 Dec (categories, map start, amenities, scenarios, rivals, fonts)
 - Fonts: one type system (hub-board fonts) in both looks, form controls and map labels.
 - Rivals: airlines on every continent in every start year (South America and Africa were empty).

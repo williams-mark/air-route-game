@@ -14,8 +14,7 @@ import { homeHubOf } from "./fleet/hubs";
 import { diversityOf } from "./fleet/diversity";
 import { plannerPrefs } from "./planner/forecast";
 import { refreshCategoryRanking } from "./planner/rebalance";
-import { amenityQualityOf, stepAmenities } from "./amenities/amenities";
-import { defaultLayout, layoutSeats } from "./fleet/layout";
+import { amenityDayInput, amenityQualityOf, stepAmenities } from "./amenities/amenities";
 import { evaluateNetwork } from "./route/network";
 import { pushEvents } from "./commands";
 import { playerHubs } from "./route/farePolicy";
@@ -351,15 +350,12 @@ export function stepDay(state: WorldState | SimState): WorldState | SimState {
   // World field: HQ, sales and other indirect costs as a share of revenue, like the rivals (finance/indirect.ts).
   const indirect = playerIndirectUsd(state, revenue);
   // Amenities, loyalty and card deals (amenities/amenities.ts): a company-level cost line, and card fees and paid Wi-Fi as income.
-  const amen = stepAmenities(state, {
-    aircraft: fleet.filter((ac) => ac.status !== "delivery" && !retiredIds.has(ac.id)).map((ac) => {
-      const t = types.get(ac.typeId);
-      return { seats: ac.layout.sections.length > 0 || !t ? layoutSeats(ac.layout) : layoutSeats(defaultLayout(t)) };
-    }),
-    blockHours: Object.values(schedule.aircraft).reduce((s, l) => s + l.blockHoursPerWeek / 7, 0),
-    passengers: Object.values(reports).reduce((s, r) => s + r.evaluation.passengersPerWeek / 7, 0),
-    ticketRevenue: revenue,
-  });
+  const amen = stepAmenities(state, amenityDayInput(
+    fleet.filter((ac) => !retiredIds.has(ac.id)), types,
+    Object.values(schedule.aircraft).map((l) => l.blockHoursPerWeek),
+    Object.values(reports).map((r) => r.evaluation.passengersPerWeek),
+    revenue,
+  ));
   if (amen) for (const n of amen.notices) say(n);
   const costs = routeCosts + fleetCost + interest + indirect + (amen?.costUsd ?? 0);
   const totalRevenue = revenue + (amen?.revenueUsd ?? 0);

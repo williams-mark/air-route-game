@@ -419,22 +419,34 @@ for (const theme of themes) {
     await shot(page, theme, "cabin");
   });
 
-  await check(theme, "service and loyalty: options, hub lounge, card offers", async () => {
+  await check(theme, "service and loyalty: tier comparison, hub lounge, card review", async () => {
     await nav(page, "Service & loyalty");
     await heading(page, "Service & loyalty");
-    const loyalty = page.getByRole("group", { name: "Loyalty programme" });
-    await loyalty.getByRole("button", { name: "Miles", exact: true }).click();
-    assert((await loyalty.getByRole("button", { name: "Miles", exact: true }).getAttribute("aria-pressed")) === "true", "loyalty choice did not stick");
+    const tiers = page.locator("#svc-loyalty .svc-compare tbody tr:last-child button"); // None, Miles, Miles + elite tiers
+    assert((await tiers.count()) === 3, "loyalty comparison should have three tier columns");
+    const cmp = await page.locator("#svc-loyalty .svc-compare").innerText();
+    assert(/Cost, 30 days/.test(cmp) && /Profit, next 30 days/.test(cmp) && /On switching/.test(cmp), `comparison rows missing: ${cmp.slice(0, 160)}`);
+    await tiers.nth(1).click();
+    assert((await tiers.nth(1).getAttribute("aria-pressed")) === "true", "loyalty choice did not stick");
     const lax = page.locator("#svc-lounges button", { hasText: "LAX" });
     await lax.click();
     assert((await lax.getAttribute("aria-pressed")) === "true", "LAX lounge did not open");
-    const cards = await page.locator("#svc-cards").innerText();
-    assert(/Sign|Banks bid/.test(cards), `card tile shows neither offers nor the wait reason: ${cards.slice(0, 120)}`);
+    const review = page.locator("#svc-cards").getByRole("button", { name: "Review" });
+    if (await review.count()) {
+      await review.first().click();
+      const box = await page.locator("#svc-cards .svc-review").innerText();
+      assert(/ends/.test(box) && /repays/.test(box), `card review lacks the term or the early-exit rule: ${box.slice(0, 160)}`);
+      await page.locator("#svc-cards .svc-review").getByRole("button", { name: "Back" }).click();
+    } else {
+      const cards = await page.locator("#svc-cards").innerText();
+      assert(/Banks bid/.test(cards), `card tile shows neither offers nor the wait reason: ${cards.slice(0, 120)}`);
+    }
     await page.locator(".toast-x").evaluateAll((els) => els.forEach((e) => e.click()));
     await shot(page, theme, "service");
     // Undo, so later checks see the starting airline.
     await lax.click();
-    await loyalty.getByRole("button", { name: "None", exact: true }).click();
+    await tiers.nth(0).click();
+    assert((await tiers.nth(0).getAttribute("aria-pressed")) === "true", "could not close the programme again");
     await nav(page, "Map");
   });
 

@@ -272,7 +272,9 @@ export class RealSimBridge implements SimBridge {
       }
     }
     const snap = this.sim.events.find((e): e is Extract<SimEvent, { kind: "finance" }> => e.kind === "finance");
-    if (snap) this.ledger.push(dayRecord(snap.snapshot, this.sim.routeReports, this.sim.credit?.lastInterestUsd ?? 0, this.sim.diversity?.lastUsd ?? 0, playerIndirectUsd(this.sim, snap.snapshot.revenue)));
+    if (snap) this.ledger.push(dayRecord(snap.snapshot, this.sim.routeReports, this.sim.credit?.lastInterestUsd ?? 0, this.sim.diversity?.lastUsd ?? 0,
+      // The indirect line scales with ticket revenue; card and Wi-Fi income are in snapshot.revenue but not in the sim's base.
+      playerIndirectUsd(this.sim, snap.snapshot.revenue - (this.sim.amenities?.lastRevenueUsd ?? 0)), this.sim.amenities?.lastCostUsd ?? 0, this.sim.amenities?.lastRevenueUsd ?? 0));
     if (this.frozen()) this.clock.setSpeed(0); // the sim has paused itself (bankruptcy or the campaign review); keep the clock in step
     const raised = this.engine.onDay(this.sim, this.pending);
     if (raised.length) this.pending = [...this.pending, ...raised];

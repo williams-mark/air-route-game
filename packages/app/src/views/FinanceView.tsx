@@ -73,7 +73,8 @@ function CashChart({ ledger }: { ledger: DayRecord[] }) {
 }
 
 const COLS: Array<[string, (m: MonthRecord) => number, CostKey | null]> = [
-  ["Revenue", (m) => m.revenue, null],
+  ["Tickets", (m) => m.revenue - m.income, null],
+  ["Card & Wi-Fi", (m) => m.income, null],
   ["Fuel", (m) => -m.by.fuel, "fuel"],
   ["Crew", (m) => -m.by.crew, "crew"],
   ["Maintenance", (m) => -m.by.maintenance, "maintenance"],
@@ -81,6 +82,7 @@ const COLS: Array<[string, (m: MonthRecord) => number, CostKey | null]> = [
   ["Sales & overhead", (m) => -m.by.sales, "sales"],
   ["Fleet & corporate", (m) => -m.by.fleet, "fleet"],
   ["Fleet types", (m) => -m.by.diversity, "diversity"],
+  ["Service & loyalty", (m) => -m.by.service, "service"],
   ["Interest", (m) => -m.by.interest, "interest"],
   ["Profit", (m) => m.profit, null],
 ];
@@ -175,7 +177,7 @@ export default function FinanceView() {
   const months = useMemo(() => monthly(ledger), [ledger]);
   // Maintenance is suspended (sim MAINTENANCE_ENABLED): hide its column unless an older save has maintenance costs in it.
   // Interest only appears once there has been some.
-  const cols = useMemo(() => COLS.filter(([c]) => (c !== "Maintenance" || maintenanceEnabled() || months.some((m) => m.by.maintenance !== 0)) && (c !== "Interest" || months.some((m) => m.by.interest !== 0)) && (c !== "Fleet types" || months.some((m) => m.by.diversity !== 0))), [months]);
+  const cols = useMemo(() => COLS.filter(([c]) => (c !== "Maintenance" || maintenanceEnabled() || months.some((m) => m.by.maintenance !== 0)) && (c !== "Interest" || months.some((m) => m.by.interest !== 0)) && (c !== "Fleet types" || months.some((m) => m.by.diversity !== 0)) && (c !== "Service & loyalty" || months.some((m) => m.by.service !== 0)) && (c !== "Card & Wi-Fi" || months.some((m) => m.income !== 0))), [months]);
   if (ledger.length === 0) {
     return (
       <div className="page">
@@ -216,7 +218,7 @@ export default function FinanceView() {
             </tbody>
           </table>
         </div>
-        <p className="foot-note">Fleet and corporate costs are aircraft lease, overhead{maintenanceEnabled() ? " and maintenance checks" : ""}. Route costs are summed from each route's weekly ledger divided by seven.</p>
+        <p className="foot-note">Fleet and corporate costs are aircraft lease, overhead{maintenanceEnabled() ? " and maintenance checks" : ""}. Route costs are summed from each route's weekly ledger divided by seven.{months.some((m) => m.income !== 0 || m.by.service !== 0) ? " Card & Wi-Fi is the banks' payments per cardholder and Wi-Fi sales; card signing payments go straight to cash and are not revenue (Service & loyalty shows them)." : ""}</p>
       </section>
     </div>
   );

@@ -56,3 +56,30 @@
 .svc-cards-locked .svc-card-face { width: 4.6rem; font-size: .6rem; opacity: .35; }
 .svc-cards-locked p { margin: 0 0 0 .4rem; }
 .svc-tile select { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: .2rem .4rem; font: inherit; }
+
+/* Loyalty comparison: tiers as columns. */
+.svc-tile#svc-loyalty, .svc-tile#svc-ledger { grid-column: 1 / -1; }
+.svc-compare { border-collapse: collapse; font-size: .84rem; width: 100%; max-width: 46rem; table-layout: fixed; }
+.svc-compare th, .svc-compare td { padding: .3rem .6rem .3rem 0; text-align: left; vertical-align: top; }
+.svc-compare thead th { font-size: .74rem; text-transform: uppercase; letter-spacing: .06em; color: var(--text-dim); font-weight: 600; }
+.svc-compare thead th[aria-current] { color: var(--accent); }
+.svc-compare tbody th { font-weight: 500; color: var(--text-dim); font-size: .76rem; width: 10rem; }
+.svc-compare tbody tr + tr { border-top: 1px solid var(--line); }
+.svc-compare .num { font-family: var(--font-mono); }
+.svc-compare .svc-switch { font-size: .76rem; }
+.svc-basis { font-size: .74rem; margin: .5rem 0 0; }
+
+/* Review step before signing or ending a card deal. */
+.svc-review { border: 1px solid var(--accent); border-radius: 8px; padding: .55rem .75rem; max-width: 38rem; background: var(--panel-2); }
+.svc-review { font-size: .84rem; }
+.svc-review p { margin: 0 0 .4rem; }
+
+/* 30-day ledger. */
+.svc-ledger { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .4rem 1.6rem; }
+.svc-ledger dl { margin: 0; }
+.svc-ledger dl > div { display: flex; justify-content: space-between; gap: .8rem; padding: .18rem 0; font-size: .84rem; }
+.svc-ledger dt { color: var(--text-dim); }
+.svc-ledger dd { margin: 0; font-family: var(--font-mono); }
+.svc-ledger dd.total { font-weight: 650; }
+.svc-ledger dl > div:has(.total) { border-top: 1px solid var(--line); margin-top: .15rem; }
+.svc-card-body { font-size: .88rem; }

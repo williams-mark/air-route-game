@@ -279,7 +279,7 @@ export function modelRouteReports(state: SimState, day: Day = state.world.day): 
   return evaluateLiveRoutes(liveInput(state, day, state.world.routes, (r) => state.routeReports[r.id]?.demandScale ?? 1)).reports;
 }
 
-function liveInput(state: SimState, day: Day, routes: readonly Route[], noise: (r: Route) => number): LiveModelInput {
+export function liveInput(state: SimState, day: Day, routes: readonly Route[], noise: (r: Route) => number): LiveModelInput {
   return {
     routes,
     fleet: state.world.fleet,

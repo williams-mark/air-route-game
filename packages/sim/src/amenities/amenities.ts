@@ -1,6 +1,7 @@
 // Amenities (in-flight entertainment, Wi-Fi, hub lounges), the loyalty programme and co-brand card deals. Pure and seeded.
 // Catering is the per-cabin service level (cabin/experience.ts). Kept out of contracts like the planner: SimState.amenities.
-import type { Airport, Day, Id } from "@arg/contracts";
+import type { Aircraft, AircraftType, Airport, Day, Id } from "@arg/contracts";
+import { defaultLayout, layoutSeats } from "../fleet/layout";
 import { makeRng, mixSeed } from "../rng";
 import { dayToDate } from "../time/calendar";
 import { regionGroupOf } from "../world/regions";
@@ -36,6 +37,51 @@ export interface AmenityState {
   /** Yesterday's amenity costs and income, for display. */
   lastCostUsd?: number;
   lastRevenueUsd?: number;
+  /** The last LEDGER_DAYS days, oldest first (see LedgerDay). Absent in older saves. */
+  ledger?: LedgerDay[];
+}
+
+/** One day of the service ledger: costs by line, income by line, card cash, and cardholders at the end of the day. USD. */
+export interface LedgerDay {
+  day: Day;
+  ife: number;
+  wifi: number;
+  lounges: number;
+  /** Programme running cost plus the rewards' share of ticket revenue. */
+  loyalty: number;
+  cardFees: number;
+  wifiSales: number;
+  /** Signing payments received and early-exit repayments made that day (cash, outside the daily profit). */
+  upfront: number;
+  repaid: number;
+  cardholders: number;
+}
+export const LEDGER_DAYS = 30;
+type LedgerLine = Exclude<keyof LedgerDay, "day">;
+const blankDay = (day: Day): LedgerDay => ({ day, ife: 0, wifi: 0, lounges: 0, loyalty: 0, cardFees: 0, wifiSales: 0, upfront: 0, repaid: 0, cardholders: 0 });
+
+/** Add `patch` to the ledger entry for `day` (and overwrite with `set`), keeping only the last LEDGER_DAYS days. */
+function addToLedger(ledger: readonly LedgerDay[] | undefined, day: Day, patch: Partial<Record<LedgerLine, number>>, set: Partial<Record<LedgerLine, number>> = {}): LedgerDay[] {
+  const out = (ledger ?? []).filter((e) => e.day > day - LEDGER_DAYS);
+  let i = out.findIndex((x) => x.day === day);
+  if (i < 0) { out.push(blankDay(day)); out.sort((x, y) => x.day - y.day); i = out.findIndex((x) => x.day === day); }
+  const next = { ...out[i]! };
+  for (const [k, v] of Object.entries(patch) as [LedgerLine, number][]) next[k] += v;
+  Object.assign(next, set);
+  out[i] = next;
+  return out;
+}
+
+/** Totals over the ledger (up to the last 30 days), and cardholders at the start and end of the window. */
+export function ledgerTotals(a: AmenityState) {
+  const l = a.ledger ?? [];
+  const sum = (k: LedgerLine) => l.reduce((t, e) => t + e[k], 0);
+  return {
+    days: l.length,
+    ife: sum("ife"), wifi: sum("wifi"), lounges: sum("lounges"), loyalty: sum("loyalty"),
+    cardFees: sum("cardFees"), wifiSales: sum("wifiSales"), upfront: sum("upfront"), repaid: sum("repaid"),
+    cardholdersStart: l[0]?.cardholders ?? 0, cardholdersEnd: l[l.length - 1]?.cardholders ?? 0,
+  };
 }
 
 export const EMPTY_AMENITIES: AmenityState = { ife: "none", ifeFitted: 0, wifi: "none", wifiFitted: 0, lounges: [], loyalty: "none", cards: [], members: {} };
@@ -170,7 +216,56 @@ export type AmenityResult =
   | { ok: true; kind: AmenityCommand["kind"]; amenities: AmenityState }
   | { ok: false; error: "invalid_amenity" | "unknown_airport" | "not_a_hub" | "unknown_offer"; message: string };
 
-const usdM = (x: number) => `$${(x / 1e6).toFixed(1)}M`;
+const usdM = (x: number) => `$${(x / 1e6).toFixed(2)}M`;
+
+/** What ending a deal on `day` repays: the signing payment times the share of the term not yet served (0 once expired). */
+export function earlyExitRepayment(deal: CardDeal, day: Day): number {
+  const term = deal.endDay - deal.startDay;
+  if (term <= 0 || day >= deal.endDay) return 0;
+  return Math.round((deal.bonusUsd * (deal.endDay - day)) / term);
+}
+
+/** Cardholder-years paid over `termDays`, from `start` cardholders toward a market of `market` (the daily step's growth rule). */
+export function cardholderYears(start: number, market: number, termDays: number): number {
+  const daily = 1 - (1 - P.cardGrowthPerMonth) ** (1 / 30.4375);
+  // The step sets m(t+1) = m(t) + (M - m(t)) d, so m(t) = M + (m0 - M) q^t with q = 1 - d; paid on m(1)..m(T).
+  const q = 1 - daily;
+  const geo = (q * (1 - q ** termDays)) / daily;
+  return (market * termDays + (start - market) * geo) / 365.25;
+}
+
+/** What a deal would pay over its term at a low, base and high take-up (market x 0.7, 1, 1.3), from today's cardholders. */
+export function cardDealForecast(state: SimState, offer: CardOffer) {
+  const termDays = Math.round(P.cardTermYears * 365.25);
+  const start = amenitiesOf(state).members[offer.product] ?? 0;
+  const market = cardMarket(state, offer.product);
+  const at = (k: number) => {
+    const years = cardholderYears(start, market * k, termDays);
+    return { cardholderYears: years, avgCardholders: years / P.cardTermYears, total: offer.bonusUsd + offer.feePerMember * years };
+  };
+  return { termYears: P.cardTermYears, endDay: state.world.day + termDays, market, low: at(0.7), base: at(1), high: at(1.3) };
+}
+
+/**
+ * Card money over the next year under a loyalty tier, if every card product has a deal: running deals at their own rate, the
+ * others signed today at a typical bid (the balanced bank, before the seeded spread). For comparing tiers; ESTIMATE parameters.
+ */
+export function cardYearEstimate(state: SimState, tier: LoyaltyTier): { payments: number; signing: number } {
+  const a = amenitiesOf(state);
+  if (tier === "none" || !amenityEra(dayToDate(state.world.day).year).cards) return { payments: 0, signing: 0 };
+  const region = cardRegionFactor(state);
+  let payments = 0;
+  let signing = 0;
+  for (const product of CARD_PRODUCTS) {
+    const market = cardMarket(state, product, tier);
+    if (market < 1) continue;
+    const deal = a.cards.find((c) => c.product === product && state.world.day < c.endDay);
+    const fee = deal ? deal.feePerMember : P.cardFeePerMember[product] * region;
+    payments += fee * cardholderYears(a.members[product] ?? 0, market, 365);
+    if (!deal) signing += P.cardBonusPerMember[product] * region * market;
+  }
+  return { payments, signing };
+}
 
 /** Apply an amenity command. Returns the new state (with a notice text) or an error. Pure. */
 export function applyAmenityCommand(state: SimState, cmd: AmenityCommand): { state: SimState; result: AmenityResult; notice?: string } {
@@ -222,12 +317,16 @@ export function applyAmenityCommand(state: SimState, cmd: AmenityCommand): { sta
       const offer = cardOffers(state, cmd.product).find((o) => o.bank === cmd.bank);
       if (!offer) return { state, result: { ok: false, error: "unknown_offer", message: `${cmd.bank} has no ${CARD_NAME[cmd.product].toLowerCase()} offer this year.` } };
       const deal: CardDeal = { ...offer, startDay: state.world.day, endDay: state.world.day + Math.round(P.cardTermYears * 365.25) };
-      return done({ ...a, cards: [...a.cards, deal] }, `${CARD_NAME[cmd.product]} signed with ${offer.bank}: ${usdM(offer.bonusUsd)} now, $${offer.feePerMember} a cardholder a year for ${P.cardTermYears} years.`, offer.bonusUsd);
+      return done({ ...a, cards: [...a.cards, deal], ledger: addToLedger(a.ledger, state.world.day, { upfront: offer.bonusUsd }) }, `${CARD_NAME[cmd.product]} signed with ${offer.bank}: ${usdM(offer.bonusUsd)} now, $${offer.feePerMember} a cardholder a year for ${P.cardTermYears} years.`, offer.bonusUsd);
     }
     case "endCardDeal": {
       const deal = a.cards.find((c) => c.product === cmd.product);
       if (!deal) return bad(`No ${CARD_NAME[cmd.product].toLowerCase()} deal.`);
-      return done({ ...a, cards: a.cards.filter((c) => c !== deal) }, `${CARD_NAME[cmd.product]} deal with ${deal.bank} ended.`);
+      // Leaving early repays the unearned part of the signing payment, so signing and ending again cannot mint cash.
+      const repay = earlyExitRepayment(deal, state.world.day);
+      const ledger = repay > 0 ? addToLedger(a.ledger, state.world.day, { repaid: repay }) : a.ledger;
+      return done({ ...a, cards: a.cards.filter((c) => c !== deal), ...(ledger ? { ledger } : {}) },
+        `${CARD_NAME[cmd.product]} deal with ${deal.bank} ended${repay > 0 ? `; ${usdM(repay)} of the signing payment repaid` : ""}.`, -repay);
     }
   }
 }
@@ -253,6 +352,35 @@ export interface AmenityDay {
   notices: string[];
 }
 
+/** The daily step's input: aircraft in service with their seats, and the day's block hours, passengers and ticket revenue. */
+export function amenityDayInput(
+  fleet: readonly Aircraft[],
+  types: ReadonlyMap<Id, AircraftType>,
+  blockHoursPerWeek: Iterable<number>,
+  passengersPerWeek: Iterable<number>,
+  ticketRevenue: number,
+): AmenityDayInput {
+  let blockHours = 0;
+  for (const h of blockHoursPerWeek) blockHours += h / 7;
+  let passengers = 0;
+  for (const x of passengersPerWeek) passengers += x / 7;
+  const aircraft = fleet.filter((ac) => ac.status !== "delivery").map((ac) => {
+    const t = types.get(ac.typeId);
+    return { seats: ac.layout.sections.length > 0 || !t ? layoutSeats(ac.layout) : layoutSeats(defaultLayout(t)) };
+  });
+  return { aircraft, blockHours, passengers, ticketRevenue };
+}
+
+/** A day's amenity costs by line for an amenity setup, fitted shares and day input (the step and the preview share it). */
+export function amenityCostLines(a: AmenityState, ifeFitted: number, wifiFitted: number, inp: AmenityDayInput) {
+  const n = inp.aircraft.length;
+  const seats = inp.aircraft.reduce((s, x) => s + x.seats, 0);
+  const ife = a.ife === "seatback" ? P.seatbackPerSeatDay * seats * ifeFitted
+    : a.ife === "streaming" ? (P.streamingPerAircraftDay * n + P.streamingPerSeatDay * seats) * ifeFitted : 0;
+  const wifi = a.wifi !== "none" ? (P.wifiPerAircraftDay * n + P.wifiDataPerBlockHour[a.wifi] * inp.blockHours) * wifiFitted : 0;
+  return { ife, wifi, lounges: P.loungePerDay * a.lounges.length, loyalty: P.loyaltyFixedPerDay[a.loyalty] + P.loyaltyRevenueShare[a.loyalty] * inp.ticketRevenue };
+}
+
 /** One day: retrofits advance, cardholders join or leave, deals expire, and the day's costs and income. */
 export function stepAmenities(state: SimState, inp: AmenityDayInput): AmenityDay | null {
   const a = state.amenities;
@@ -267,15 +395,10 @@ export function stepAmenities(state: SimState, inp: AmenityDayInput): AmenityDay
   if (a.ife !== "none" && a.ifeFitted < 1 && ifeFitted >= 1) notices.push(`${IFE_NAME[a.ife]}: every aircraft is now fitted.`);
   if (a.wifi !== "none" && a.wifiFitted < 1 && wifiFitted >= 1) notices.push("Wi-Fi: every aircraft is now fitted.");
 
-  const seats = inp.aircraft.reduce((s, x) => s + x.seats, 0);
-  let cost = 0;
-  if (a.ife === "seatback") cost += P.seatbackPerSeatDay * seats * ifeFitted;
-  if (a.ife === "streaming") cost += (P.streamingPerAircraftDay * n + P.streamingPerSeatDay * seats) * ifeFitted;
-  if (a.wifi !== "none") cost += (P.wifiPerAircraftDay * n + P.wifiDataPerBlockHour[a.wifi] * inp.blockHours) * wifiFitted;
-  cost += P.loungePerDay * a.lounges.length;
-  cost += P.loyaltyFixedPerDay[a.loyalty] + P.loyaltyRevenueShare[a.loyalty] * inp.ticketRevenue;
-
-  let revenue = a.wifi === "paid" ? P.wifiRevenuePerPassenger * inp.passengers * wifiFitted : 0;
+  const lines = amenityCostLines(a, ifeFitted, wifiFitted, inp);
+  const cost = lines.ife + lines.wifi + lines.lounges + lines.loyalty;
+  const wifiSales = a.wifi === "paid" ? P.wifiRevenuePerPassenger * inp.passengers * wifiFitted : 0;
+  let cardFees = 0;
   const daily = 1 - (1 - P.cardGrowthPerMonth) ** (1 / 30.4375);
   const members: Partial<Record<CardProduct, number>> = {};
   const cards: CardDeal[] = [];
@@ -287,7 +410,10 @@ export function stepAmenities(state: SimState, inp: AmenityDayInput): AmenityDay
     const cur = a.members[product] ?? 0;
     const next = cur + (target - cur) * daily;
     if (next >= 1) members[product] = next;
-    if (live) { cards.push(live); revenue += (next * live.feePerMember) / 365.25; }
+    if (live) { cards.push(live); cardFees += (next * live.feePerMember) / 365.25; }
   }
-  return { amenities: { ...a, ifeFitted, wifiFitted, cards, members, lastCostUsd: cost, lastRevenueUsd: revenue }, costUsd: cost, revenueUsd: revenue, notices };
+  const revenue = wifiSales + cardFees;
+  const cardholders = Object.values(members).reduce((t, m) => t + (m ?? 0), 0);
+  const ledger = addToLedger(a.ledger, day, { ...lines, cardFees, wifiSales }, { cardholders });
+  return { amenities: { ...a, ifeFitted, wifiFitted, cards, members, lastCostUsd: cost, lastRevenueUsd: revenue, ledger }, costUsd: cost, revenueUsd: revenue, notices };
 }
