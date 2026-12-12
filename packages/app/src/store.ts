@@ -112,7 +112,11 @@ export const useUi = create<UiState>((set) => ({
   setTheme: (t) => { applyTheme(t); write("arg-theme", t); set({ theme: t }); },
   setSkin: (skin) => { applySkin(skin); write("arg-skin", skin); set({ skin }); },
   setExplain: (explain) => { if (explain) document.documentElement.dataset.explain = "1"; else delete document.documentElement.dataset.explain; set({ explain }); },
-  setView: (view) => { document.documentElement.dataset.view = view; set({ view }); },
+  // The route inspector belongs to the map and the Routes list: switching to any other screen closes it in the same click.
+  setView: (view) => {
+    document.documentElement.dataset.view = view;
+    set((s) => ({ view, selection: s.selection?.kind === "route" && view !== "map" && view !== "routes" ? null : s.selection }));
+  },
   select: (selection) => set({ selection }),
   flyTo: (preset) => set((s) => ({ preset, presetNonce: s.presetNonce + 1 })),
   setUiScale: (uiScale) => { applyScale(uiScale); write("arg-scale", String(uiScale)); set({ uiScale }); },

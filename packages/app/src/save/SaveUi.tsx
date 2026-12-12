@@ -113,12 +113,14 @@ export function SaveDialog() {
   );
 }
 
-/** Ctrl+S: save to the last manual slot used (default slot 1). */
+/** Ctrl+S: save to the last manual slot used. With none chosen yet, open the save dialog so the player picks one. */
 export async function quickSave(): Promise<void> {
-  let slot: SlotId = "1";
+  let slot: SlotId | null = null;
   try { const s = localStorage.getItem("arg-lastslot") as SlotId | null; if (s && MANUAL_SLOTS.includes(s)) slot = s; } catch { /* ignore */ }
+  if (slot === null) { useUi.getState().setSaveDialog("save"); return; }
   const o = await saveToSlot(bridge, slot);
-  useToasts.getState().push(o.ok ? "good" : "alert", o.ok ? `Quick saved to ${slotName(slot)}.` : o.message);
+  const day = bridge.getState().day;
+  useToasts.getState().push(o.ok ? "good" : "alert", o.ok ? `Saved to ${slotName(slot)} · ${formatDate(day)}` : o.message);
 }
 
 export function StartScreen() {

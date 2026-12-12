@@ -8,7 +8,7 @@ import { simulateRouteWeek } from "./route/routeModel";
 import { evaluateLiveRoutes } from "./route/liveModel";
 import { makeRng, mixSeed } from "./rng";
 import { checkCostUsd, checkEndDay, dueCheck, initialMeta, MAINTENANCE_PARAMS, maintenanceEnabled, resetAfterCheck } from "./fleet/maintenance";
-import { FINANCING_PARAMS, isRetired, LIFECYCLE_PARAMS, obsolescenceMultiplier } from "./fleet/lifecycle";
+import { deliveryBalanceUsd, FINANCING_PARAMS, isRetired, LIFECYCLE_PARAMS, obsolescenceMultiplier } from "./fleet/lifecycle";
 import { assign, DEFAULT_HOME_HUB } from "./fleet/scheduler";
 import { homeHubOf } from "./fleet/hubs";
 import { diversityOf } from "./fleet/diversity";
@@ -182,7 +182,7 @@ export function stepDay(state: WorldState | SimState): WorldState | SimState {
       ac.ageDays = order?.ageDays ?? 0;
       // Purchase: the balance of the net price is paid at delivery. Lease: nothing due now (payments accrue from delivery).
       // Offer/legacy orders (no financing): the deposit is credited back as before.
-      if (order?.financing === "purchase") cashAdjust -= (order.unitPriceUsd * (1 - FINANCING_PARAMS.purchaseDownFraction));
+      if (order?.financing === "purchase") cashAdjust -= deliveryBalanceUsd(order);
       else if (order && order.financing === undefined) cashAdjust += order.depositUsd / order.count;
       m.deliveryDay = null;
       say(`Delivered ${ac.tailNumber} (${ac.typeId})${order ? ` from ${order.id}` : ""}.`);

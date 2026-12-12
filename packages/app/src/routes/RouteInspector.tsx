@@ -7,6 +7,7 @@ import { categoriesOf } from "../fleet/categories";
 import { cabinLoadsOf } from "../hubboard/hubBoard";
 import { useUi } from "../store";
 import { bridge, useSim } from "../sim/useSim";
+import { DEREGULATION_LABEL, regulated, type TutorialState } from "../tutorial/script";
 import { IconAlert } from "../shell/icons";
 import { MonthBars } from "./charts";
 import { FareFields, FrequencyField, Stat, useDebounced } from "./editor";
@@ -53,6 +54,7 @@ export function RouteInspector({ route }: { route: Route }) {
   const wkDay = Math.floor(day / 7) * 7;
   // A fare policy covering the route re-prices it every week; say so, because that overwrites any fare typed below.
   const simNow = bridge.getSim?.() ?? null;
+  const fareLock = regulated((bridge.getState() as { tutorial?: TutorialState | null }).tutorial);
   const effTarget = describeEffectiveTarget(route, simNow?.world.farePolicies, simNow?.airports, simNow ? playerHubs(simNow) : undefined);
   const a = airportById.get(route.origin), b = airportById.get(route.destination);
   const type = aircraftTypes.find((t) => t.id === route.typeId);
@@ -92,7 +94,10 @@ export function RouteInspector({ route }: { route: Route }) {
   const ownership = typeOwnership(fleet, route.typeId, route.id);
   const stand = fleet.find((f) => f.status === "active" && f.typeId !== route.typeId);
 
-  const parsed = parseFares(fares);
+  // Untouched fare boxes keep the exact stored fares (they show rounded), so a frequency-only change leaves fares alone.
+  const faresEdited = JSON.stringify(fares) !== JSON.stringify(faresToText(route.fares));
+  const parsedText = parseFares(fares);
+  const parsed = faresEdited ? parsedText : route.fares;
   const draftRoute: Route = useMemo(() => ({ ...route, weeklyFrequency: freq, fares: parsed ?? route.fares }), [route, freq, parsed?.Y, parsed?.W, parsed?.J, parsed?.F]); // eslint-disable-line react-hooks/exhaustive-deps
   const debounced = useDebounced(draftRoute, 220);
   const settling = debounced !== draftRoute;
@@ -236,14 +241,15 @@ export function RouteInspector({ route }: { route: Route }) {
         <section aria-labelledby="rp-edit" className="rp-sec rp-edit">
           <h3 id="rp-edit">Adjust</h3>
           <FrequencyField value={freq} onChange={setFreq} />
-          <FareFields text={fares} onChange={setFares} km={ev.distanceKm} from={airportById.get(route.origin)} to={airportById.get(route.destination)} />
+          <FareFields text={fares} onChange={setFares} km={ev.distanceKm} from={airportById.get(route.origin)} to={airportById.get(route.destination)} disabled={fareLock} />
+          {fareLock && <p className="rp-note" role="note">Fares are set by the Board until {DEREGULATION_LABEL}.</p>}
           {effTarget.policyName && <p className="rp-err" role="note">Fare policy "{effTarget.policyName}" re-prices this route every week to hit its target, so a fare typed here will not last. Set a target on this route to take it over, or take the route out of the policy.</p>}
           <div className="rp-field rp-lf">
             <label htmlFor={lfId}>Target load factor <span className="hint">%, 50-95, blank = off</span></label>
             <div className="rp-lf-row">
-              <input id={lfId} type="number" inputMode="numeric" min={50} max={95} step={1} placeholder="off" value={lfText}
+              <input id={lfId} disabled={fareLock} type="number" inputMode="numeric" min={50} max={95} step={1} placeholder="off" value={lfText}
                 aria-invalid={!lfParsed.ok || undefined} onChange={(e) => { setLfText(e.target.value); setLfError(null); }} />
-              <button type="button" disabled={!lfDirty} onClick={applyTargetLf}>Set target</button>
+              <button type="button" disabled={!lfDirty || fareLock} onClick={applyTargetLf}>Set target</button>
             </div>
             {lfShown && <p className="rp-err" role="alert">{lfShown}</p>}
           </div>

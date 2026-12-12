@@ -12,7 +12,7 @@ import { FARE_POLICY_LIMITS } from "./route/farePolicy";
 import { baseSlotFeeUsd, playerSlotsAt, rivalSlotsAt, backgroundSlots, routeSlots, terminalsOf, weeklySlotsTotal } from "./route/congestion";
 import { defaultLayout, validateLayout } from "./fleet/layout";
 import { initialMeta } from "./fleet/maintenance";
-import { FINANCING_PARAMS } from "./fleet/lifecycle";
+import { deliveryBalanceUsd, FINANCING_PARAMS } from "./fleet/lifecycle";
 import { deliveredCollateralUsd, depositRefusal, isBankrupt, orderFundingRefusal, type ScheduledBalance } from "./finance/credit";
 import { typeCanServe } from "./fleet/scheduler";
 import { disposalQuote, withoutAircraft } from "./fleet/disposal";
@@ -461,7 +461,7 @@ function doCancelOrder(state: SimState, orderId: Id): { state: SimState; result:
   const keep = order.aircraftIds.filter((id) => !waiting.has(id));
   const perAircraftDeposit = order.depositUsd / order.count;
   const forfeited = perAircraftDeposit * gone.length;
-  const relieved = order.financing === "purchase" ? order.unitPriceUsd * (1 - FINANCING_PARAMS.purchaseDownFraction) * gone.length : 0;
+  const relieved = order.financing === "purchase" ? deliveryBalanceUsd(order) * gone.length : 0;
   const dropped = new Set(gone);
   const fleetMeta = { ...state.fleetMeta };
   for (const id of gone) delete fleetMeta[id];

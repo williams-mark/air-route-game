@@ -15,6 +15,15 @@ export const FINANCING_PARAMS = {
 } as const;
 
 /**
+ * Balance still owed per aircraft on a purchase order, paid on delivery day: the net price less the deposit already paid.
+ * Normal purchases put down `purchaseDownFraction`; offer purchases (flash sale, used, launch, end of line) put down the
+ * offer's own deposit fraction, so this works from the deposit actually paid.
+ */
+export function deliveryBalanceUsd(o: { unitPriceUsd: number; depositUsd: number; count: number }): number {
+  return Math.max(0, o.unitPriceUsd - o.depositUsd / Math.max(1, o.count));
+}
+
+/**
  * Credit line and financial distress (finance/credit.ts). Design parameters, not sourced figures: the shape follows how airline
  * revolving credit works (secured on owned aircraft, sized to cash flow, priced above the base rate) without modelling a lender.
  */

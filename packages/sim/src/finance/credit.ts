@@ -4,7 +4,7 @@
 //   cash may go negative down to minus the limit; the overdrawn amount pays interest daily
 //   cash below minus the limit is "distress": a grace period starts; cure it (close routes, sell idle aircraft, cancel orders) or the airline fails
 import type { AircraftType, Day, Id } from "@arg/contracts";
-import { CREDIT_PARAMS, FINANCING_PARAMS, LIFECYCLE_PARAMS } from "../fleet/lifecycle";
+import { CREDIT_PARAMS, deliveryBalanceUsd, FINANCING_PARAMS, LIFECYCLE_PARAMS } from "../fleet/lifecycle";
 import { usdM } from "../money";
 import type { CreditState, SimState } from "../state";
 import { dayLabel } from "../world/closures";
@@ -37,7 +37,7 @@ export function fleetCollateralUsd(state: Pick<SimState, "world" | "aircraftType
 
 /**
  * Value of purchased aircraft ordered but not delivered, at the net price paid (what the player receives on delivery; the balance
- * owed on them is `scheduledBalances`). Offer orders and leases are not counted: offers owe nothing at delivery, leases are not owned.
+ * owed on them is `scheduledBalances`). Leases are not counted (not owned); offer orders from older saves carry no financing and owe nothing at delivery.
  */
 export function orderedAircraftValueUsd(state: Pick<SimState, "orders" | "world">): number {
   const waiting = new Set(state.world.fleet.filter((a) => a.status === "delivery").map((a) => a.id));
@@ -69,7 +69,7 @@ export interface ScheduledBalance { day: Day; orderId: Id; amountUsd: number; co
 /** What a new purchased aircraft of this list price adds to the credit limit on delivery (age 0, no depreciation yet). */
 export const deliveredCollateralUsd = (listPriceUsd: number): number => CREDIT_PARAMS.fleetAdvanceRate * listPriceUsd;
 
-/** Purchase balances still to pay (80% of the net price per undelivered aircraft), by delivery day, soonest first. Leases and offer orders owe nothing at delivery. */
+/** Purchase balances still to pay (net price less deposit per undelivered aircraft), by delivery day, soonest first. Leases owe nothing at delivery. */
 export function scheduledBalances(state: Pick<SimState, "orders" | "world" | "fleetMeta" | "aircraftTypes">): ScheduledBalance[] {
   const waiting = new Set(state.world.fleet.filter((a) => a.status === "delivery").map((a) => a.id));
   const list = new Map(state.aircraftTypes.map((t) => [t.id, t.listPriceUsdM * 1e6]));
@@ -79,7 +79,7 @@ export function scheduledBalances(state: Pick<SimState, "orders" | "world" | "fl
     o.aircraftIds.forEach((id, i) => {
       if (!waiting.has(id)) return;
       const day = state.fleetMeta[id]?.deliveryDay ?? o.deliveryDays[i] ?? state.world.day;
-      out.push({ day, orderId: o.id, amountUsd: o.unitPriceUsd * (1 - FINANCING_PARAMS.purchaseDownFraction), collateralUsd: deliveredCollateralUsd(list.get(o.typeId) ?? 0) });
+      out.push({ day, orderId: o.id, amountUsd: deliveryBalanceUsd(o), collateralUsd: deliveredCollateralUsd(list.get(o.typeId) ?? 0) });
     });
   }
   return out.sort((a, b) => a.day - b.day || (a.orderId < b.orderId ? -1 : a.orderId > b.orderId ? 1 : 0));

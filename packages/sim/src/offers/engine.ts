@@ -1,5 +1,6 @@
 import { usdM } from "../money";
-import { depositRefusal } from "../finance/credit";
+import { aircraftBookValueUsd, depositRefusal, orderFundingRefusal, type ScheduledBalance } from "../finance/credit";
+import { CREDIT_PARAMS, deliveryBalanceUsd } from "../fleet/lifecycle";
 import type { Aircraft, Day, SimEvent } from "@arg/contracts";
 import { COMMAND_PARAMS, notice, pushEvents, type CommandError } from "../commands";
 import { defaultLayout } from "../fleet/layout";
@@ -124,7 +125,7 @@ function accept(state: SimState, offerId: string, quantity: number): { state: Si
     acN++;
     const ac: Aircraft = {
       id: `ac-${acN}`, typeId: type.id, tailNumber: `N${String(acN).padStart(3, "0")}SP`, layout,
-      status: "delivery", ageDays: 0, hoursSinceCheck: { A: 0, B: 0, C: 0, D: 0 },
+      status: "delivery", ageDays: 0, hoursSinceCheck: { A: 0, B: 0, C: 0, D: 0 }, financing: "purchase",
     };
     const m = initialMeta(ac, rng);
     const d = start + Math.floor(i * offer.deliveryGapDays);
@@ -135,8 +136,14 @@ function accept(state: SimState, offerId: string, quantity: number): { state: Si
     aircraft.push(ac);
     deliveryDays.push(d);
   }
+  // Offers are purchases: the deposit is part of the price and the rest is due on delivery day, like a normal purchase order.
+  // (Orders from older saves carry no financing and keep their old terms in index.ts.)
+  const balance = deliveryBalanceUsd({ unitPriceUsd: offer.unitPriceUsd, depositUsd, count: quantity });
+  const added: ScheduledBalance[] = deliveryDays.map((d) => ({ day: d, orderId, amountUsd: balance, collateralUsd: CREDIT_PARAMS.fleetAdvanceRate * aircraftBookValueUsd(type, Math.round((offer.ageYears ?? 0) * 365.25)) }));
+  const refusal = orderFundingRefusal(state, depositUsd, added);
+  if (refusal) return { state, result: fail("credit_limit", refusal) };
   const order: AircraftOrder = {
-    id: orderId, typeId: type.id, count: quantity, layout, orderDay: day, discount: offer.discount,
+    id: orderId, typeId: type.id, count: quantity, layout, orderDay: day, discount: offer.discount, financing: "purchase",
     unitPriceUsd: offer.unitPriceUsd, depositUsd, aircraftIds: aircraft.map((a) => a.id), deliveryDays,
     offerId: offer.id,
     ownershipFactor: offer.unitPriceUsd / offer.listPriceUsd,
@@ -147,7 +154,7 @@ function accept(state: SimState, offerId: string, quantity: number): { state: Si
   const offers = left > 0 ? state.offers.map((o) => (o.id === offer.id ? { ...o, quantity: left } : o)) : state.offers.filter((o) => o.id !== offer.id);
   const text =
     `Ordered ${quantity} x ${type.id} under ${KIND_LABEL[offer.kind].toLowerCase()} offer ${offer.id} at ${Math.round(offer.discount * 100)}% off list ` +
-    `(${M(offer.unitPriceUsd)} each). Deposit ${M(depositUsd)} paid; first delivery ${monthYear(deliveryDays[0]!)}.`;
+    `(${M(offer.unitPriceUsd)} each). Deposit ${M(depositUsd)} paid; ${M(balance * quantity)} due at delivery; first delivery ${monthYear(deliveryDays[0]!)}.`;
   const next = pushEvents(
     {
       ...state,

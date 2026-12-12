@@ -19,7 +19,7 @@ export function OfferCard({ offer, day, cash, creditLimit = 0 }: { offer: OfferI
   const accept = () => {
     const res = bridge.dispatch({ kind: "acceptOffer", offerId: offer.id, quantity: q });
     if (res && !res.ok) push("alert", res.error.message);
-    else push("good", `Accepted ${q} x ${offer.typeName}. Deposit ${formatMoney(deposit)} paid.`);
+    else push("good", `Bought ${q} x ${offer.typeName}. ${formatMoney(deposit)} paid, ${formatMoney(offer.unitPriceUsd * q - deposit)} due at delivery.`);
   };
   const dismiss = () => { bridge.dispatch({ kind: "dismissOffer", offerId: offer.id }); };
 
@@ -37,7 +37,7 @@ export function OfferCard({ offer, day, cash, creditLimit = 0 }: { offer: OfferI
           <dt>Price each</dt>
           <dd className="offer-price"><span>{formatMoney(offer.unitPriceUsd)}</span><s className="offer-list">{formatMoney(offer.listPriceUsd)}</s><strong className="pos">{Math.round(offer.discount * 100)}% off</strong></dd>
         </div>
-        <div><dt>Deposit</dt><dd>{Math.round(offer.depositFraction * 100)}% ({formatMoney(offer.unitPriceUsd * offer.depositFraction)} each), credited back at delivery</dd></div>
+        <div><dt>Terms</dt><dd>Purchase · {Math.round(offer.depositFraction * 100)}% now, {Math.round((1 - offer.depositFraction) * 100)}% at delivery</dd></div>
         <div><dt>Delivery</dt><dd>{windowText(offer, day, q)}{typical && offer.kind !== "used" && offer.kind !== "distressed" ? <span className="offer-sub">{typical}</span> : null}</dd></div>
         {offer.ageYears !== null && (
           <div><dt>Condition</dt><dd>{offer.ageYears.toFixed(1)} years, {(offer.flightHours ?? 0).toLocaleString("en-US")} flight hours</dd></div>
@@ -55,8 +55,8 @@ export function OfferCard({ offer, day, cash, creditLimit = 0 }: { offer: OfferI
           <button type="button" aria-label="More" onClick={() => setQty(q + 1)} disabled={q >= offer.quantity}>+</button>
         </div>
         <div className="offer-total" aria-live="polite">
-          <span>{formatMoney(offer.unitPriceUsd * q)} total</span>
-          <span className={short ? "neg" : "dim"}>{formatMoney(deposit)} deposit now{short ? " (beyond your credit line)" : ""}</span>
+          <span>{formatMoney(offer.unitPriceUsd * q)} to buy</span>
+          <span className={short ? "neg" : "dim"}>{formatMoney(deposit)} now · {formatMoney(offer.unitPriceUsd * q - deposit)} at delivery{short ? " (beyond your credit line)" : ""}</span>
         </div>
         <button type="button" className="primary" onClick={accept} disabled={short}>Accept {q}</button>
         <button type="button" onClick={dismiss}>Dismiss</button>

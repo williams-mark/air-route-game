@@ -7,12 +7,14 @@ describe("pendingBalanceUsd", () => {
   it("sums the undelivered purchase balance and ignores leases and delivered aircraft", () => {
     const keep = 1 - FINANCING_PARAMS.purchaseDownFraction;
     const orders = [
-      { count: 4, delivered: 1, unitPriceUsd: 100e6, financing: "purchase" as const },
-      { count: 2, delivered: 0, unitPriceUsd: 50e6, financing: "lease" as const },
-      { count: 3, delivered: 3, unitPriceUsd: 80e6, financing: "purchase" as const },
-      { count: 1, delivered: 0, unitPriceUsd: 10e6 },
+      { count: 4, delivered: 1, unitPriceUsd: 100e6, depositUsd: 4 * 100e6 * (1 - keep), financing: "purchase" as const },
+      { count: 2, delivered: 0, unitPriceUsd: 50e6, depositUsd: 10e6, financing: "lease" as const },
+      { count: 3, delivered: 3, unitPriceUsd: 80e6, depositUsd: 48e6, financing: "purchase" as const },
+      { count: 1, delivered: 0, unitPriceUsd: 10e6, depositUsd: 2e6 },
+      // An offer purchase with a 30% deposit owes the other 70% at delivery.
+      { count: 2, delivered: 0, unitPriceUsd: 60e6, depositUsd: 36e6, financing: "purchase" as const },
     ];
-    expect(pendingBalanceUsd(orders)).toBeCloseTo(3 * 100e6 * keep, 0);
+    expect(pendingBalanceUsd(orders)).toBeCloseTo(3 * 100e6 * keep + 2 * 42e6, 0);
     expect(pendingBalanceUsd([])).toBe(0);
   });
 });

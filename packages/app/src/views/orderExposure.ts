@@ -1,13 +1,13 @@
-import { deliveredCollateralUsd, FINANCING_PARAMS, fundingOutlook, orderFundingRefusal, type FundingOutlook, type ScheduledBalance, type SimState } from "@arg/sim";
+import { deliveredCollateralUsd, deliveryBalanceUsd, FINANCING_PARAMS, fundingOutlook, orderFundingRefusal, type FundingOutlook, type ScheduledBalance, type SimState } from "@arg/sim";
 import type { OrderItem } from "../sim/bridge";
 
-/** Balance still owed on purchase orders at the aircraft not yet delivered (80% of the net price, paid in full on delivery day). Leases owe nothing at delivery. */
-export function pendingBalanceUsd(orders: readonly Pick<OrderItem, "count" | "delivered" | "unitPriceUsd" | "financing">[]): number {
+/** Balance still owed on purchase orders at the aircraft not yet delivered (net price less deposit, paid in full on delivery day). Leases owe nothing at delivery. */
+export function pendingBalanceUsd(orders: readonly Pick<OrderItem, "count" | "delivered" | "unitPriceUsd" | "financing" | "depositUsd">[]): number {
   let total = 0;
   for (const o of orders) {
     if (o.financing !== "purchase") continue;
     const left = Math.max(0, o.count - o.delivered);
-    total += left * o.unitPriceUsd * (1 - FINANCING_PARAMS.purchaseDownFraction);
+    total += left * deliveryBalanceUsd(o);
   }
   return total;
 }
@@ -39,7 +39,7 @@ export function cancelTerms(o: Pick<OrderItem, "count" | "delivered" | "unitPric
   return {
     aircraft: left,
     forfeitedUsd: (o.depositUsd / Math.max(1, o.count)) * left,
-    relievedUsd: o.financing === "purchase" ? left * o.unitPriceUsd * (1 - FINANCING_PARAMS.purchaseDownFraction) : 0,
+    relievedUsd: o.financing === "purchase" ? left * deliveryBalanceUsd(o) : 0,
   };
 }
 

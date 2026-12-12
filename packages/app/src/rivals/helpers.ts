@@ -70,7 +70,7 @@ export function marketsOf(view: RivalsView, rivalId: Id): Array<{ market: RivalM
 
 /** "$120 to $140" */
 export function fareBandText(b: { low: number; high: number }): string {
-  return `$${b.low} to $${b.high}`;
+  return `$${Math.round(b.low)} to $${Math.round(b.high)}`;
 }
 
 /** How the player's economy fare compares with a rival band. */

@@ -57,9 +57,31 @@ export const regulated = (t: TutorialState | null | undefined): boolean => !!t &
 
 export const REGULATED_MESSAGE = `Routes are regulated: the Civil Aeronautics Board decides which routes you may fly. You can open routes of your own after deregulation on ${DEREGULATION_LABEL}.`;
 
-/** Why a route-opening command is refused under regulation, or null when it may go ahead. */
-export function regulationBlock(t: TutorialState | null | undefined, cmd: { kind: string; route?: { origin: Id; destination: Id }; origin?: Id; destination?: Id }): string | null {
+export const FARES_REGULATED_MESSAGE = `Fares are regulated: the Civil Aeronautics Board sets them until deregulation on ${DEREGULATION_LABEL}. Change frequency and capacity instead.`;
+
+type FareMap = { readonly [cabin: string]: number | undefined } | object;
+const sameFares = (x: FareMap | undefined, y: FareMap | undefined): boolean => {
+  if (!x || !y) return x === y;
+  const a = x as Record<string, number | undefined>, b = y as Record<string, number | undefined>;
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  for (const k of keys) if ((a[k] ?? null) !== (b[k] ?? null)) return false;
+  return true;
+};
+
+/**
+ * Why a command is refused under regulation, or null when it may go ahead. Route openings need an award; fares are
+ * fixed (fare policies refused; a route update may resend the current fares, but not change them).
+ * `currentFares` is the fares of the route an `updateRoute` names.
+ */
+export function regulationBlock(
+  t: TutorialState | null | undefined,
+  cmd: { kind: string; route?: { origin: Id; destination: Id }; origin?: Id; destination?: Id; patch?: { fares?: FareMap; targetLoadFactor?: number | null } },
+  currentFares?: FareMap,
+): string | null {
   if (!regulated(t)) return null;
+  if (cmd.kind === "setFarePolicy") return FARES_REGULATED_MESSAGE;
+  if (cmd.kind === "updateRoute" && cmd.patch?.fares && !sameFares(cmd.patch.fares, currentFares)) return FARES_REGULATED_MESSAGE;
+  if (cmd.kind === "updateRoute" && cmd.patch?.targetLoadFactor != null) return FARES_REGULATED_MESSAGE; // target load re-prices fares
   if (cmd.kind !== "openRoute" && cmd.kind !== "openCategoryRoute") return null;
   const a = cmd.route?.origin ?? cmd.origin, b = cmd.route?.destination ?? cmd.destination;
   if (a && b && t!.awarded.includes(pairKey(a, b))) return null;

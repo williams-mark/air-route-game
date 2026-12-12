@@ -58,10 +58,10 @@ export function FrequencyField({ value, onChange, max = FREQ_MAX, compact = fals
 
 const SHORT_CABIN: Record<CabinClass, string> = { F: "First", J: "Business", W: "Prem. econ.", Y: "Economy" };
 
-export function FareFields({ text, onChange, km, from, to, compact = false }: { text: Record<CabinClass, string>; onChange: (t: Record<CabinClass, string>) => void; km: number; from?: Airport; to?: Airport; compact?: boolean }) {
+export function FareFields({ text, onChange, km, from, to, compact = false, disabled = false }: { text: Record<CabinClass, string>; onChange: (t: Record<CabinClass, string>) => void; km: number; from?: Airport; to?: Airport; compact?: boolean; disabled?: boolean }) {
   const base = useId();
   return (
-    <fieldset className={`rp-fares ${compact ? "rp-fares-compact" : ""}`}>
+    <fieldset className={`rp-fares ${compact ? "rp-fares-compact" : ""}`} disabled={disabled}>
       <legend>Fares <span className="hint">one way, USD</span></legend>
       <div className={compact ? "rp-fare-grid rp-fare-row" : "rp-fare-grid"}>
         {[...CABINS].reverse().map((c) => {

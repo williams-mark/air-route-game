@@ -317,7 +317,8 @@ export class RealSimBridge implements SimBridge {
       this.setSpeed(cmd.speed);
       return { ok: true };
     }
-    const blocked = regulationBlock(this.tutorial, cmd as { kind: string });
+    const cur = cmd.kind === "updateRoute" ? this.sim.world.routes.find((r) => r.id === cmd.id)?.fares : undefined;
+    const blocked = regulationBlock(this.tutorial, cmd as { kind: string }, cur);
     if (blocked) return { ok: false, error: { code: "regulated", message: blocked } };
     const { state, result } = applyCommand(this.sim, cmd);
     this.sim = state;

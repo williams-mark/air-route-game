@@ -225,7 +225,9 @@ export function parseFares(input: Partial<Record<CabinClass, string>>): Fares | 
 }
 
 export function faresToText(f: Fares): Record<CabinClass, string> {
-  return { F: f.F?.toString() ?? "", J: f.J?.toString() ?? "", W: f.W?.toString() ?? "", Y: String(f.Y) };
+  // Whole dollars: auto-pricing solves fares to fractions of a dollar, which nobody wants to read or type.
+  const t = (v: number | undefined) => (v === undefined ? "" : String(Math.round(v)));
+  return { F: t(f.F), J: t(f.J), W: t(f.W), Y: t(f.Y) };
 }
 
 // --- Tiers / months --------------------------------------------------------

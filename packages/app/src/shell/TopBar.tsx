@@ -17,7 +17,7 @@ export function TopBar() {
   const openOffers = () => { useOffersUi.getState().setTab("offers"); useOffersUi.getState().markSeen(sim.offers.map((o) => o.id)); ui.setView("orders"); };
   return (
     <header className="topbar">
-      <div className="brand" title="Hub: LAX">
+      <div className="brand" title={`Hub: ${sim.airline.hub}`}>
         <strong className="brand-name" title={sim.airline.name}>{sim.airline.name}</strong>
         <span className="chip">Hub {sim.airline.hub}</span>
       </div>
