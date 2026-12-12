@@ -620,6 +620,44 @@ for (const theme of themes) {
     await p2.close();
   });
 
+  // Playtest brief: at step 9 one click on Finance switches screens, clears the route drawer and advances the tutorial.
+  // Light theme clicks Finance with the drawer open; dark closes the drawer by hand first. Each skin's run covers both.
+  const drawerPath = theme === "light";
+  await check(theme, `tutorial step 9: one Finance click advances ${drawerPath ? "with the route drawer open" : "after closing the drawer"}`, async () => {
+    const p3 = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    const errs = [];
+    p3.on("pageerror", (e) => errs.push(e.message));
+    await p3.addInitScript(() => { try { localStorage.clear(); } catch {} });
+    await p3.goto(base + "?theme=" + theme + "&skin=" + SKIN);
+    const stepNo = async () => Number((/step (\d+) of/.exec((await p3.locator(".tut-step").textContent()) ?? "") ?? [])[1]);
+    const toolbar = (label) => p3.locator('.toolbar button[aria-label="' + label + '"]');
+    await p3.locator(".start-tutorial").click();
+    await p3.locator(".tut-card button.primary", { hasText: "Start" }).click();
+    await toolbar("Fleet").click();
+    await p3.locator(".tut-card button.primary", { hasText: "Accept" }).click();
+    await p3.keyboard.press("5");
+    await p3.waitForFunction(() => /step 5 of/.test(document.querySelector(".tut-step")?.textContent ?? ""), null, { timeout: 60000 });
+    await toolbar("Routes").click();
+    await p3.locator("button.row-link").first().click();
+    await p3.locator('.route-panel button[aria-label="One more flight per week"]').click();
+    await p3.locator(".route-panel button", { hasText: "Apply changes" }).click();
+    await p3.locator(".tut-card button.primary", { hasText: "Accept" }).click();
+    await p3.waitForFunction(() => /step 9 of/.test(document.querySelector(".tut-step")?.textContent ?? ""), null, { timeout: 5000 });
+    assert((await p3.locator(".route-panel").count()) === 1, "the route drawer should be open at step 9");
+    if (!drawerPath) {
+      await p3.locator('.route-panel button[aria-label^="Close"]').first().click();
+      assert((await p3.locator(".route-panel").count()) === 0, "the drawer did not close");
+      assert((await stepNo()) === 9, "closing the drawer should not move the tutorial");
+    }
+    await toolbar("Finance").click();
+    await p3.waitForFunction(() => /step 10 of/.test(document.querySelector(".tut-step")?.textContent ?? ""), null, { timeout: 3000 }).catch(() => {});
+    assert((await p3.evaluate(() => document.documentElement.dataset.view)) === "finance", "one click should open Finance");
+    assert((await p3.locator(".route-panel").count()) === 0, "the route drawer should close");
+    assert((await stepNo()) === 10, "the tutorial should be on step 10, got " + (await stepNo()));
+    assert(errs.length === 0, "page errors: " + errs[0]);
+    await p3.close();
+  });
+
   await check(theme, "no console errors or page errors during the whole run", async () => {
     // WebGL/SwiftShader GPU stall warnings are logged as errors by Chromium in some builds; list them but fail on anything else.
     const real = problems.filter((p) => !/GPU stall|swiftshader|WebGL: INVALID_|GL Driver Message/i.test(p));
