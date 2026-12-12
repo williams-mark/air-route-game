@@ -22,7 +22,10 @@ export function stepRivals(state: SimState, day: number): SimState {
     pandemicEnabled(state.params.pandemic, state.rivals?.originDay ?? 0) ? (a, b) => pandemicFactor(day, a, b) : undefined,
   );
   if (state.rivals.field === "world") { ctx.world = true; if (state.rivals.intensity) ctx.intensity = state.rivals.intensity; }
-  const res = stepRivalsWeek(state.rivals, ctx, day / 7, state.world.seed);
+  // Weeks since the field began, not since 2015: before 2015 days are negative, every `week > 0` guard failed and no rival in a
+  // 1970 or 1979 start ever made a decision (deep dive on 8d01b88: 43 of 50 Open skies airlines idle three years in).
+  const week = Math.floor((day - (state.rivals.originDay ?? 0)) / 7);
+  const res = stepRivalsWeek(state.rivals, ctx, week, state.world.seed);
   const next: SimState = { ...state, rivals: res.rivals, bankruptcies: [...state.bankruptcies, ...res.bankruptcies] };
   return res.notices.length > 0 ? { ...next, pendingEvents: [...next.pendingEvents, ...res.notices].slice(-next.params.eventQueueLimit) } : next;
 }

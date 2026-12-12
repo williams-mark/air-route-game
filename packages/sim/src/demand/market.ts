@@ -313,6 +313,11 @@ export function pairMarket(a: Airport, b: Airport, p: MarketParams = DEFAULT_MAR
 }
 
 /** Potential one-way weekly passengers on `day`, split by segment with seasonality applied. Zero when either airport is closed that day. */
+/** Base weekly demand on a day, before seasonality: the dated catchment with the long-run growth applied (as `marketOnDay`). */
+export function datedBaseWeekly(a: Airport, b: Airport, day: Day, p: MarketParams = DEFAULT_MARKET_PARAMS): number {
+  return pairMarket(a, b, p, day).baseWeekly * (1 + (p.growthPerYear ?? 0)) ** (day / 365.25);
+}
+
 export function marketOnDay(a: Airport, b: Airport, day: Day, p: MarketParams = DEFAULT_MARKET_PARAMS): DayMarket {
   const base = pairMarket(a, b, p, day);
   const growth = (1 + (p.growthPerYear ?? 0)) ** (day / 365.25);

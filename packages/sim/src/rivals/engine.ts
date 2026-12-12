@@ -4,7 +4,7 @@ import { airportEpoch, airportOpen, closureOf } from "../world/closures";
 import { isEurope, regionGroupOf, TIERS, type RegionGroup } from "../world/regions";
 import { runChoice, type Itinerary } from "../demand/choice";
 import { benchmarkFareFor, outsideFor } from "../demand/fares";
-import { baseWeeklyDemand, marketOnDay, segmentMap } from "../demand/market";
+import { baseWeeklyDemand, datedBaseWeekly, marketOnDay, segmentMap } from "../demand/market";
 import { aircraftEquivalentFor, blockHours, evaluateRoute, isRangeFeasible, monthlyOwnershipUsd, type CabinInput } from "../finance/ledger";
 import { OUTSTATION_PARAMS } from "../fleet/hubs";
 import { defaultLayout } from "../fleet/layout";
@@ -63,7 +63,10 @@ export function sizingDemand(ctx: RivalCtx, a: Airport, b: Airport): number {
   const dist = distanceKm(a, b);
   const m = marketOnDay(a, b, ctx.day);
   const share = carriedShare(a, b, dist, m.bySegment, benchmarkFareFor(a, b, dist), ROUTE_CHOICE_PARAMS);
-  return baseWeeklyDemand(a, b) * Math.min(1, share / 0.8);
+  // Dated demand: the undated base is the 2015 market, so in a 1979 start every rival sized its routes on demand about 2.5 times
+  // the real one, entered at its maximum frequency, flew at 38% load and found nothing that paid (probe, 12 Dec 2026: 43 of 50
+  // Open skies airlines never flew).
+  return datedBaseWeekly(a, b, ctx.day) * Math.min(1, share / 0.8);
 }
 
 export const marketKey = (a: string, b: string) => (a < b ? `${a}-${b}` : `${b}-${a}`);
@@ -385,6 +388,14 @@ function planEntry(ctx: RivalCtx, air: RivalAirline, all: Map<string, Entry[]>, 
   return { t, freq, wanted, fare };
 }
 
+/**
+ * Frequencies an entry is tried at: the planned one, a middle one and the archetype's minimum. Two were not enough: GRU-MAD in 1979
+ * loses money at the planned 7/wk and pays at 6 (probe, 12 Dec 2026).
+ */
+function entryFrequencies(planned: number, min: number): number[] {
+  return [...new Set([planned, Math.max(min, Math.round(planned * 0.6)), min])].filter((f) => f <= planned);
+}
+
 function estimateEntry(ctx: RivalCtx, air: RivalAirline, all: Map<string, Entry[]>, a: Airport, b: Airport, t: AircraftType, freq: number, fare: number) {
   const spec = ARCHETYPES[air.archetype];
   const cand = makeRoute(ctx, air, a, b, t, freq, fare);
@@ -468,7 +479,7 @@ function considerEntries(ctx: RivalCtx, air: RivalAirline, rivals: RivalsState, 
     const plan = planEntry(ctx, air, all, c.a, c.b);
     if (!plan) continue;
     let best: { est: number; margin: number; freq: number } | null = null;
-    const freqs = plan.freq > spec.minFrequency ? [plan.freq, spec.minFrequency] : [plan.freq];
+    const freqs = entryFrequencies(plan.freq, spec.minFrequency);
     for (const f of freqs) {
       const e = estimateEntry(ctx, air, all, c.a, c.b, plan.t, f, plan.fare);
       if (e && (!best || e.est > best.est)) best = { est: e.est, margin: e.estMargin, freq: f };
@@ -603,14 +614,20 @@ export function createRivals(
  */
 function seedNetwork(ctx: RivalCtx, state: RivalsState, air: RivalAirline, count: number) {
   const all = marketIndex(state);
+  const spec = ARCHETYPES[air.archetype];
   for (const c of candidatePairs(ctx, air, count * 3)) {
     if (air.routes.length >= count) break;
     const plan = planEntry(ctx, air, all, c.a, c.b);
     if (!plan) continue;
-    const route = makeRoute(ctx, air, c.a, c.b, plan.t, plan.freq, plan.fare);
-    air.nextRoute--;
-    const res = evaluateMarket(ctx, c.a, c.b, [...(all.get(marketKey(c.a.id, c.b.id)) ?? []), { air, route }]).get(route);
-    if (!res || res.profit - res.ownership <= 0) continue;
+    // The first frequency that pays, largest first.
+    let route: RivalRoute | null = null;
+    for (const f of entryFrequencies(plan.freq, spec.minFrequency)) {
+      const cand = makeRoute(ctx, air, c.a, c.b, plan.t, f, plan.fare);
+      air.nextRoute--;
+      const res = evaluateMarket(ctx, c.a, c.b, [...(all.get(marketKey(c.a.id, c.b.id)) ?? []), { air, route: cand }]).get(cand);
+      if (res && res.profit - res.ownership > 0) { route = cand; break; }
+    }
+    if (!route) continue;
     air.nextRoute++;
     air.routes.push(route);
     const k = marketKey(c.a.id, c.b.id);
