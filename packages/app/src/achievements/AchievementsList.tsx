@@ -20,7 +20,7 @@ export function AchievementsList() {
               <span className="ach-mark" aria-hidden="true">{done ? "✓" : ""}</span>
               <div>
                 <strong>{a.name}</strong>
-                <p>{a.description}</p>
+                <p className="ach-desc">{a.description}</p>
               </div>
               <span className="ach-state">{done ? "Earned" : "Not earned"}</span>
             </li>

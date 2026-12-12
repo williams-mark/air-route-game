@@ -1,6 +1,6 @@
 // Playwright e2e smoke suite (plain node runner; uses the pre-installed `playwright`, no new dependencies).
 // Usage: pnpm --filter @arg/app e2e [-- --theme dark|light] [-- --url http://host:port/]   (starts vite itself unless --url is given)
-// --only <text> runs just the checks whose name contains the text.
+// --skin hall|classic picks the look (default hall). --only <text> runs just the checks whose name contains the text.
 // Exit code 0 only if every check passes. Screenshots go to packages/app/screenshots/qa/ (git-ignored).
 import { createRequire } from "node:module";
 import { spawn } from "node:child_process";
@@ -20,7 +20,8 @@ const flag = (n) => { const i = argv.indexOf(`--${n}`); return i >= 0 ? argv[i +
 const themes = flag("theme") ? [flag("theme")] : ["dark", "light"];
 const PORT = 5198;
 const base = flag("url") ?? `http://localhost:${PORT}/`;
-const QUERY = "nostart=1&seed=2015";
+const SKIN = flag("skin") ?? "hall"; // hall (default look) or classic
+const QUERY = `nostart=1&seed=2015&skin=${SKIN}`;
 
 let server = null;
 if (!flag("url")) {
@@ -49,7 +50,7 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /** Parse the top-bar date ("Thu 1 Jan 2015") into days since 2015-01-01. */
 async function simDay(page) {
-  const txt = (await page.locator(".stat", { hasText: "Date" }).locator(".v").innerText()).trim();
+  const txt = (await page.locator(".stat", { hasText: "Date" }).locator(".v").textContent() ?? "").trim(); // textContent: the departure-hall skin draws the date as split-flap tiles
   const m = txt.match(/(\d+) (\w{3}) (\d{4})/);
   assert(m, `unparseable date "${txt}"`);
   return Math.round((Date.UTC(+m[3], MONTHS.indexOf(m[2]), +m[1]) - Date.UTC(2015, 0, 1)) / 86400000);
@@ -94,8 +95,8 @@ for (const theme of themes) {
   });
 
   await check(theme, "every view renders its key text", async () => {
-    const views = [["Routes", "Routes", /routes/i], ["Fleet", "Fleet", /Your aircraft|Fleet/], ["Orders / Offers", "Orders / Offers", /new order/i], ["Finance", "Finance", /Finance/],
-      ["Settings", "Settings", /Theme/], ["Cabin designer", "Cabin designer", /./]];
+    const views = [["Routes", "Routes", /routes/i], ["Fleet", "Fleet", /Your aircraft|Fleet/i], ["Orders / Offers", "Orders / Offers", /new order/i], ["Finance", "Finance", /Finance/i],
+      ["Settings", "Settings", /Theme/i], ["Cabin designer", "Cabin designer", /./]];
     for (const [btn, h1, body] of views) {
       await nav(page, btn);
       await heading(page, h1);

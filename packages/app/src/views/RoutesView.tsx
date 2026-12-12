@@ -37,9 +37,17 @@ export function sortRoutes(rows: RouteSummary[], key: SortKey, dir: 1 | -1): Rou
   });
 }
 
+/** Ten-lamp load gauge for the departures board (decorative: the percentage beside it carries the value). */
+function Lamps({ value }: { value: number }) {
+  const lit = Math.round(Math.min(1, Math.max(0, value)) * 10);
+  const tone = value >= 0.75 ? "hi" : value >= 0.55 ? "mid" : "lo";
+  return <span className={`lamps ${tone}`} aria-hidden="true">{Array.from({ length: 10 }, (_, i) => <i key={i} className={i < lit ? "on" : ""} />)}</span>;
+}
+
 export default function RoutesView() {
   const rows = useRouteSummaries();
   const sel = useUi((s) => s.selection);
+  const hall = useUi((s) => s.skin === "hall");
   const select = useUi((s) => s.select);
   const begin = useCreation((s) => s.begin);
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "profit", dir: -1 });
@@ -106,7 +114,7 @@ export default function RoutesView() {
                     : shortTypeLabel(r.route.typeId);
                 })()}</td>
                 <td className="num">{r.scheduled !== undefined && r.scheduled < r.route.weeklyFrequency ? <span className="neg" title="Round trips actually flown with the aircraft you have">{r.scheduled} of {r.route.weeklyFrequency}</span> : r.route.weeklyFrequency}</td>
-                <td className="num">{r.feasible ? `${Math.round(r.loadFactor * 100)}%` : "–"}</td>
+                <td className="num">{hall && r.feasible && <Lamps value={r.loadFactor} />}{r.feasible ? `${Math.round(r.loadFactor * 100)}%` : "–"}</td>
                 <td className={`num ${r.margin < 0 ? "neg" : "pos"}`}>{r.feasible ? `${(r.margin * 100).toFixed(0)}%` : "–"}</td>
                 <td className={`num ${r.weeklyProfit < 0 ? "neg" : r.weeklyProfit > 0 ? "pos" : ""}`} title={profitBasis(r.afterOwnership).tip}>
                   {formatMoney(r.weeklyProfit, { sign: true })}<span className="profit-basis"> {profitBasis(r.afterOwnership).short}</span>

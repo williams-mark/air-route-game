@@ -5,10 +5,15 @@ import { parseVolume } from "./ui/clickSound";
 
 export type Selection = { kind: "route" | "airport"; id: string } | null;
 export type ViewId = "map" | "routes" | "fleet" | "planner" | "orders" | "cabin" | "finance" | "rivals" | "settings" | "hubboard" | "hubs" | "farepolicy";
+/** Visual skin: "hall" = departure-hall signage and split-flap boards (default); "classic" = the original panels. */
+export type Skin = "hall" | "classic";
 export const UI_SCALES = [90, 100, 110, 125] as const;
 
 interface UiState {
   theme: Theme;
+  skin: Skin;
+  /** Departure-hall skin: show the explanatory notes it normally hides (not persisted). */
+  explain: boolean;
   view: ViewId;
   selection: Selection;
   preset: CameraPresetId;
@@ -29,6 +34,8 @@ interface UiState {
   snoozed: string[];
   /** Fleet view sort (per session). */
   setTheme: (t: Theme) => void;
+  setSkin: (s: Skin) => void;
+  setExplain: (v: boolean) => void;
   setView: (v: ViewId) => void;
   select: (s: Selection) => void;
   flyTo: (p: CameraPresetId) => void;
@@ -52,6 +59,9 @@ const write = (k: string, v: string) => { try { localStorage.setItem(k, v); } ca
 function applyTheme(t: Theme) {
   document.documentElement.dataset.theme = t; // synchronous so map code can read CSS variables right away
 }
+function applySkin(s: Skin) {
+  document.documentElement.dataset.skin = s;
+}
 function applyScale(pct: number) {
   document.documentElement.style.fontSize = `${(16 * pct) / 100}px`;
 }
@@ -64,16 +74,26 @@ const initial: Theme = (() => {
   const s = read("arg-theme");
   return s === "light" || s === "dark" ? s : "dark";
 })();
+const initialSkin: Skin = (() => {
+  try {
+    const q = new URLSearchParams(location.search).get("skin");
+    if (q === "hall" || q === "classic") return q;
+  } catch { /* ignore */ }
+  return read("arg-skin") === "classic" ? "classic" : "hall";
+})();
 const initialScale = (() => {
   const n = Number(read("arg-scale"));
   return (UI_SCALES as readonly number[]).includes(n) ? n : 100;
 })();
 applyTheme(initial);
+applySkin(initialSkin);
 applyScale(initialScale);
 document.documentElement.dataset.view = "map";
 
 export const useUi = create<UiState>((set) => ({
   theme: initial,
+  skin: initialSkin,
+  explain: false,
   view: "map",
   selection: null,
   preset: "world",
@@ -90,6 +110,8 @@ export const useUi = create<UiState>((set) => ({
   feedOpen: true,
   snoozed: [],
   setTheme: (t) => { applyTheme(t); write("arg-theme", t); set({ theme: t }); },
+  setSkin: (skin) => { applySkin(skin); write("arg-skin", skin); set({ skin }); },
+  setExplain: (explain) => { if (explain) document.documentElement.dataset.explain = "1"; else delete document.documentElement.dataset.explain; set({ explain }); },
   setView: (view) => { document.documentElement.dataset.view = view; set({ view }); },
   select: (selection) => set({ selection }),
   flyTo: (preset) => set((s) => ({ preset, presetNonce: s.presetNonce + 1 })),

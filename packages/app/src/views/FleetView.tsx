@@ -1,4 +1,5 @@
 import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { aircraftImageUrl } from "../aircraft/images";
 import { shortTypeLabel } from "../aircraft/names";
 import { aircraftTypes } from "@arg/data";
 import { basesOf, homeHubOf, maintenanceEnabled, refitQuote, typeBlockHours, type DisposalAction } from "@arg/sim";
@@ -70,6 +71,7 @@ function TypeTable({ rows, fleet, hub, home, hubs, openType, onOpen, selected, o
   bulk: ReactNode; onCabin: (a: FleetItem) => void; onMove: (aircraftId: string, hubId: string) => void; onOrder: (typeId: string) => void;
   onDispose: (a: FleetItem) => void;
 }) {
+  const hall = useUi((s) => s.skin === "hall");
   return (
     <table className="fleet-types" aria-label="Aircraft types">
       <thead>
@@ -89,7 +91,7 @@ function TypeTable({ rows, fleet, hub, home, hubs, openType, onOpen, selected, o
                 <th scope="row">
                   <button type="button" className="link-btn fleet-type-toggle" aria-expanded={expanded} aria-controls={`fleet-type-${r.typeId}`}
                     onClick={() => onOpen(expanded ? null : r.typeId)}>
-                    {expanded ? "▾" : "▸"} {r.typeName}
+                    {expanded ? "▾" : "▸"} {hall && aircraftImageUrl(r.typeId) && <img className="fleet-type-img" src={aircraftImageUrl(r.typeId)!} alt="" loading="lazy" decoding="async" />}{r.typeName}
                   </button>
                 </th>
                 <td>{r.inService}</td>

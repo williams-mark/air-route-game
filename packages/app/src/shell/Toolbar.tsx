@@ -4,6 +4,7 @@ import { VIEWS, viewShortcut } from "./views";
 export function Toolbar() {
   const view = useUi((s) => s.view);
   const setView = useUi((s) => s.setView);
+  const hall = useUi((s) => s.skin === "hall");
   return (
     <nav className="toolbar" aria-label="Main views">
       {VIEWS.map((v) => (
@@ -12,7 +13,7 @@ export function Toolbar() {
           title={`${v.label} (${viewShortcut(v)})`} onClick={() => setView(v.id)}
         >
           <v.Icon size={22} />
-          <span className="tool-label">{v.label.split(" ")[0]}</span>
+          <span className="tool-label">{hall ? v.short : v.label.split(" ")[0]}</span>
         </button>
       ))}
     </nav>

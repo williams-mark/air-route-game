@@ -1,0 +1,175 @@
+/*
+ * Departure-hall skin (Settings > Look). Everything here is scoped to :root[data-skin="hall"], so the classic look
+ * (theme.css, shell.css and the per-feature sheets) stays untouched when the skin is off.
+ * Language: yellow wayfinding signs for navigation, black split-flap tiles for live numbers, a dark departures board
+ * for the route list. Signs, flap tiles and the board are physical objects: they stay dark-on-yellow / dark in both
+ * themes, while the hall around them follows light or dark.
+ */
+
+/* ---------- tokens ---------- */
+:root[data-skin="hall"] {
+  --font-ui: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --sign: #ffc82c; --sign-ink: #111113;
+  --board: #08080a; --board-line: #26262a; --board-ink: #f4f4ef; --board-dim: #8a8a84; --board-row: #151517;
+  --flap-top: #2b2b2f; --flap-bot: #1e1e21; --flap-ink: #f4f4ef; --flap-pos: #6be39a; --flap-neg: #ff8a7a;
+  --lamp-off: #26262a; --lamp-hi: #6be39a; --lamp-mid: #ffc82c; --lamp-lo: #ff8a7a;
+}
+:root[data-skin="hall"][data-theme="dark"] {
+  --bg: #0d0d0f; --panel: #151517; --panel-2: #1d1d20; --text: #f4f4ef; --text-dim: #9a9a93; --accent: #ffc82c; --line: #2a2a2e;
+  --focus: #ffd75e; --shadow: 0 10px 30px rgba(0,0,0,.55); --scrim: rgba(0,0,0,.62);
+  --pos: #5fd68f; --neg: #ff7a6b; --sev-info: #8fc8ff; --sev-good: #5fd68f; --sev-warn: #ffc82c; --sev-alert: #ff7a6b;
+  --btn-sheen: linear-gradient(rgba(255,255,255,.06), rgba(255,255,255,0) 60%);
+}
+:root[data-skin="hall"][data-theme="light"] {
+  --bg: #e9e7e1; --panel: #f8f7f3; --panel-2: #efede7; --text: #121214; --text-dim: #5c5b55; --accent: #121214; --line: #d3d0c7;
+  --focus: #121214; --shadow: 0 8px 24px rgba(40,36,28,.16); --scrim: rgba(30,28,24,.42);
+  --pos: #0f7a45; --neg: #b3261e; --sev-info: #0a5aa0; --sev-good: #0f7a45; --sev-warn: #8a5a00; --sev-alert: #b3261e;
+}
+/* Inside board objects the dark palette applies in either theme. */
+:root[data-skin="hall"] .time-pill,
+:root[data-skin="hall"] .page > .table-wrap:has(.routes-table) {
+  --text: var(--board-ink); --text-dim: var(--board-dim); --line: var(--board-line); --panel: var(--board); --panel-2: var(--board-row);
+  --pos: #5fd68f; --neg: #ff7a6b; --accent: var(--sign); --bg: var(--board); --focus: #ffd75e;
+}
+
+:root[data-skin="hall"] body { font-family: var(--font-ui); font-feature-settings: "cv11", "ss01"; }
+
+/* ---------- shell: the sign band replaces the side rail ---------- */
+:root[data-skin="hall"] .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--topbar-h) auto auto minmax(0, 1fr); }
+:root[data-skin="hall"] .toolbar {
+  grid-column: 1; grid-row: 2; flex-direction: row; align-items: center; gap: .4rem; padding: .55rem .9rem;
+  background: var(--panel); border-right: 0; border-bottom: 4px solid var(--sign); overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+}
+:root[data-skin="hall"] .distress-banner { grid-row: 3; }
+:root[data-skin="hall"] .main { grid-column: 1; grid-row: 4; }
+
+/* Wayfinding signs */
+:root[data-skin="hall"] .tool-btn {
+  flex: none; flex-direction: row; gap: .45rem; height: 2.5rem; padding: 0 .85rem 0 .65rem; border: 0; border-radius: 4px;
+  background: var(--sign) linear-gradient(rgba(255,255,255,.24), rgba(255,255,255,0) 55%, rgba(0,0,0,.1));
+  color: var(--sign-ink); font: 800 .88rem/1 var(--font-ui); letter-spacing: .01em; white-space: nowrap;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 1px 0 rgba(0,0,0,.55), 0 3px 6px -2px rgba(0,0,0,.5);
+  transition: transform 80ms ease-out, box-shadow 80ms ease-out, filter 120ms;
+}
+:root[data-skin="hall"] .tool-btn:hover { background: var(--sign) linear-gradient(rgba(255,255,255,.3), rgba(255,255,255,0) 55%, rgba(0,0,0,.06)); color: var(--sign-ink); border: 0; filter: brightness(1.04); }
+:root[data-skin="hall"] .tool-btn:active { transform: translateY(1px); box-shadow: inset 0 1px 2px rgba(0,0,0,.3), 0 0 0 rgba(0,0,0,0); }
+:root[data-skin="hall"] .tool-btn[aria-current="page"] { background: #111113; color: var(--sign); box-shadow: inset 0 0 0 2px var(--sign); }
+:root[data-skin="hall"] .tool-btn .tool-label { font: inherit; }
+:root[data-skin="hall"] .tool-btn[aria-label="Settings"] { order: 99; margin-left: auto; }
+:root[data-skin="hall"] .tool-btn svg { flex: none; }
+
+/* ---------- top bar ---------- */
+:root[data-skin="hall"] .topbar { background: var(--panel); border-bottom: 1px solid var(--line); }
+:root[data-skin="hall"] .brand-name { font-weight: 800; font-size: 1rem; letter-spacing: .01em; }
+:root[data-skin="hall"] .brand .chip { background: var(--sign); color: var(--sign-ink); border: 0; border-radius: 3px; font: 700 .74rem var(--font-mono); padding: .18rem .45rem; }
+:root[data-skin="hall"] .stats { gap: 1.8rem; }
+:root[data-skin="hall"] .stat { gap: .22rem; }
+:root[data-skin="hall"] .stat .k { font: 700 .6rem var(--font-ui); letter-spacing: .16em; }
+:root[data-skin="hall"] .stat .v.pos .fl { color: var(--flap-pos); }
+:root[data-skin="hall"] .stat .v.neg .fl { color: var(--flap-neg); }
+
+/* Split-flap tiles */
+.flap { display: inline-flex; gap: 2px; }
+:root[data-skin="hall"] .fl {
+  display: inline-flex; align-items: center; justify-content: center; width: 1.02rem; height: 1.5rem; border-radius: 3px;
+  background: linear-gradient(var(--flap-top) 0 50%, #050506 50% calc(50% + 1px), var(--flap-bot) calc(50% + 1px));
+  color: var(--flap-ink); font: 700 .95rem/1 var(--font-mono); text-transform: uppercase; box-shadow: 0 1px 0 #000;
+  animation: hall-flap 220ms cubic-bezier(.3,.7,.4,1);
+}
+:root[data-skin="hall"] .fl.sp { width: .4rem; background: none; box-shadow: none; }
+@keyframes hall-flap {
+  0% { transform: perspective(4rem) rotateX(88deg); filter: brightness(1.8); }
+  60% { transform: perspective(4rem) rotateX(-12deg); }
+  100% { transform: none; filter: none; }
+}
+
+/* ---------- time controls: a status board ---------- */
+:root[data-skin="hall"] .time-pill { border-radius: 6px; background: var(--board); border: 1px solid var(--board-line); padding: .35rem .4rem .35rem .45rem; gap: .5rem; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+:root[data-skin="hall"] .tp-status { font: 800 .74rem/1 var(--font-mono); letter-spacing: .14em; padding: .42rem .55rem; border-radius: 3px; white-space: nowrap; min-width: 5.6rem; text-align: center; }
+:root[data-skin="hall"] .tp-status.hold { background: var(--sign); color: var(--sign-ink); }
+:root[data-skin="hall"] .tp-status.go { color: var(--flap-pos); box-shadow: inset 0 0 0 1px #24412f; }
+:root[data-skin="hall"] .time-pill .speed { border-radius: 4px; background: var(--board-row); border-color: var(--board-line); }
+:root[data-skin="hall"] .time-pill .speed > button { color: var(--board-ink); font-family: var(--font-mono); font-weight: 700; }
+:root[data-skin="hall"] .time-pill .speed > button[aria-pressed="true"] { background: var(--sign); color: var(--sign-ink); }
+
+/* ---------- pages ---------- */
+:root[data-skin="hall"] .page-head h1 { display: inline-block; margin: 0 0 1.1rem; padding-bottom: .3rem; border-bottom: 4px solid var(--sign); font-size: 1.55rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
+/* Lane-3 text budget: page intros and setting descriptions go; headings, values and controls carry the screen. */
+:root[data-skin="hall"] .page-head p,
+:root[data-skin="hall"] .setting p { display: none; }
+:root[data-skin="hall"] .panel-box, :root[data-skin="hall"] .card, :root[data-skin="hall"] .page > .table-wrap { border-radius: 6px; }
+:root[data-skin="hall"] .panel-box h2, :root[data-skin="hall"] .side h2, :root[data-skin="hall"] .decision-kicker { font-weight: 700; font-size: .64rem; letter-spacing: .16em; }
+:root[data-skin="hall"] table.data thead th { font-size: .64rem; font-weight: 700; letter-spacing: .16em; }
+:root[data-skin="hall"] table.data td.num, :root[data-skin="hall"] .side dd, :root[data-skin="hall"] dl.mini dd { font-family: var(--font-mono); font-size: .84rem; }
+:root[data-skin="hall"] button.primary { background-color: var(--sign); color: var(--sign-ink); border-color: transparent; font-weight: 800; }
+:root[data-skin="hall"] .hud, :root[data-skin="hall"] .dialog, :root[data-skin="hall"] .decision { border-radius: 6px; }
+:root[data-skin="hall"] .decision { border-top-color: var(--sign); }
+:root[data-skin="hall"] .dialog-head h2 { font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
+
+/* ---------- Routes: the departures board ---------- */
+:root[data-skin="hall"] .page > .table-wrap:has(.routes-table) { background: var(--board); border-color: var(--board-line); border-radius: 10px; padding: .35rem .9rem .6rem; box-shadow: inset 0 2px 12px #000, var(--shadow); color: var(--board-ink); }
+:root[data-skin="hall"] .routes-table thead th { background: var(--board); color: var(--board-dim); border-bottom-color: var(--board-line); padding-top: .8rem; }
+:root[data-skin="hall"] .routes-table tbody th, :root[data-skin="hall"] .routes-table td { border-bottom-color: #1a1a1e; padding-top: .62rem; padding-bottom: .62rem; }
+:root[data-skin="hall"] .routes-table .row-link { font: 800 .95rem var(--font-ui); text-transform: uppercase; letter-spacing: .03em; color: var(--board-ink); }
+:root[data-skin="hall"] .routes-table td { font-family: var(--font-mono); font-weight: 600; font-size: .88rem; color: #e6e6e0; }
+:root[data-skin="hall"] .routes-table tbody tr:hover { background: var(--board-row); }
+:root[data-skin="hall"] .routes-table tbody tr.selected { background: #1a1a1d; box-shadow: inset 4px 0 0 var(--sign); }
+:root[data-skin="hall"] .routes-table .row-act { background-color: #1d1d20; color: var(--board-ink); border-color: #34343a; font-family: var(--font-ui); }
+:root[data-skin="hall"] .routes-table .profit-basis, :root[data-skin="hall"] .routes-table .hint { color: var(--board-dim); }
+:root[data-skin="hall"] .lamps { display: inline-flex; gap: 2px; margin-right: .6rem; vertical-align: -1px; }
+:root[data-skin="hall"] .lamps i { display: block; width: .4rem; height: .78rem; border-radius: 1px; background: var(--lamp-off); }
+:root[data-skin="hall"] .lamps.hi i.on { background: var(--lamp-hi); box-shadow: 0 0 5px rgba(107,227,154,.45); }
+:root[data-skin="hall"] .lamps.mid i.on { background: var(--lamp-mid); box-shadow: 0 0 5px rgba(255,200,44,.45); }
+:root[data-skin="hall"] .lamps.lo i.on { background: var(--lamp-lo); box-shadow: 0 0 5px rgba(255,138,122,.45); }
+
+/* ---------- narrow windows ---------- */
+@media (max-width: 1100px) {
+  :root[data-skin="hall"] .tool-btn { padding: 0 .6rem; gap: .35rem; font-size: .8rem; }
+  :root[data-skin="hall"] .fl { width: .9rem; height: 1.35rem; font-size: .85rem; }
+}
+@media (max-width: 900px) {
+  :root[data-skin="hall"] .tool-btn .tool-label { display: none; }
+  :root[data-skin="hall"] .tool-btn { padding: 0 .55rem; }
+}
+@media (max-width: 560px) {
+  :root[data-skin="hall"] .toolbar { padding: .35rem .5rem; }
+  :root[data-skin="hall"] .flap { gap: 1px; }
+  :root[data-skin="hall"] .fl { width: .64rem; height: 1.05rem; font-size: .64rem; border-radius: 2px; }
+  :root[data-skin="hall"] .fl.sp { width: .2rem; }
+  :root[data-skin="hall"] .tp-status { min-width: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-skin="hall"] .fl { animation: none; }
+  :root[data-skin="hall"] .tool-btn:active { transform: none; }
+}
+
+/* ---------- text budget, continued ----------
+ * Explanatory notes are hidden until the player asks for them with the (i) button in the top bar (data-explain).
+ * Status and warning lines (credit-status, empty states, decisions) always stay. */
+:root[data-skin="hall"]:not([data-explain]) .page p.foot-note,
+:root[data-skin="hall"]:not([data-explain]) .cat-panel > p.hint,
+:root[data-skin="hall"]:not([data-explain]) .cat-panel summary .hint { display: none; }
+:root[data-skin="hall"][data-explain] .page-head p,
+:root[data-skin="hall"][data-explain] .setting p { display: block; }
+
+/* ---------- form fields ---------- */
+:root[data-skin="hall"] input[type="text"], :root[data-skin="hall"] input[type="number"], :root[data-skin="hall"] input[type="search"], :root[data-skin="hall"] select {
+  font: inherit; font-size: .86rem; color: var(--text); background-color: var(--panel-2); border: 1px solid var(--line); border-radius: 4px; padding: .32rem .5rem;
+}
+:root[data-skin="hall"] input::placeholder { color: var(--text-dim); }
+:root[data-skin="hall"] input[type="range"] { accent-color: var(--sign); }
+:root[data-skin="hall"] input[type="checkbox"], :root[data-skin="hall"] input[type="radio"] { accent-color: var(--sign); }
+:root[data-skin="hall"] input:not([type]) { font: inherit; font-size: .86rem; color: var(--text); background-color: var(--panel-2); border: 1px solid var(--line); border-radius: 4px; padding: .32rem .5rem; }
+:root[data-skin="hall"] .cat-chip { white-space: nowrap; }
+:root[data-skin="hall"]:not([data-explain]) .ach-desc { display: none; }
+
+/* ---------- Fleet: aircraft at the gate ---------- */
+:root[data-skin="hall"] .fleet-type-toggle { display: inline-flex; align-items: center; gap: .6rem; font-weight: 800; text-decoration: none; color: var(--text); }
+:root[data-skin="hall"] .fleet-type-img { height: 2.3rem; width: 8.5rem; object-fit: contain; object-position: left center; }
+:root[data-skin="hall"][data-theme="dark"] .fleet-type-img { filter: drop-shadow(0 1px 0 rgba(0,0,0,.5)); }
+
+/* ---------- pages with their own header rows (Hubs, Fare policy, Hub board) ---------- */
+:root[data-skin="hall"] :is(.hubs-head, .fp-head, .hb-head) { align-items: center; margin-bottom: 1rem; }
+:root[data-skin="hall"] :is(.hubs-head, .fp-head, .hb-head) h1 { padding-bottom: .3rem; border-bottom: 4px solid var(--sign); font-size: 1.55rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
+:root[data-skin="hall"]:not([data-explain]) :is(.hubs-intro, .fp-head p, .hb-note, .hubs-unlock > .dim) { display: none; }

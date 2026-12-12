@@ -53,6 +53,12 @@ export default function SettingsView() {
       <header className="page-head"><h1>Settings</h1><p>{desktop ? "Saved on this computer." : "Saved in this browser."}</p></header>
       <section className="panel-box">
         <div className="setting">
+          <div><strong id="s-skin">Look</strong><p>Departure hall or the classic panels.</p></div>
+          <div className="seg" role="group" aria-labelledby="s-skin">
+            {(["hall", "classic"] as const).map((k) => (<button key={k} aria-pressed={ui.skin === k} onClick={() => ui.setSkin(k)}>{k === "hall" ? "Departure hall" : "Classic"}</button>))}
+          </div>
+        </div>
+        <div className="setting">
           <div><strong id="s-theme">Theme</strong><p>Light or dark interface and map.</p></div>
           <div className="seg" role="group" aria-labelledby="s-theme">
             {(["dark", "light"] as const).map((t) => (<button key={t} aria-pressed={ui.theme === t} onClick={() => ui.setTheme(t)}>{t === "dark" ? "Dark" : "Light"}</button>))}
