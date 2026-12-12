@@ -1,6 +1,7 @@
 // Fog-of-war helpers for the rivals UI. Everything here works from rivalReports()/the public rival fields only: no cash, no profit.
 import type { Id, Route } from "@arg/contracts";
 import { airportById } from "@arg/data";
+import { formatMonthYear } from "../sim/format";
 import { distanceKm, rivalReports, type Archetype, type RivalMarketCarrier, type RivalMarketReport, type RivalNewsItem, type SimState } from "@arg/sim";
 
 export interface RivalListItem {
@@ -17,6 +18,8 @@ export interface RivalListItem {
   outstations: Id[];
   /** Aircraft on order (announced publicly when ordered). */
   onOrder: number;
+  /** Delivery day of the first aircraft on order, or null. */
+  firstDelivery: number | null;
 }
 
 export interface RivalsView {
@@ -41,6 +44,17 @@ export const ARCHETYPE_LABEL: Record<Archetype, string> = {
   legacy: "Legacy carrier", lcc: "Low-cost carrier", regional: "Regional", interisland: "Inter-island",
 };
 
+/**
+ * Status words for the airline list. An active airline with no routes and no aircraft is not "operating": it is waiting for aircraft
+ * it has ordered, or for a market that pays (playtest of 8d01b88 found 43 of 50 such rows labelled Operating in 1982).
+ */
+export function rivalStatusText(r: Pick<RivalListItem, "status" | "routeCount" | "fleetBand" | "onOrder" | "firstDelivery">): { text: string; active: boolean } {
+  if (r.status !== "active") return { text: "Bankrupt", active: false };
+  if (r.routeCount > 0) return { text: "Operating", active: true };
+  if (r.onOrder > 0 && r.firstDelivery !== null) return { text: `Starting, aircraft due ${formatMonthYear(r.firstDelivery)}`, active: false };
+  return { text: r.fleetBand === "none" ? "Not flying yet" : "No routes now", active: false };
+}
+
 export function buildRivalsView(sim: Pick<SimState, "rivals" | "world">): RivalsView {
   const r = sim.rivals;
   if (!r) return EMPTY_RIVALS;
@@ -48,6 +62,7 @@ export function buildRivalsView(sim: Pick<SimState, "rivals" | "world">): Rivals
     id: a.id, name: a.name, archetype: a.archetype, hub: a.bases[0] ?? "", fleetBand: a.status === "active" ? fleetBand(a.fleet.length) : "none",
     routeCount: a.status === "active" ? a.routes.length : 0, status: a.status, foundedDay: a.foundedDay,
     outstations: a.status === "active" ? [...(a.outstations ?? [])] : [], onOrder: a.status === "active" ? (a.orders ?? []).reduce((n, o) => n + o.count, 0) : 0,
+    firstDelivery: a.status === "active" && (a.orders ?? []).length > 0 ? Math.min(...a.orders!.map((o) => o.deliveryDay)) : null,
   })).sort((x, y) => (x.status === y.status ? x.name.localeCompare(y.name) : x.status === "active" ? -1 : 1));
   return { list, markets: rivalReports(sim), news: r.news.slice(-300) };
 }

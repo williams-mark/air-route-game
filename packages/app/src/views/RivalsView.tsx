@@ -7,7 +7,7 @@ import { AirportField } from "../routes/AirportField";
 import { useUi } from "../store";
 import { bridge, useSimSelector } from "../sim/useSim";
 import { formatDate } from "../sim/format";
-import { ARCHETYPE_LABEL, airportPresence, fareBandText, marketsOf, newsAt, routeCompetitors, type AirportRole } from "../rivals/helpers";
+import { ARCHETYPE_LABEL, airportPresence, fareBandText, marketsOf, newsAt, rivalStatusText, routeCompetitors, type AirportRole } from "../rivals/helpers";
 import "../rivals/rivals.css";
 
 const MARKET_CAP = 60;
@@ -188,7 +188,7 @@ function AirlinesTab({ selected, select, onAirport, onMap }: { selected: Id | nu
                 <td><button className="row-link" onClick={() => onAirport(r.hub)}>{r.hub}</button></td>
                 <td>{r.outstations.length === 0 ? <span className="hint">none</span> : r.outstations.map((o, i) => <span key={o}>{i > 0 && ", "}<button className="row-link" onClick={() => onAirport(o)}>{o}</button></span>)}</td>
                 <td>{r.fleetBand}</td><td className="num">{r.routeCount}</td><td className="num">{r.onOrder > 0 ? r.onOrder : <span className="hint">0</span>}</td>
-                <td><span className={r.status === "active" ? "st-active" : "st-stored"}>{r.status === "active" ? "Operating" : "Bankrupt"}</span></td>
+                <td>{(() => { const st = rivalStatusText(r); return <span className={st.active ? "st-active" : "st-stored"}>{st.text}</span>; })()}</td>
               </tr>
             ))}
           </tbody>

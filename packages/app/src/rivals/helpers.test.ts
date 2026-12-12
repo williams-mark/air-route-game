@@ -1,9 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { airports, aircraftTypes } from "@arg/data";
 import { distanceKm, startingScenario, stepDay, type RivalAirline } from "@arg/sim";
-import { airportPresence, buildRivalsView, competitionFor, newsAt, routeCompetitors, fareBandText, fareVsBand, fleetBand, marketFor, marketsOf, scaleFares } from "./helpers";
+import { airportPresence, buildRivalsView, competitionFor, newsAt, routeCompetitors, fareBandText, fareVsBand, fleetBand, marketFor, marketsOf, rivalStatusText, scaleFares } from "./helpers";
+import { formatMonthYear } from "../sim/format";
 
 describe("rival helpers", () => {
+  it("does not call an airline with nothing flying Operating", () => {
+    const base = { status: "active" as const, routeCount: 0, fleetBand: "none" as const, onOrder: 0, firstDelivery: null };
+    expect(rivalStatusText(base).text).toBe("Not flying yet");
+    expect(rivalStatusText({ ...base, onOrder: 2, firstDelivery: 400 }).text).toBe(`Starting, aircraft due ${formatMonthYear(400)}`);
+    expect(rivalStatusText({ ...base, routeCount: 3, fleetBand: "1 to 5" })).toEqual({ text: "Operating", active: true });
+    expect(rivalStatusText({ ...base, status: "bankrupt" }).text).toBe("Bankrupt");
+  });
   it("bands fleet sizes", () => {
     expect([0, 3, 8, 20, 40, 90].map(fleetBand)).toEqual(["none", "1 to 5", "6 to 12", "13 to 25", "26 to 50", "50+"]);
   });
