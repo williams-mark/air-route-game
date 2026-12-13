@@ -191,6 +191,24 @@ export function frequencySweep(draft: RouteDraft, day: Day, world: World = dataW
   return out;
 }
 
+/** Frequencies the live sweep prices: each live preview costs ~5 ms, so a full 1..28 sweep would stall the creator. */
+export const LIVE_SWEEP_FREQS = [1, 2, 3, 4, 5, 6, 7, 10, 14, 21, 28] as const;
+
+/**
+ * The same sweep on the live model the creator's headline uses (your network, fleet and rivals). Bars must come from the headline's model:
+ * the standalone sweep prices a notional fleet with no rival schedules and can be red at every frequency while the live figure is profitable.
+ */
+export function liveFrequencySweep(sim: SimState, draft: RouteDraft, categoryId?: string, freqs: readonly number[] = LIVE_SWEEP_FREQS): SweepPoint[] {
+  return freqs.map((f) => {
+    const pv = previewNewRoute(sim, { ...draft, weeklyFrequency: f }, undefined, categoryId);
+    const ev = pv?.figures;
+    return { frequency: f, profit: ev?.profit ?? 0, revenue: ev?.revenue ?? 0, loadFactor: ev?.loadFactor ?? 0, feasible: !!ev?.feasible && (pv?.operatedFraction ?? 0) > 0 };
+  });
+}
+
+/** Colour of one profit bar: the sign of the figure it shows, never of another model's figure. */
+export const barTone = (p: { feasible: boolean; profit: number }): "off" | "pos" | "neg" => (!p.feasible ? "off" : p.profit >= 0 ? "pos" : "neg");
+
 /** Highest-profit feasible point; ties go to the lower frequency. Null when nothing is feasible. */
 export function bestFrequency(points: readonly SweepPoint[]): SweepPoint | null {
   let best: SweepPoint | null = null;

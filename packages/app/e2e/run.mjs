@@ -312,6 +312,28 @@ for (const theme of themes) {
     await page.getByRole("button", { name: /Cancel|Close/ }).first().click({ timeout: 1500 }).catch(() => {});
   });
 
+  await check(theme, "route creator: profit bars agree with the headline (no all-red chart beside a profit)", async () => {
+    await nav(page, "Map");
+    await page.keyboard.press("n");
+    await page.getByRole("combobox", { name: "From" }).fill("lax");
+    await page.keyboard.press("Enter");
+    await page.getByRole("combobox", { name: "To" }).fill("sjc");
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(1200);
+    const head = await page.locator(".rc-profit .big").getAttribute("class");
+    const freq = Number(await page.locator('.rc-chart .mark-current title').textContent().then((t) => t.match(/(\d+)/)?.[1]).catch(() => 0));
+    const tones = await page.locator(".rc-chart rect[data-freq]").evaluateAll((rs) => rs.map((r) => ({ f: Number(r.getAttribute("data-freq")), c: r.getAttribute("class") })));
+    assert(tones.length > 0, "frequency chart has no bars");
+    if (/\bpos\b/.test(head ?? "")) assert(tones.some((t) => /bar-pos/.test(t.c)), `headline is a profit but every bar is red: ${JSON.stringify(tones)}`);
+    const atFreq = tones.find((t) => t.f === freq);
+    if (atFreq && /\b(pos|neg)\b/.test(head ?? "")) {
+      const want = /\bpos\b/.test(head) ? "bar-pos" : "bar-neg";
+      assert(atFreq.c.includes(want), `bar at ${freq}/wk is "${atFreq.c}" but the headline is "${head}"`);
+    }
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: /Cancel|Close/ }).first().click({ timeout: 1500 }).catch(() => {});
+  });
+
   await check(theme, "route creator: hub callout unlocks a hub, moves an idle aircraft there, and Open route enables", async () => {
     const fresh = await newPage(theme);
     const p = fresh.page;

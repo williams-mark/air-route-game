@@ -18,7 +18,7 @@ import { Chip, DisplacedBlock, FuelCheck, HoursGauge, Ring } from "./creatorPart
 import { fareNote } from "../shell/inputNotes";
 import { IconClose, IconPause, IconPeople, IconPlane, IconStar, IconSwap } from "../shell/icons";
 import {
-  bestFrequency, bestType, CABINS, eligibleTypes, fareHint, faresToText, frequencySweep, marketFares, marketInfo, parseFares, projectRoute, rivalPresence, routeName, isWorldField,
+  bestFrequency, bestType, CABINS, eligibleTypes, fareHint, faresToText, frequencySweep, liveFrequencySweep, marketFares, marketInfo, parseFares, projectRoute, rivalPresence, routeName, isWorldField,
   openingFares, OPENING_FARE_LOAD_FACTOR, operatingMix, parseTargetLf, previewNewRoute, profitBasis, substitutionText, TARGET_LF_MESSAGE, validateRouteDraft, type RouteDraft,
 } from "./helpers";
 import { pct, usd, usdSigned } from "./fmt";
@@ -158,20 +158,19 @@ function PairSandbox({ originId, destinationId }: { originId: string; destinatio
   const ev = livePrev ? { ...(week?.evaluation ?? livePrev.figures), ...livePrev.figures } : week?.evaluation;
   const operating = livePrev ? operatingMix(livePrev.scheduling, sim!.world.fleet) : [];
   const substituted = substitutionText(typeId, operating, shortTypeLabel);
-  const sweep = useMemo(() => (typeId ? frequencySweep(dDraft, wkDay) : []), [dDraft.origin, dDraft.destination, dDraft.typeId, dDraft.fares, wkDay, typeId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The bars come from the headline's model: the live sweep on your network, fleet and rivals when the route can fly now, else the standalone
+  // model (which the headline then uses too). Mixing them coloured bars red while the headline was profitable. Repriced once a sim week.
+  const liveSweep = !!sim && !!typeId && !planned;
+  const sweep = useMemo(
+    () => (!typeId ? [] : liveSweep ? liveFrequencySweep(sim!, dDraft, category?.id) : frequencySweep(dDraft, wkDay)),
+    [dDraft.origin, dDraft.destination, dDraft.typeId, dDraft.fares, wkDay, typeId, liveSweep, sim?.world.fleet, category?.id], // eslint-disable-line react-hooks/exhaustive-deps
+  );
   // The suggestion must be something the origin hub can actually fly: the open command refuses more block hours than are free there.
   const perFlight = sim && typeId ? routeHourSummary(sim, originId, destinationId, typeId, 1) : null;
   const maxFit = perFlight && perFlight.needed > 0 ? Math.max(0, Math.floor((perFlight.free + 1e-9) / perFlight.needed)) : Infinity;
   const best = useMemo(() => bestFrequency(sweep.filter((p) => p.frequency <= maxFit)), [sweep, maxFit]);
-  // "Use best" is priced on the same live model as the headline, so the two always compare like with like. The chart below stays the
-  // standalone model (its shape is useful, its absolute numbers are not), and the suggestion is dropped when the live model says it is no better.
-  const liveBest = useMemo(
-    () => (sim && typeId && best && !planned && best.frequency !== dDraft.weeklyFrequency ? previewNewRoute(sim, { ...dDraft, weeklyFrequency: best.frequency }, undefined, category?.id) : null),
-    [best?.frequency, dDraft, typeId, planned, sim?.world.day, sim?.world.fleet], // eslint-disable-line react-hooks/exhaustive-deps
-  );
-  const useBest = best && (planned || !livePrev) ? { frequency: best.frequency, profit: best.profit }
-    : best && liveBest && livePrev && liveBest.figures.feasible && liveBest.figures.profit > livePrev.figures.profit ? { frequency: best.frequency, profit: liveBest.figures.profit }
-    : null;
+  // "Use best" now comes from the same sweep as the bars and the headline, so it is offered only when it beats the current figure.
+  const useBest = best && (!livePrev || best.profit > livePrev.figures.profit) ? { frequency: best.frequency, profit: best.profit } : null;
   const selectedType = aircraftTypes.find((t) => t.id === typeId);
   const issue = typeId ? validateRouteDraft(draft, routes, undefined, undefined, wkDay) : { code: "no_type", message: "No owned type can fly this pair." };
   // Block-hour pool of the origin hub for the chosen type and frequency (live figures).
@@ -300,7 +299,7 @@ function PairSandbox({ originId, destinationId }: { originId: string; destinatio
           {sim && <HubMoveCallout originId={originId} destinationId={destinationId} typeId={typeId} available={hours?.available ?? 0} needed={hours?.needed ?? 0} free={hours?.free ?? 0} />}
           {sweep.length > 0 && (
             <div className="rc-chart" title={livePrev ? "Where profit peaks by frequency. Click a bar to price it on your fleet." : "Click a bar to pick it."}>
-              <FrequencyBars points={sweep} bestFreq={best?.frequency ?? null} current={hoursShort ? achievable : freq} onPick={setFreq} shapeOnly={!!livePrev} />
+              <FrequencyBars points={sweep} bestFreq={best?.frequency ?? null} current={hoursShort ? achievable : freq} onPick={setFreq} />
             </div>
           )}
         </section>

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { aircraftTypes, airportById } from "@arg/data";
 import { benchmarkFareFor, dayToDate, previewNewRoute, runDays, startingScenario } from "@arg/sim";
 import {
-  bestFrequency, bestType, eligibleTypes, fareHint, FREQ_SWEEP_MAX, frequencySweep, marketFares, midMonthDay, parseFares,
+  barTone, bestFrequency, bestType, eligibleTypes, fareHint, FREQ_SWEEP_MAX, frequencySweep, liveFrequencySweep, marketFares, midMonthDay, parseFares,
   livePreview, liveSeasonal, operatingMix, ownershipReason, profitTier, rivalPresence, seasonalProfit, substitutionText, typeOwnership, suggestAirports, validateRouteDraft, type RouteDraft, type SweepPoint,
   connectingText, describeEffectiveTarget, describeTargetLf, openingFares, fullRouteWarning, fareFloorText, profitBasis, OPENING_FARE_LOAD_FACTOR, formatTargetLf, parseTargetLf, TARGET_LF_MESSAGE,
 } from "./helpers";
@@ -326,5 +326,35 @@ describe("full-route warning", () => {
     expect(fullRouteWarning({ fullWeeks: 9 }, false, true)).toBe(FULL_ROUTE_WARNING_REGULATED);
     expect(FULL_ROUTE_WARNING_REGULATED).not.toMatch(/raise/i);
     expect(fullRouteWarning({ fullWeeks: 0 }, false, true)).toBeNull();
+  });
+});
+
+describe("frequency bars share the headline's model", () => {
+  // Regression: the creator coloured bars from the standalone sweep (notional fleet, no rivals) while the headline used the live model, so
+  // LAX-SJC on a 737-800 showed red bars at most frequencies next to a headline of about +$200k a week.
+  const sim = runDays(startingScenario(airports, aircraftTypes, 2015), 30);
+  const type = sim.world.fleet.find((a) => a.status === "active")!.typeId;
+  const origin = sim.world.homeHub ?? "LAX";
+  const draft: RouteDraft = { origin, destination: "SJC", weeklyFrequency: 14, fares: { Y: marketFares(500, airportById.get(origin)!, airportById.get("SJC")!).Y }, typeId: type };
+  const sweep = liveFrequencySweep(sim, draft);
+  it("each bar's tone is the sign of the live preview at that frequency", () => {
+    for (const p of sweep) {
+      const pv = previewNewRoute(sim, { ...draft, weeklyFrequency: p.frequency })!;
+      expect(p.profit).toBe(pv.figures.profit);
+      expect(barTone(p)).toBe(!pv.figures.feasible || pv.operatedFraction <= 0 ? "off" : pv.figures.profit >= 0 ? "pos" : "neg");
+    }
+  });
+  it("a profitable headline has a green best bar of the same amount", () => {
+    const head = previewNewRoute(sim, draft)!.figures.profit;
+    expect(head).toBeGreaterThan(0);
+    const best = bestFrequency(sweep)!;
+    expect(barTone(best)).toBe("pos");
+    expect(best.profit).toBeGreaterThanOrEqual(sweep.find((p) => p.frequency === 14)!.profit);
+    expect(sweep.find((p) => p.frequency === 14)!.profit).toBe(head);
+  });
+  it("tones: off when infeasible, pos at zero or more, neg below", () => {
+    expect(barTone({ feasible: false, profit: 5 })).toBe("off");
+    expect(barTone({ feasible: true, profit: 0 })).toBe("pos");
+    expect(barTone({ feasible: true, profit: -1 })).toBe("neg");
   });
 });
