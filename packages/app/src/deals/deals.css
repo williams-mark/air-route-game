@@ -61,3 +61,13 @@
 .integ-done { display: inline-flex; align-items: center; gap: .4rem; font-size: .85rem; color: var(--text-dim); }
 .dock-deal .dock-kicker { color: var(--accent); }
 @media (max-width: 560px) { .deal-brands { grid-template-columns: 1fr; } }
+.integ-trim ul { list-style: none; margin: .3rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: .35rem; }
+.integ-trim .chip { cursor: pointer; }
+.deal-fall { width: 100%; max-width: 560px; height: auto; display: block; }
+.deal-fall .fall-pos { fill: var(--route-profit); }
+.deal-fall .fall-neg { fill: var(--route-loss); }
+.deal-fall .fall-total { fill: var(--accent); font-weight: 700; }
+.deal-fall rect.fall-total { fill: var(--accent); }
+.deal-fall .fall-reserve { stroke: var(--sev-crit, var(--route-loss)); stroke-dasharray: 3 3; stroke-width: 1.2; }
+.deal-who { margin: .2rem 0 0; color: var(--text-dim); }
+.deal-fall text.neg { fill: var(--route-loss); }

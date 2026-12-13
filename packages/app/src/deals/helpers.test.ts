@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { aircraftTypes, airports } from "@arg/data";
 import { applyCommand, brandCostsUsd, combinedCashUsd, DEAL_PARAMS, forceInboundBid, runDays, startingScenario, stepDay, type SimState } from "@arg/sim";
-import { dealView, integrationFinished, integrationView, offerBlock, previewRisk } from "./helpers";
+import { closingSteps, dealView, integrationFinished, integrationView, offerBlock, offerRisk, previewRisk, RISK_TEXT } from "./helpers";
 
 describe("deal helpers", () => {
   const s0: SimState = runDays(startingScenario(airports, aircraftTypes, 2015, { rivalField: "world" }), 125);
@@ -43,5 +43,34 @@ describe("deal helpers", () => {
     expect(integrationFinished(v)).toBe(false);
     for (const item of ["duplicates", "commitments", "leases", "cash"]) s = applyCommand(s, { kind: "setIntegrationItem", item, done: true }).state;
     expect(integrationFinished(integrationView(s)!)).toBe(true);
+    // Routes cut at closing are listed with their old and new frequency, and the route now flies the new one.
+    for (const t of v.trimmed) {
+      expect(t.to).toBeLessThan(t.from);
+      expect(s.world.routes.find((r) => r.id === t.routeId)!.weeklyFrequency).toBeLessThanOrEqual(t.to);
+    }
+  });
+
+  it("the cash waterfall adds up to the cash at closing for each name, and the price is a minus", () => {
+    const v = dealView(bid)!;
+    for (const b of ["player", "rival"] as const) {
+      const steps = closingSteps(v, b);
+      const total = steps.at(-1)!;
+      expect(total.tone).toBe("total");
+      expect(total.to).toBeCloseTo(v.combinedCash[b], 6);
+      expect(steps.slice(0, -1).reduce((x, st) => x + st.usd, 0)).toBeCloseTo(v.combinedCash[b], 6);
+      const price = steps.find((st) => st.label.startsWith("Price"))!;
+      expect(price.usd).toBe(-deal.terms.priceUsd);
+      expect(price.tone).toBe("neg");
+      expect(steps[0]!.usd).toBe(bid.world.cash);
+    }
+  });
+
+  it("risk words follow who is asking; a first bid well below value is flagged before it is sent", () => {
+    expect(RISK_TEXT.inbound.may_lose).toMatch(/above their offer/);
+    expect(RISK_TEXT.outbound.may_lose).toMatch(/below their ask/);
+    expect(offerRisk(60e6, 85e6)).toBe("may_lose");
+    expect(offerRisk(90e6, 85e6)).toBe("may_revise");
+    expect(offerRisk(115e6, 85e6)).toBe("safe");
+    expect(offerRisk(0, 85e6)).toBeNull();
   });
 });

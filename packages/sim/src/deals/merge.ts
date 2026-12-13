@@ -139,7 +139,10 @@ export function mergeRival(state: SimState, deal: Deal): SimState {
     addNeed(rr.typeId, start, rr.frequency * 2 * blockHours(distanceKm(airportOf(rr.origin), airportOf(rr.destination)), types.get(rr.typeId)!));
     if (mine) {
       duplicates.push({ routeId: mine.id, playerFrequency: mine.weeklyFrequency, rivalFrequency: rr.frequency });
-      mine.weeklyFrequency = Math.min(COMMAND_PARAMS.maxWeeklyFrequency, mine.weeklyFrequency + rr.frequency);
+      const added = Math.min(COMMAND_PARAMS.maxWeeklyFrequency, mine.weeklyFrequency + rr.frequency) - mine.weeklyFrequency;
+      mine.weeklyFrequency += added;
+      // The rival's half of a shared route draws on the inherited aircraft too: it is fitted with the rest of their group.
+      if (added > 0) fitList.push({ id: `dup:${mine.id}`, key: `${rr.typeId}@${start}`, frequency: added, hoursPerTrip: 2 * blockHours(distanceKm(airportOf(rr.origin), airportOf(rr.destination)), types.get(rr.typeId)!) });
       continue;
     }
     counters = { ...counters, route: counters.route + 1 };
@@ -188,10 +191,13 @@ export function mergeRival(state: SimState, deal: Deal): SimState {
   const fitted = fitInheritedFrequencies(fitList, capacity);
   const trimmed: { routeId: Id; from: number; to: number }[] = [];
   for (const r of routes) {
-    const to = fitted.get(r.id);
-    if (to === undefined) continue;
-    trimmed.push({ routeId: r.id, from: r.weeklyFrequency, to });
-    r.weeklyFrequency = to;
+    const own = fitted.get(r.id);
+    const dup = fitList.find((x) => x.id === `dup:${r.id}`);
+    const dupTo = dup ? fitted.get(dup.id) : undefined;
+    const cut = (own !== undefined ? r.weeklyFrequency - own : 0) + (dup && dupTo !== undefined ? dup.frequency - dupTo : 0);
+    if (cut <= 0) continue;
+    trimmed.push({ routeId: r.id, from: r.weeklyFrequency, to: r.weeklyFrequency - cut });
+    r.weeklyFrequency -= cut;
   }
 
   // Orders: one player lease order per rival order, deposit treated as paid, nothing due at delivery.

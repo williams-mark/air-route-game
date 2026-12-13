@@ -5,6 +5,7 @@ import { bridge, togglePause, useSimSelector } from "../sim/useSim";
 import { useUi } from "../store";
 import { useToasts } from "../routes/store";
 import { Modal } from "../shell/Modal";
+import { livePreview } from "../routes/helpers";
 import { integrationFinished, integrationView, type IntegrationView } from "./helpers";
 import "./deals.css";
 
@@ -52,8 +53,19 @@ function IntegrationBody({ v, onClose }: { v: IntegrationView; onClose: () => vo
     if (!sim) return;
     const idle = ids.find((id) => routesFlownBy(sim, id).length === 0);
     if (!idle) return;
+    const q = disposalQuote(sim, idle, "return");
+    const tail = sim.world.fleet.find((a) => a.id === idle)?.tailNumber ?? idle;
     const r = bridge.dispatch({ kind: "returnLease", aircraftId: idle });
     if (r && !r.ok) push("alert", r.error.message);
+    else push("good", `${tail} returned to its lessor${q.ok ? ` for a ${formatMoney(q.feeUsd)} fee` : ""}.`);
+  };
+  // Weekly profit change of a typed frequency, on the same live model as the route inspector (this route plus the effect on others).
+  const change = (routeId: string, value: string): number | null => {
+    const sim = bridge.getSim?.();
+    const n = Math.round(Number(value));
+    if (!sim || !(n >= 1)) return null;
+    const p = livePreview(sim, routeId, { weeklyFrequency: n });
+    return p ? p.delta.profit + p.otherRoutesDelta : null;
   };
   const resume = () => { onClose(); if (paused) togglePause(); };
   const showRoute = (id: string) => { onClose(); setView("routes"); select({ kind: "route", id }); };
@@ -73,25 +85,36 @@ function IntegrationBody({ v, onClose }: { v: IntegrationView; onClose: () => vo
       </dl>
 
       <section className="deal-sec">
-        <h2>Shared routes <span className="chip">{v.duplicates.length}</span></h2>
+        <h2>Schedules <span className="chip">{v.duplicates.length + v.trimmed.length}</span></h2>
         {v.duplicates.length === 0 ? <p className="hint">No route was flown by both airlines.</p> : (
           <table className="integ-table">
-            <thead><tr><th scope="col">Route</th><th scope="col" className="num">Yours</th><th scope="col" className="num">Theirs</th><th scope="col" className="num">Now /wk</th><th scope="col"><span className="sr-only">Set</span></th></tr></thead>
+            <thead><tr><th scope="col">Flown by both</th><th scope="col" className="num">Yours</th><th scope="col" className="num">Theirs</th><th scope="col" className="num">Now /wk</th><th scope="col" className="num">Profit /wk</th><th scope="col"><span className="sr-only">Set</span></th></tr></thead>
             <tbody>
               {v.duplicates.map((d) => {
                 const val = freq[d.routeId] ?? String(d.frequency);
+                const typed = Number(val) !== d.frequency;
+                const delta = typed ? change(d.routeId, val) : null;
                 return (
                   <tr key={d.routeId}>
                     <th scope="row"><button type="button" className="link-btn" onClick={() => showRoute(d.routeId)}>{d.origin}-{d.destination}</button></th>
                     <td className="num">{d.playerFrequency}</td>
                     <td className="num">{d.rivalFrequency}</td>
                     <td className="num"><input type="number" min={d.floor ?? 1} step={1} value={val} aria-label={`${d.origin}-${d.destination} weekly frequency`} onChange={(e) => setFreq((f) => ({ ...f, [d.routeId]: e.target.value }))} /></td>
-                    <td><button type="button" disabled={Number(val) === d.frequency || !(Number(val) >= 1)} onClick={() => apply(d.routeId, val)}>Apply</button></td>
+                    <td className={`num ${delta === null ? "" : delta >= 0 ? "pos" : "neg"}`} data-testid={`integ-delta-${d.routeId}`} title="Change in weekly profit at the typed frequency, this route and the effect on your others">{delta === null ? "–" : formatMoney(delta, { sign: true })}</td>
+                    <td><button type="button" disabled={!typed || !(Number(val) >= 1)} onClick={() => apply(d.routeId, val)}>Apply</button></td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
+        )}
+        {v.trimmed.length > 0 && (
+          <div className="integ-trim">
+            <p className="hint">{v.rivalName} flew its aircraft harder than your maintenance plan allows, so these were cut to fit:</p>
+            <ul className="chips">
+              {v.trimmed.map((t) => <li key={t.routeId}><button type="button" className="chip link-btn" onClick={() => showRoute(t.routeId)}>{t.origin}-{t.destination} {t.from}→{t.to}/wk</button></li>)}
+            </ul>
+          </div>
         )}
         <Done item="duplicates" v={v} label="Schedules reviewed" />
       </section>

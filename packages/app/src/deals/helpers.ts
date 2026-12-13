@@ -19,6 +19,9 @@ export interface DealView {
   /** Player's value now (latest monthly estimate), for the inbound comparison. */
   playerValueUsd: number | null;
   reserveUsd: number;
+  /** The buyer's and the target's cash today (the rival's books are open in a deal). */
+  buyerCashUsd: number;
+  targetCashUsd: number;
   /** Cash of the combined airline at closing, per brand choice, and the brand costs behind it. */
   combinedCash: Record<DealBrand, number>;
   brandCost: Record<DealBrand, number>;
@@ -58,6 +61,8 @@ export function dealView(sim: SimState): DealView | null {
     premium: deal.targetValueUsd > 0 ? deal.terms.priceUsd / deal.targetValueUsd - 1 : 0,
     playerValueUsd: playerDealValueUsd(sim),
     reserveUsd: playerReserveUsd(sim),
+    buyerCashUsd: buyer,
+    targetCashUsd: target,
     combinedCash: { player: combined("player"), rival: combined("rival") },
     brandCost,
     brandRefusal: { player: offered ? acceptRefusal(sim, "player") : null, rival: offered ? acceptRefusal(sim, "rival") : null },
@@ -74,16 +79,61 @@ export function dealView(sim: SimState): DealView | null {
   };
 }
 
-/** Plain words for the counter preview. */
-export const RISK_TEXT: Record<CounterRisk, string> = {
-  safe: "Safe: no more than the terms on the table.",
-  may_revise: "They may come back with less, but the offer stands.",
-  may_lose: "Risky: an ask this far above the offer may end the talks.",
+/** Plain words for the counter preview, by who is asking: the player as seller (inbound) or as buyer (outbound). */
+export const RISK_TEXT: Record<"inbound" | "outbound", Record<CounterRisk, string>> = {
+  inbound: {
+    safe: "Safe: you ask no more than the terms on the table.",
+    may_revise: "They may come back lower or fund less, but their offer stands.",
+    may_lose: "Risky: an ask this far above their offer may end the talks.",
+  },
+  outbound: {
+    safe: "Safe: you offer at least their asking price.",
+    may_revise: "They may repeat their ask, but the talks stay open.",
+    may_lose: "Risky: an offer this far below their ask may end the talks.",
+  },
 };
+
+/** One step of the cash-at-closing waterfall. */
+export interface CashStep { label: string; usd: number; from: number; to: number; tone: "pos" | "neg" | "total" }
+
+/**
+ * Cash at closing as a waterfall, the same sum as the merge: your cash, plus theirs, less the price (which leaves the game: it goes to
+ * the selling airline's shareholders), less the chosen name's rebrand cost. The last step is the total.
+ */
+export function closingSteps(v: DealView, brand: DealBrand): CashStep[] {
+  const inbound = v.deal.direction === "inbound";
+  const sim = v;
+  const [mine, theirs] = inbound ? [sim.targetCashUsd, sim.buyerCashUsd] : [sim.buyerCashUsd, sim.targetCashUsd];
+  const raw: { label: string; usd: number }[] = [
+    { label: "Your cash", usd: mine },
+    { label: `${v.rivalName} cash`, usd: theirs },
+    { label: inbound ? "Price, to your shareholders" : `Price, to ${v.rivalName}'s shareholders`, usd: -v.deal.terms.priceUsd },
+    { label: `Rebrand as ${brand === "player" ? v.playerName : v.rivalName}`, usd: -v.brandCost[brand] },
+  ];
+  let run = 0;
+  const steps: CashStep[] = raw.map((r) => { const from = run; run += r.usd; return { ...r, from, to: run, tone: r.usd >= 0 ? "pos" : "neg" }; });
+  steps.push({ label: "Cash at closing", usd: run, from: 0, to: run, tone: "total" });
+  return steps;
+}
 
 export function previewRisk(deal: Deal, ask: DealTerms): CounterRisk {
   return counterRisk(deal.terms, ask, deal.direction);
 }
+
+/**
+ * What the player can know before a first bid, from the outside estimate only (never the board's hidden floor). Boards sell at 15-30%
+ * over value and end the talks below about 80% of it; the estimate is a band, so the bands here are wider than the rules.
+ */
+export function offerRisk(priceUsd: number, estimateUsd: number): CounterRisk | null {
+  if (!(priceUsd > 0) || !(estimateUsd > 0)) return null;
+  const r = priceUsd / estimateUsd;
+  return r >= 1.3 ? "safe" : r >= 0.9 ? "may_revise" : "may_lose";
+}
+export const OFFER_RISK_TEXT: Record<CounterRisk, string> = {
+  safe: "Likely to sell: boards usually take 15–30% over value.",
+  may_revise: "It will probably name a higher price; you get one counter.",
+  may_lose: "Risky: a bid this far below its value may end the talks for a year.",
+};
 
 /** Why "Make an offer" is unavailable for this rival now, or null. */
 export function offerBlock(sim: SimState, rivalId: Id, priceUsd?: number): string | null {
@@ -95,6 +145,8 @@ export interface IntegrationView {
   day: number;
   duplicates: { routeId: Id; origin: Id; destination: Id; playerFrequency: number; rivalFrequency: number; frequency: number; floor: number | null }[];
   commitments: { routeId: Id; origin: Id; destination: Id; min: number; untilDay: number; frequency: number; met: boolean }[];
+  /** Inherited routes cut at closing to fit the inherited aircraft's hours. */
+  trimmed: { routeId: Id; origin: Id; destination: Id; from: number; to: number }[];
   leases: { typeId: Id; count: number; monthlyUsd: number; ids: Id[] }[];
   leaseMonthlyUsd: number;
   cashUsd: number;
@@ -131,6 +183,10 @@ export function integrationView(sim: SimState): IntegrationView | null {
     commitments: Object.entries(integ.floors).flatMap(([id, f]) => {
       const r = routes.get(id);
       return r ? [{ routeId: id, origin: r.origin, destination: r.destination, min: f.min, untilDay: f.untilDay, frequency: r.weeklyFrequency, met: r.weeklyFrequency >= f.min }] : [];
+    }),
+    trimmed: (integ.trimmed ?? []).flatMap((t) => {
+      const r = routes.get(t.routeId);
+      return r ? [{ routeId: t.routeId, origin: r.origin, destination: r.destination, from: t.from, to: t.to }] : [];
     }),
     leases: leaseRows,
     leaseMonthlyUsd: leaseRows.reduce((s, r) => s + r.monthlyUsd, 0),

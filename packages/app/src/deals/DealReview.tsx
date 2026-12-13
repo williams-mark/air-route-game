@@ -5,7 +5,8 @@ import { bridge, useSimSelector } from "../sim/useSim";
 import { useUi } from "../store";
 import { useToasts } from "../routes/store";
 import { Modal } from "../shell/Modal";
-import { dealView, previewRisk, RISK_TEXT } from "./helpers";
+import { closingSteps, dealView, previewRisk, RISK_TEXT } from "./helpers";
+import { CashWaterfall } from "./CashWaterfall";
 import "./deals.css";
 
 const pct = (x: number) => `${x >= 0 ? "+" : ""}${Math.round(x * 100)}%`;
@@ -63,6 +64,18 @@ function DealReviewBody({ v, onClose }: { v: NonNullable<ReturnType<typeof dealV
   const when = offered ? `Reply by ${formatDate(deal.replyBy)}` : deal.status === "accepted" && deal.closingDay !== undefined ? `Agreed. Closes ${formatDate(deal.closingDay)}` : "Talks ended";
   const brandName = (b: DealBrand) => (b === "player" ? v.playerName : v.rivalName);
   const committed = deal.terms.commitment ? routes.find((r) => r.id === deal.terms.commitment!.routeId) : undefined;
+  // Whose name the waterfall shows: the chosen one once agreed, else the first the player can accept (else the cheaper).
+  const shownBrand: DealBrand = deal.brand ?? (v.brandRefusal.player === null ? "player" : v.brandRefusal.rival === null ? "rival" : v.brandCost.player <= v.brandCost.rival ? "player" : "rival");
+  const who = inbound
+    ? `You run the combined airline either way. ${v.rivalName} pays the price to your shareholders, so it leaves the game; the two airlines' cash combines.`
+    : `You take over ${v.rivalName} and its cash. The price goes to its shareholders.`;
+  // A disabled Accept says what would unlock it: on an inbound deal the usual block is the rebrand allowance.
+  const why = (b: DealBrand): string | null => {
+    const r = v.brandRefusal[b];
+    if (r === null) return null;
+    const short = v.brandCost[b] - deal.terms.transitionUsd;
+    return inbound && short > 0 ? `Needs ${formatMoney(short)} more rebrand allowance. Counter to ask for it.` : r;
+  };
 
   return (
     <Modal label={title} className="dialog deal-review" initialFocus="h1" onClose={onClose}>
@@ -70,6 +83,7 @@ function DealReviewBody({ v, onClose }: { v: NonNullable<ReturnType<typeof dealV
         <span className="deal-kicker">{inbound ? "Takeover offer" : "Your offer"} · {when}</span>
         <h1 tabIndex={-1}>{title}</h1>
         {inbound && deal.reason && <p className="deal-reason">{deal.reason}</p>}
+        <p className="deal-who">{who}</p>
       </header>
 
       {deal.reply && (deal.round > 0 || !inbound) && <blockquote className="deal-reply">{deal.reply}</blockquote>}
@@ -78,9 +92,13 @@ function DealReviewBody({ v, onClose }: { v: NonNullable<ReturnType<typeof dealV
         <div><dt>Price</dt><dd>{dealUsd(deal.terms.priceUsd)}</dd></div>
         <div><dt>{inbound ? "Your value" : "Its value"}</dt><dd>{dealUsd(v.targetValueUsd)}</dd></div>
         <div><dt>Premium</dt><dd className={v.premium >= 0 ? "pos" : "neg"}>{pct(v.premium)}</dd></div>
-        {inbound && <div><dt>Transition budget</dt><dd>{dealUsd(deal.terms.transitionUsd)}</dd></div>}
-        <div><dt>Your cash reserve</dt><dd>{dealUsd(v.reserveUsd)}</dd></div>
+        {inbound && <div title="The most the combined airline may spend on the change of name. Cash pays only the chosen name's actual cost."><dt>Rebrand allowance</dt><dd>{dealUsd(deal.terms.transitionUsd)}</dd></div>}
       </dl>
+
+      <section className="deal-sec" aria-label="Cash at closing">
+        <h2>Cash at closing, as {brandName(shownBrand)}</h2>
+        <CashWaterfall steps={closingSteps(v, shownBrand)} reserveUsd={v.reserveUsd} />
+      </section>
 
       <section className="deal-sec" aria-label="What the combined airline adds">
         <h2>{v.rivalName} brings</h2>
@@ -99,7 +117,7 @@ function DealReviewBody({ v, onClose }: { v: NonNullable<ReturnType<typeof dealV
       </section>
 
       {deal.terms.commitment && (
-        <p className="deal-commit">Commitment: keep {committed ? `${committed.origin}-${committed.destination}` : deal.terms.commitment.routeId} at {deal.terms.commitment.minFrequency}/wk or more for {deal.terms.commitment.weeks} weeks.</p>
+        <p className="deal-commit">Commitment: the combined airline keeps {committed ? `${committed.origin}-${committed.destination}` : deal.terms.commitment.routeId} at {deal.terms.commitment.minFrequency}/wk or more for {deal.terms.commitment.weeks} weeks.</p>
       )}
 
       <section className="deal-sec" aria-label="Name after closing">
@@ -114,11 +132,11 @@ function DealReviewBody({ v, onClose }: { v: NonNullable<ReturnType<typeof dealV
               <div key={b} className={`deal-brand ${chosen ? "chosen" : ""}`}>
                 <div className="deal-board" aria-hidden="true"><span>{brandName(b)}</span></div>
                 <dl>
-                  <div><dt>Repaint and rebrand</dt><dd>{dealUsd(v.brandCost[b])}</dd></div>
-                  <div><dt>Cash at closing</dt><dd className={low ? "neg" : ""}>{dealUsd(cash)}</dd></div>
+                  <div><dt>Repaint and rebrand</dt><dd>{formatMoney(v.brandCost[b])}</dd></div>
+                  <div><dt>Cash at closing</dt><dd className={low ? "neg" : ""}>{formatMoney(cash)}</dd></div>
                 </dl>
                 {offered && <button type="button" className="primary" disabled={refusal !== null} onClick={() => accept(b)} data-testid={`deal-accept-${b}`}>Accept as {brandName(b)}</button>}
-                {offered && refusal && <p className="hint">{refusal}</p>}
+                {offered && refusal && <p className="hint deal-why">{why(b)}</p>}
               </div>
             );
           })}
@@ -131,19 +149,19 @@ function DealReviewBody({ v, onClose }: { v: NonNullable<ReturnType<typeof dealV
           <summary>Counter once</summary>
           <div className="deal-form">
             <label>Price, $M<input type="number" min={1} step={1} value={price} onChange={(e) => setPrice(e.target.value)} data-testid="deal-price" /></label>
-            {inbound && <label>Transition budget, $M<input type="number" min={0} step={1} value={transition} onChange={(e) => setTransition(e.target.value)} /></label>}
+            {inbound && <label>Rebrand allowance, $M<input type="number" min={0} step={1} value={transition} onChange={(e) => setTransition(e.target.value)} /></label>}
             {inbound && routes.length > 0 && (
               <>
-                <label>Keep a route<select value={commitRoute} onChange={(e) => { setCommitRoute(e.target.value); const r = routes.find((x) => x.id === e.target.value); if (r) setCommitFreq(String(r.weeklyFrequency)); }}>
+                <label>They must keep flying<select value={commitRoute} onChange={(e) => { setCommitRoute(e.target.value); const r = routes.find((x) => x.id === e.target.value); if (r) setCommitFreq(String(r.weeklyFrequency)); }}>
                   <option value="">No commitment</option>
                   {routes.map((r) => <option key={r.id} value={r.id}>{r.origin}-{r.destination} ({r.weeklyFrequency}/wk)</option>)}
                 </select></label>
-                {commitRoute && <label>At least, per week<input type="number" min={1} step={1} value={commitFreq} onChange={(e) => setCommitFreq(e.target.value)} /></label>}
+                {commitRoute && <label>At least, flights a week<input type="number" min={1} step={1} value={commitFreq} onChange={(e) => setCommitFreq(e.target.value)} /></label>}
                 {commitRoute && <label>For weeks<input type="number" min={1} max={DEAL_PARAMS.maxCommitmentWeeks} step={1} value={commitWeeks} onChange={(e) => setCommitWeeks(e.target.value)} /></label>}
               </>
             )}
           </div>
-          {risk && <p className={`deal-risk risk-${risk}`} data-testid="deal-risk">{RISK_TEXT[risk]}</p>}
+          {risk && <p className={`deal-risk risk-${risk}`} data-testid="deal-risk">{RISK_TEXT[deal.direction][risk]}</p>}
           <button type="button" className="primary" disabled={!askValid} onClick={counter} data-testid="deal-counter-send">Send counter</button>
         </details>
       )}

@@ -4,7 +4,7 @@ import { bridge } from "../sim/useSim";
 import { useUi } from "../store";
 import { useToasts } from "../routes/store";
 import { Modal } from "../shell/Modal";
-import { offerBlock } from "./helpers";
+import { OFFER_RISK_TEXT, offerBlock, offerRisk } from "./helpers";
 import "./deals.css";
 
 /** "Make an offer" for a rival: one cash price. The rival answers at once; the deal review then opens. */
@@ -16,6 +16,8 @@ export function MakeOffer({ rivalId, rivalName, suggestedUsd, onClose }: { rival
   const sim = bridge.getSim?.() ?? null;
   const most = sim ? Math.max(0, sim.world.cash - playerReserveUsd(sim)) : 0;
   const block = sim ? offerBlock(sim, rivalId, Number.isFinite(usd) ? usd : undefined) : "No game is running.";
+  const estimate = suggestedUsd / 1.2;
+  const risk = offerRisk(usd, estimate);
   const send = () => {
     const r = bridge.dispatch({ kind: "proposeDeal", rivalId, priceUsd: usd });
     if (r && !r.ok) { push("alert", r.error.message); return; }
@@ -28,8 +30,8 @@ export function MakeOffer({ rivalId, rivalName, suggestedUsd, onClose }: { rival
       <header className="dialog-head"><h2>Buy {rivalName} for cash</h2></header>
       <div className="deal-offer-body">
         <label>Price, $M<input type="number" min={1} step={1} value={price} onChange={(e) => setPrice(e.target.value)} data-testid="offer-price" /></label>
-        <p className="hint">Outside estimates put its value near {dealUsd(suggestedUsd / 1.2)}. The most you can pay is {dealUsd(most)}, keeping your cash reserve. It answers at once; you get one counter.</p>
-        {block && <p className="deal-risk risk-may_lose">{block}</p>}
+        <p className="hint">Outside estimates put its value near {dealUsd(estimate)}; its books open when it answers, so the true figure may differ. You can pay up to {dealUsd(most)} and keep your cash reserve.</p>
+        {block ? <p className="deal-risk risk-may_lose">{block}</p> : risk && <p className={`deal-risk risk-${risk}`} data-testid="offer-risk">{OFFER_RISK_TEXT[risk]}</p>}
       </div>
       <footer className="deal-actions">
         <button type="button" onClick={onClose}>Cancel</button>
