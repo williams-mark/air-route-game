@@ -23,6 +23,7 @@ import { stepOffers } from "./offers";
 import { airportOpen, closureOf, dayLabel } from "./world/closures";
 import { pandemicEnabled, pandemicFactor, pandemicNewsOn } from "./demand/pandemic";
 import { isBankrupt, overdraftInterestUsd, stepCredit } from "./finance/credit";
+import { isValuationDay, withValuation } from "./finance/valuation";
 import { rivalItinerariesFor, stepRivals } from "./rivals";
 import { DEFAULT_SIM_PARAMS, FARE_FLOOR_NOTICE_DAYS, FULL_ROUTE_LOAD_FACTOR, type AircraftMeta, type CheckKind, type RouteReport, type SimParams, type SimState } from "./state";
 
@@ -38,6 +39,7 @@ export * from "./world/closures";
 export * from "./finance/ledger";
 export * from "./finance/fuel";
 export * from "./finance/exposure";
+export * from "./finance/valuation";
 export * from "./finance/credit";
 export * from "./finance/indirect";
 export * from "./time/clock";
@@ -396,7 +398,9 @@ export function stepDay(state: WorldState | SimState): WorldState | SimState {
   const frozen: SimState = credit.bankrupt ? { ...tracked, speed: 0 } : markCampaignReview(tracked);
   const reviewNow = !credit.bankrupt && campaignOf(tracked)?.reviewDay == null && campaignOf(frozen)?.reviewDay != null;
   const reviewNotice: SimEvent[] = reviewNow ? [{ kind: "notice", day: day + 1, text: `${state.airlineName}: the campaign has reached its end date. The review is ready.` }] : [];
-  const pushed = pushEvents(frozen, [...events, ...notices, ...credit.notices.map((text): SimEvent => ({ kind: "notice", day, text })), ...reviewNotice]);
+  // Company value (finance/valuation.ts): one estimate a month, taken as the new month opens, so the bridge compares month ends.
+  const valued = !credit.bankrupt && isValuationDay(day + 1) ? withValuation(frozen) : frozen;
+  const pushed = pushEvents(valued, [...events, ...notices, ...credit.notices.map((text): SimEvent => ({ kind: "notice", day, text })), ...reviewNotice]);
   // A failed airline stops here: no more offers or rival moves.
   return credit.bankrupt ? pushed : stepOffers(stepRivals(pushed, day));
 }

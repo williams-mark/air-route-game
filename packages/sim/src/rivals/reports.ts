@@ -1,5 +1,6 @@
 import type { SimState } from "../state";
 import { marketKey } from "./engine";
+import { VALUATION_PARAMS, valueFromParts } from "../finance/valuation";
 import type { RivalMarketCarrier, RivalMarketReport, RivalNewsItem } from "./types";
 
 /** Stable pseudo-random in [0,1) from a string (fare bands must not flicker between calls). */
@@ -70,6 +71,61 @@ export function rivalIndustry(state: Pick<SimState, "rivals">): RivalIndustrySum
     out.aircraft += a.fleet.length;
     out.routes += a.routes.length;
     out.totalCash += a.cash;
+  }
+  return out;
+}
+
+/** Fog-of-war company value of a rival: a range, a margin band and a cash band. Never the exact figures. */
+export interface RivalValueReport {
+  rivalId: string;
+  /** Estimated equity value range, USD (rounded to $1M); the centre carries a stable per-airline error of up to +/-10%. */
+  valueLow: number;
+  valueHigh: number;
+  /** Operating margin over the last year, as a band. */
+  marginBand: string;
+  /** Cash position, as a band. */
+  cashBand: string;
+  /** Routes flown now. */
+  activeRoutes: number;
+}
+
+export function marginBand(margin: number | null): string {
+  if (margin === null) return "No revenue";
+  if (margin < -0.1) return "Loss over 10%";
+  if (margin < 0) return "Loss under 10%";
+  if (margin < 0.05) return "0 to 5%";
+  if (margin < 0.1) return "5 to 10%";
+  return "Over 10%";
+}
+
+export function cashBand(cash: number): string {
+  if (cash < 0) return "Overdrawn";
+  if (cash < 10e6) return "Under $10M";
+  if (cash < 50e6) return "$10M to $50M";
+  if (cash < 200e6) return "$50M to $200M";
+  return "Over $200M";
+}
+
+/**
+ * Rival company values on the same model as the player's (finance/valuation.ts valueFromParts): a year of weekly profit
+ * (leases already inside it; rivals own no aircraft), annualised, at the multiple, plus cash. Active airlines only.
+ */
+export function rivalValueReports(state: Pick<SimState, "rivals">): RivalValueReport[] {
+  const out: RivalValueReport[] = [];
+  for (const air of state.rivals?.airlines ?? []) {
+    if (air.status !== "active") continue;
+    const weeks = air.profit52.length;
+    const annualProfit = weeks > 0 ? (air.profit52.reduce((s, x) => s + x, 0) / weeks) * 52 : 0;
+    const weeklyRevenue = air.routes.reduce((s, r) => s + r.revenue, 0);
+    const v = valueFromParts({ earningsUsd: annualProfit, fuelAdjustmentUsd: 0, fleetValueUsd: 0, depositsUsd: 0, cashUsd: air.cash }).equityUsd;
+    const centre = v * (0.9 + 0.2 * hash01(`value:${air.id}`));
+    const half = Math.abs(centre) * VALUATION_PARAMS.rivalRange;
+    const m1 = (x: number) => Math.round(x / 1e6) * 1e6;
+    out.push({
+      rivalId: air.id, valueLow: m1(centre - half), valueHigh: m1(centre + half),
+      marginBand: marginBand(weeklyRevenue > 0 && weeks > 0 ? annualProfit / (52 * weeklyRevenue) : null),
+      cashBand: cashBand(air.cash), activeRoutes: air.routes.length,
+    });
   }
   return out;
 }
