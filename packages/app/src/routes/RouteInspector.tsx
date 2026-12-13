@@ -2,14 +2,14 @@ import { shortTypeLabel, typeShortName } from "../aircraft/names";
 import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { CabinClass, Route } from "@arg/contracts";
 import { airportById, aircraftTypes } from "@arg/data";
-import { SERVICE_LEVEL_NAME, categoryBlockHours, protectedFrequency, modelRouteReports, connectingShare, dayToDate, onwardConnectionStatus, playerHubs, routeCategoryOf } from "@arg/sim";
+import { SERVICE_LEVEL_NAME, categoryBlockHours, fuelCostWeekly, protectedFrequency, modelRouteReports, connectingShare, dayToDate, onwardConnectionStatus, playerHubs, routeCategoryOf } from "@arg/sim";
 import { categoriesOf } from "../fleet/categories";
 import { cabinLoadsOf } from "../hubboard/hubBoard";
 import { useUi } from "../store";
 import { bridge, useSim } from "../sim/useSim";
 import { DEREGULATION_LABEL, regulated, type TutorialState } from "../tutorial/script";
 import { IconAlert } from "../shell/icons";
-import { DisplacedBlock } from "./creatorParts";
+import { DisplacedBlock, FuelCheck } from "./creatorParts";
 import { MonthBars } from "./charts";
 import { FareFields, FrequencyField, Stat, useDebounced } from "./editor";
 import { CABINS, CABIN_NAME, FREQ_MAX, connectingText, describeEffectiveTarget, describeTargetLf, fareFloorText, fullRouteWarning, profitBasis, faresToText, formatTargetLf, liveSeasonal, livePreview, operatingMix, parseFares, parseTargetLf, ownershipReason, profitTier, projectRoute, routeName, seasonalProfit, substitutionText, typeOwnership } from "./helpers";
@@ -251,6 +251,7 @@ export function RouteInspector({ route }: { route: Route }) {
           <ul className="ledger" aria-label="Cost lines">{costLines.map((l) => <LedgerRow key={l.key} line={l} sign={-1} />)}</ul>
           <div className="ledger-total"><span>Costs</span><span>{"−"}{usd(ev.costs)}</span></div>
           <div className={`ledger-total grand ${ev.profit >= 0 ? "pos" : "neg"}`}><span>Profit</span><span>{usdSigned(ev.profit)}</span></div>
+          <FuelCheck fuelWeekly={fuelCostWeekly(ev)} priceUsdPerGallon={ev.fuelUsdPerGallon} profit={ev.profit} usd={usd} usdSigned={usdSigned} />
         </section>
 
         <section aria-labelledby="rp-season" className="rp-sec">

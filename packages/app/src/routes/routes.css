@@ -303,3 +303,7 @@ tr.selected { background: var(--panel-2); box-shadow: inset 3px 0 0 var(--accent
 .rc-callout p { font-size: .8rem; }
 .rc-callout-acts { display: flex; flex-wrap: wrap; gap: .4rem; }
 .route-panel.sandbox .ap-label, .route-panel.sandbox .rp-field > .picker-label { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--text-dim); }
+.rc-fuel { margin: .45rem 0 0; font-size: .78rem; color: var(--text-dim); }
+.rc-fuel .k { font-weight: 700; text-transform: uppercase; letter-spacing: .08em; font-size: .64rem; margin-right: .25rem; }
+.rc-fuel .sep { margin: 0 .35rem; }
+.rc-fuel b { font-variant-numeric: tabular-nums; }

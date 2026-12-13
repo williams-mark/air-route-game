@@ -12,7 +12,7 @@ import { dayToDate, daysInMonth } from "../time/calendar";
 import { benchmarkFareFor } from "../demand/fares";
 import { evaluateNetwork } from "./network";
 import { controlledFareScale, FARE_SOLVER_PARAMS, fareScaleForTargetLoadFactor, scaleFares, simulateRouteWeek, type RouteWeek, type RouteWeekOptions } from "./routeModel";
-import type { RouteEvaluation } from "../finance/ledger";
+import { fuelCostWeekly, type RouteEvaluation } from "../finance/ledger";
 
 export interface LiveModelInput {
   routes: readonly Route[];
@@ -232,12 +232,16 @@ export interface PreviewFigures {
   aircraftEquivalent: number;
   feasible: boolean;
   infeasibleReasons: string[];
+  /** Weekly fuel cost (the ledger's fuel line) and the price it was bought at, USD per gallon at the route's origin. */
+  fuelCost: number;
+  fuelUsdPerGallon: number;
 }
 
 const figures = (e: RouteEvaluation): PreviewFigures => ({
   profit: e.profit, revenue: e.revenue, costs: e.costs, loadFactor: e.loadFactor, passengersPerWeek: e.passengersPerWeek,
   seatsPerWeek: e.seatsPerWeek, seatsPerFlight: e.seatsPerFlight, flightsPerWeek: e.flightsPerWeek,
   aircraftEquivalent: e.aircraftEquivalent, feasible: e.feasible, infeasibleReasons: e.infeasibleReasons,
+  fuelCost: fuelCostWeekly(e), fuelUsdPerGallon: e.fuelUsdPerGallon,
 });
 
 export interface RoutePreview {
@@ -356,6 +360,7 @@ export function previewRoutePatch(state: SimState, routeId: Id, patch: RoutePatc
     ...figures(n.evaluation),
     profit: cur.profit + delta.profit, revenue: cur.revenue + delta.revenue, costs: cur.costs + delta.costs,
     loadFactor: Math.max(0, cur.loadFactor + delta.loadFactor), passengersPerWeek: Math.max(0, cur.passengersPerWeek + delta.passengersPerWeek),
+    fuelCost: Math.max(0, fuelCostWeekly(cur) + sub(fuelCostWeekly)),
   };
   const others = Object.keys(base.reports)
     .filter((id) => id !== routeId && next.reports[id])

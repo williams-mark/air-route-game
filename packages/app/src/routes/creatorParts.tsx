@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { ADVERSE_FUEL_SHOCK } from "@arg/sim";
 import { IconAlert, IconClock, IconInfo, IconWarn } from "../shell/icons";
 
 /** A donut gauge for a 0..1 value (load factor, market share). The label sits under it; the number sits inside. */
@@ -58,5 +59,25 @@ export function DisplacedBlock({ cuts, companyEffect, onProtect, usdSigned }: {
       </span>
       <button type="button" className="link-btn" onClick={onProtect}>Protect them</button>
     </div>
+  );
+}
+
+/**
+ * One line of fuel exposure: what this route's fuel costs a week at today's price, and its profit if fuel rose 20% with everything
+ * else held. Shown in the route creator and the route inspector, from the same evaluation as the profit above it.
+ */
+export function FuelCheck({ fuelWeekly, priceUsdPerGallon, profit, usd, usdSigned }: {
+  fuelWeekly: number; priceUsdPerGallon: number; profit: number; usd: (v: number) => string; usdSigned: (v: number) => string;
+}) {
+  if (!(fuelWeekly > 0)) return null;
+  const pct = Math.round(ADVERSE_FUEL_SHOCK * 100);
+  const adverse = profit - ADVERSE_FUEL_SHOCK * fuelWeekly;
+  const gal = "$" + priceUsdPerGallon.toFixed(2);
+  return (
+    <p className="rc-fuel" title={`Fuel is ${usd(fuelWeekly)} a week at today's ${gal} a gallon. At ${pct}% more, with passengers, fares and other costs held, profit is ${usdSigned(adverse)} a week.`}>
+      <span className="k">Fuel</span> {usd(fuelWeekly)}/wk at {gal}/gal
+      <span className="sep" aria-hidden="true">·</span>
+      <span className="rc-nw">+{pct}% fuel: <b className={adverse >= 0 ? "pos" : "neg"}>{usdSigned(adverse)}/wk</b></span>
+    </p>
   );
 }

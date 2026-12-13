@@ -338,3 +338,20 @@ kbd { font: inherit; font-size: .74rem; padding: .08rem .4rem; border: 1px solid
 .briefing .neg { color: var(--neg); }
 .briefing-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
 @media (max-width: 720px) { .briefing { bottom: 4.8rem; } }
+
+/* Finance: fuel card */
+.fuel-top { display: grid; grid-template-columns: minmax(14rem, 1fr) 2fr; gap: 1.2rem; align-items: center; }
+@media (max-width: 760px) { .fuel-top { grid-template-columns: 1fr; } }
+.fuel-spark { margin: 0; }
+.fuel-spark .chart { max-height: 72px; }
+.fuel-spark figcaption { font-size: .85rem; color: var(--text-dim); margin-top: .25rem; }
+.fuel-spark figcaption b { color: var(--text); font-variant-numeric: tabular-nums; }
+.chart .fuel-dot { fill: var(--accent); }
+.fuel-cases { margin: 0; }
+.fuel-h { font-size: .8rem; text-transform: uppercase; letter-spacing: .07em; color: var(--text-dim); margin: 1rem 0 .4rem; }
+.fuel-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: .3rem; font-size: .85rem; }
+.fuel-bars li { display: grid; grid-template-columns: 6.5rem 1fr 6rem; gap: .6rem; align-items: center; }
+.fuel-bars .name { font-variant-numeric: tabular-nums; }
+.fuel-bars .bar { height: .6rem; border-radius: 999px; background: var(--panel-2); overflow: hidden; }
+.fuel-bars .bar > span { display: block; height: 100%; background: var(--accent); }
+.fuel-bars .v { text-align: right; font-variant-numeric: tabular-nums; }

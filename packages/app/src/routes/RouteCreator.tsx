@@ -5,7 +5,7 @@ import { aircraftTypes, airportById } from "@arg/data";
 import { AircraftPicker } from "../aircraft/AircraftPicker";
 import { rangeNote, routeBlock, usableRangeKm } from "../aircraft/availability";
 import { usePickerMemory } from "../aircraft/memory";
-import { categoryBlockHours, dayToDate, protectedFrequency, routeHourSummary } from "@arg/sim";
+import { categoryBlockHours, dayToDate, fuelCostWeekly, protectedFrequency, routeHourSummary } from "@arg/sim";
 import { categoriesOf, defaultCategoryFor } from "../fleet/categories";
 import { ownedOrOrderedTypeIds } from "../fleet/typeTable";
 import { useUi } from "../store";
@@ -14,7 +14,7 @@ import { routeCompetitors } from "../rivals/helpers";
 import { AirportField } from "./AirportField";
 import { FrequencyBars } from "./charts";
 import { FrequencyField, useDebounced } from "./editor";
-import { Chip, DisplacedBlock, HoursGauge, Ring } from "./creatorParts";
+import { Chip, DisplacedBlock, FuelCheck, HoursGauge, Ring } from "./creatorParts";
 import { fareNote } from "../shell/inputNotes";
 import { IconClose, IconPause, IconPeople, IconPlane, IconStar, IconSwap } from "../shell/icons";
 import {
@@ -322,6 +322,11 @@ function PairSandbox({ originId, destinationId }: { originId: string; destinatio
             {ev && !ev.feasible && <Chip tone="alert" role="alert" title={ev.infeasibleReasons.join("; ")}>{ev.infeasibleReasons[0] ?? "Not feasible"}</Chip>}
           </div>
           <DisplacedBlock cuts={cuts} companyEffect={livePrev ? livePrev.figures.profit + livePrev.otherRoutesDelta : null} onProtect={protect} usdSigned={usdSigned} />
+          {showProfit && !settling && (
+            <FuelCheck fuelWeekly={livePrev ? livePrev.figures.fuelCost : week ? fuelCostWeekly(week.evaluation) : 0}
+              priceUsdPerGallon={livePrev ? livePrev.figures.fuelUsdPerGallon : week?.evaluation.fuelUsdPerGallon ?? 0}
+              profit={ev!.profit} usd={usd} usdSigned={usdSigned} />
+          )}
           <FareStrip text={fareText} onChange={setFareText} km={market.distanceKm} from={a} to={b}
             suggested={suggested && fareTouched && parsed?.Y !== suggested.Y ? suggested.Y : null}
             suggestedTitle={suggested ? `Clears about ${Math.round(OPENING_FARE_LOAD_FACTOR * 100)}% load at ${sugKey.freq}/wk on your fleet` : undefined}

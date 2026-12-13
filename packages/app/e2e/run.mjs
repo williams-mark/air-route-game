@@ -654,6 +654,41 @@ for (const theme of themes) {
     await p4.close();
   });
 
+  // Markets slice: the route creator prices fuel at today's quote with a +20% case, and Finance shows the fuel card.
+  await check(theme, "fuel: route creator shows the +20% fuel case, Finance shows the fuel card", async () => {
+    const p5 = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    const errs = [];
+    p5.on("pageerror", (e) => errs.push(e.message));
+    await p5.addInitScript(() => { try { localStorage.clear(); } catch {} });
+    await p5.goto(`${base}?${QUERY}&theme=${theme}&paused=1`);
+    await p5.waitForFunction(() => window.__argMap && window.__argMap.loaded(), null, { timeout: 30000 });
+    await p5.keyboard.press("n");
+    await p5.getByRole("combobox", { name: "From" }).fill("lax");
+    await p5.keyboard.press("Enter");
+    await p5.getByRole("combobox", { name: "To" }).fill("sjc");
+    await p5.keyboard.press("Enter");
+    const line = p5.locator(".rc-fuel");
+    await line.waitFor({ timeout: 8000 });
+    const lt = await line.innerText();
+    assert(/\$\d+\.\d\d\/gal/.test(lt) && /\+20% fuel/.test(lt), "creator fuel line: " + lt);
+    await shot(p5, theme, "fuel-creator");
+    await p5.keyboard.press("Escape");
+    await p5.locator("body").click({ position: { x: 5, y: 5 } }).catch(() => {});
+    await p5.keyboard.press("5");
+    await p5.waitForTimeout(2500);
+    await p5.keyboard.press("Space");
+    await nav(p5, "Finance");
+    const card = p5.locator("section[aria-label=Fuel]");
+    await card.waitFor({ timeout: 8000 });
+    const ct = await card.innerText();
+    assert(/\/gal today/.test(ct) && /fuel \+20%/.test(ct), "fuel card text: " + ct.slice(0, 200));
+    assert((await card.locator(".fuel-bars li").count()) > 0, "fuel card should list routes by fuel bill");
+    await card.scrollIntoViewIfNeeded();
+    await shot(p5, theme, "fuel-finance");
+    assert(errs.length === 0, "page errors: " + errs[0]);
+    await p5.close();
+  });
+
   // Playtest brief: at step 9 one click on Finance switches screens, clears the route drawer and advances the tutorial.
   // Light theme clicks Finance with the drawer open; dark closes the drawer by hand first. Each skin's run covers both.
   const drawerPath = theme === "light";

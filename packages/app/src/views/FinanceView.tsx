@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { CREDIT_PARAMS, DIVERSITY_PARAMS, dayToDate, maintenanceEnabled } from "@arg/sim";
+import { ADVERSE_FUEL_SHOCK, CREDIT_PARAMS, DIVERSITY_PARAMS, dayToDate, fuelExposure, maintenanceEnabled } from "@arg/sim";
 import { monthly, type CostKey, type DayRecord, type MonthRecord } from "../sim/finance";
 import { formatDate, formatMoney } from "../sim/format";
 import { bridge, useSimSelector } from "../sim/useSim";
@@ -120,6 +120,56 @@ function CreditPanel() {
   );
 }
 
+/** Fuel: today's quote and its trend, the company's weekly bill, the routes that burn it, and the +20% adverse case. */
+function FuelPanel() {
+  useSimSelector((s) => s.ledger); // re-render as days pass
+  const sim = bridge.getSim?.();
+  const fx = useMemo(() => (sim ? fuelExposure(sim) : null), [sim]);
+  if (!fx || fx.weeklyUsd <= 0) return null;
+  const W = 300, H = 64, P = 4;
+  const prices = fx.trend.map((t) => t.price);
+  const lo = Math.min(...prices) * 0.97, hi = Math.max(...prices) * 1.03;
+  const x = (i: number) => P + (i / Math.max(1, prices.length - 1)) * (W - 2 * P);
+  const y = (v: number) => P + ((hi - v) / (hi - lo || 1)) * (H - 2 * P);
+  const first = prices[0]!, now = fx.priceUsdPerGallon;
+  const change = first > 0 ? now / first - 1 : 0;
+  const top = fx.routes.slice(0, 5);
+  const max = top[0]?.weeklyUsd ?? 1;
+  const monthly = (w: number) => (w * 52) / 12;
+  const pct = Math.round(ADVERSE_FUEL_SHOCK * 100);
+  return (
+    <section className="panel-box" aria-label="Fuel">
+      <h2>Fuel</h2>
+      <div className="fuel-top">
+        <figure className="fuel-spark">
+          <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Jet fuel at your hub over 26 weeks: ${first.toFixed(2)} to ${now.toFixed(2)} dollars a gallon.`}>
+            <polyline points={prices.map((p, i) => `${x(i).toFixed(1)},${y(p).toFixed(1)}`).join(" ")} fill="none" className="cash-line" strokeWidth="2" strokeLinejoin="round" />
+            <circle cx={x(prices.length - 1)} cy={y(now)} r="3.5" className="fuel-dot" />
+          </svg>
+          <figcaption><b>${now.toFixed(2)}</b>/gal today, <span className={change > 0.005 ? "neg" : change < -0.005 ? "pos" : ""}>{change >= 0 ? "+" : "−"}{Math.abs(change * 100).toFixed(0)}%</span> on 26 weeks ago</figcaption>
+        </figure>
+        <dl className="credit-grid fuel-cases">
+          <div><dt>Fuel bill</dt><dd>{formatMoney(monthly(fx.weeklyUsd))}/mo</dd></div>
+          <div><dt>Bill at fuel +{pct}%</dt><dd className="neg">{formatMoney(monthly(fx.weeklyUsd * (1 + ADVERSE_FUEL_SHOCK)))}/mo</dd></div>
+          <div><dt>Share of route costs</dt><dd>{Math.round(fx.shareOfRouteCosts * 100)}%</dd></div>
+          <div><dt>Profit change, fuel +{pct}%</dt><dd className="neg">{formatMoney(monthly(fx.adverseRouteProfitWeekly - fx.routeProfitWeekly), { sign: true })}/mo</dd></div>
+        </dl>
+      </div>
+      <h3 className="fuel-h">Biggest fuel bills <span className="hint">(a week)</span></h3>
+      <ul className="fuel-bars">
+        {top.map((r) => (
+          <li key={r.routeId}>
+            <span className="name">{r.origin}–{r.destination}</span>
+            <span className="bar" aria-hidden="true"><span style={{ width: `${((r.weeklyUsd / max) * 100).toFixed(1)}%` }} /></span>
+            <span className="v">{formatMoney(r.weeklyUsd)}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="foot-note">Today's price only: no one knows next month's. The +{pct}% case holds passengers, fares and every other cost.</p>
+    </section>
+  );
+}
+
 /** Fleet commonality: how many aircraft types are in service, how many are free, and what the extra ones cost each month. */
 function DiversityPanel() {
   const d = useSimSelector((s) => s.diversity);
@@ -199,6 +249,7 @@ export default function FinanceView() {
         <div className="fin-stat"><span className="k">Margin</span><span className={`v ${ytd.profit >= 0 ? "pos" : "neg"}`}>{ytd.revenue > 0 ? `${((ytd.profit / ytd.revenue) * 100).toFixed(1)}%` : "n/a"}</span></div>
       </section>
       <CreditPanel />
+      <FuelPanel />
       <DiversityPanel />
       <DepositsPanel />
       <section className="panel-box" aria-label="Profit by month"><h2>Profit by month</h2><ProfitChart months={months} /></section>

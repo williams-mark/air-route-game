@@ -37,6 +37,7 @@ export * from "./world/regions";
 export * from "./world/closures";
 export * from "./finance/ledger";
 export * from "./finance/fuel";
+export * from "./finance/exposure";
 export * from "./finance/credit";
 export * from "./finance/indirect";
 export * from "./time/clock";
