@@ -783,9 +783,16 @@ for (const theme of themes) {
     await card.locator(".value-bridge li").first().waitFor({ timeout: 20000 });
     await p6.keyboard.press("Space");
     const ct = await card.innerText();
-    assert(/Estimated equity value/.test(ct) && /on last month/.test(ct) && /Book equity/.test(ct), "value card text: " + ct.slice(0, 240));
+    assert(/Estimated value/i.test(ct) && /on last month/.test(ct) && /A year.s earnings/i.test(ct), "value card text: " + ct.slice(0, 300).replace(/\n/g, " | "));
+    // The formula tiles add up to the headline: operations + aircraft + cash (or less the overdraft) = value.
+    const money = (t) => { const m = t.match(/(-|−)?\$([\d.]+)([KMB])?/); if (!m) return NaN; const k = { K: 1e3, M: 1e6, B: 1e9 }[m[3]] ?? 1; return (m[1] ? -1 : 1) * Number(m[2]) * k; };
+    const tiles = await card.locator(".value-formula li").allInnerTexts();
+    assert(tiles.length === 5, "five formula tiles, got " + tiles.length);
+    const tv = tiles.map((t) => money(t.split("\n").find((l) => /\$/.test(l)) ?? ""));
+    const cashSign = /Overdraft/.test(tiles[3]) ? -1 : 1;
+    assert(Math.abs(tv[1] + tv[2] + cashSign * tv[3] - tv[4]) <= 0.02e6 + Math.abs(tv[4]) * 1e-3, "formula tiles should add up: " + tiles.join(" | ").replace(/\n/g, " "));
     const rows = await card.locator(".value-bridge li").count();
-    assert(rows >= 4, "bridge should show last month, operations, cash and now; got " + rows);
+    assert(rows >= 4, "bridge should show last month, earnings, cash and now; got " + rows);
     await card.scrollIntoViewIfNeeded();
     await shot(p6, theme, "value-finance");
     await nav(p6, "Competitors");

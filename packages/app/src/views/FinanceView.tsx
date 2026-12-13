@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { ADVERSE_FUEL_SHOCK, CREDIT_PARAMS, DIVERSITY_PARAMS, dayToDate, fuelExposure, maintenanceEnabled, valuationBridge, VALUATION_PARAMS, type ValuationPoint } from "@arg/sim";
+import { ADVERSE_FUEL_SHOCK, CREDIT_PARAMS, DIVERSITY_PARAMS, dayToDate, daysInMonth, fuelExposure, maintenanceEnabled, valuationBridge, VALUATION_PARAMS, type ValuationPoint } from "@arg/sim";
 import { monthly, type CostKey, type DayRecord, type MonthRecord } from "../sim/finance";
 import { formatDate, formatMoney, formatMonthYear } from "../sim/format";
 import { bridge, useSimSelector } from "../sim/useSim";
@@ -173,20 +173,20 @@ function FuelPanel() {
 /** One step of the value bridge: a floating bar from the running total before it to the total after it. */
 interface Step { label: string; from: number; to: number; total?: boolean; tip: string }
 
-/** Steps of the bridge from last month's estimate to this month's; zero parts other than operations and cash are left out. */
+/** Steps of the bridge from last month's estimate to this month's. Every non-zero part is shown, so the lines always add up. */
 export function bridgeSteps(prev: ValuationPoint, next: ValuationPoint): Step[] {
   const b = valuationBridge(prev, next);
   const parts: [string, number, string, boolean][] = [
-    ["Operations", b.operationsUsd, "Change in normalized earnings, times the multiple", true],
-    ["Fuel", b.fuelUsd, "Change in the fuel adjustment, times the multiple", false],
-    ["Fleet", b.fleetUsd, "Aircraft bought, sold, delivered or aged, and deposits paid", false],
-    ["Floor", b.recoveryUsd, "Change in the floor that values a losing airline at what its fleet would fetch", false],
+    ["Earnings", b.operationsUsd, `Change in a year's earnings, times ${next.multiple}`, true],
+    ["Fuel price", b.fuelUsd, `Change in the fuel price effect, times ${next.multiple}`, false],
+    ["Aircraft", b.fleetUsd, "Aircraft bought, sold, delivered or aged, and deposits paid", false],
+    ["Fleet floor", b.recoveryUsd, "Change in the floor that values a losing airline at what its fleet would fetch", false],
     ["Cash", b.cashUsd, "Change in cash; an overdraft counts as debt", true],
   ];
   const steps: Step[] = [{ label: formatMonthYear(prev.day - 1), from: 0, to: prev.equityUsd, total: true, tip: "Estimate a month ago" }];
   let run = prev.equityUsd;
   for (const [label, v, tip, always] of parts) {
-    if (!always && Math.abs(v) < 0.5e6) continue;
+    if (!always && Math.abs(v) < 1000) continue;
     steps.push({ label, from: run, to: run + v, tip });
     run += v;
   }
@@ -194,16 +194,37 @@ export function bridgeSteps(prev: ValuationPoint, next: ValuationPoint): Step[] 
   return steps;
 }
 
-/** Company value: estimated equity value, what it is made of, and a waterfall of what moved it since last month. */
+/** One tile of the value formula: earnings x multiple + owned aircraft + cash = value. The tiles' amounts add up to the value exactly. */
+export interface ValueTerm { op: string; label: string; usd: number; note?: string }
+
+export function valueTerms(v: ValuationPoint): ValueTerm[] {
+  const yearly = v.earningsUsd + v.fuelAdjustmentUsd;
+  const ops = v.operatingValueUsd + v.recoveryTopUpUsd;
+  const fuelNote = Math.abs(v.fuelAdjustmentUsd) >= 1000
+    ? `${formatMoney(v.earningsUsd)} earned, ${formatMoney(v.fuelAdjustmentUsd, { sign: true })} as fuel ${v.fuelAdjustmentUsd < 0 ? "is dearer" : "is cheaper"} than its average`
+    : undefined;
+  return [
+    { op: "", label: "A year's earnings", usd: yearly, ...(fuelNote ? { note: fuelNote } : {}) },
+    { op: `×${v.multiple}`, label: "Operations", usd: ops, ...(v.recoveryTopUpUsd > 0 ? { note: "Raised to what the fleet would fetch" } : {}) },
+    { op: "+", label: "Owned aircraft", usd: v.fleetValueUsd + v.depositsUsd, ...(v.depositsUsd > 0 ? { note: `incl. ${formatMoney(v.depositsUsd)} deposits` } : {}) },
+    v.cashUsd >= 0 ? { op: "+", label: "Cash at month end", usd: v.cashUsd } : { op: "−", label: "Overdraft (debt)", usd: -v.cashUsd },
+    { op: "=", label: "Value", usd: v.equityUsd },
+  ];
+}
+
+/** Company value: estimated equity value, the formula that makes it, and a waterfall of what moved it since last month. */
 function CompanyValuePanel() {
   const points = useSimSelector(() => bridge.getSim?.()?.valuations ?? null);
+  const day = useSimSelector((s) => s.day);
   const pts = points ?? [];
   const now = pts.at(-1);
   if (!now) {
+    const c = dayToDate(day);
+    const first = day - (c.dayOfMonth - 1) + daysInMonth(c.year, c.month);
     return (
       <section className="panel-box" aria-label="Company value">
         <h2>Company value</h2>
-        <p className="foot-note" style={{ margin: 0 }}>The first estimate comes at the start of next month, from the results so far.</p>
+        <p className="foot-note" style={{ margin: 0 }}>The first estimate comes on {formatDate(first)}, from your results so far. It is a year's earnings times {VALUATION_PARAMS.multiple}, plus the aircraft you own and your cash.</p>
       </section>
     );
   }
@@ -217,25 +238,23 @@ function CompanyValuePanel() {
   return (
     <section className="panel-box" aria-label="Company value">
       <h2>Company value</h2>
-      <div className="value-top">
-        <div className="value-hero">
-          <span className="hint">Estimated equity value, {formatMonthYear(now.day - 1)}</span>
-          <b>{formatMoney(now.equityUsd)}</b>
-          {change !== null && <span className={change >= 0 ? "pos" : "neg"}>{formatMoney(change, { sign: true })} on last month</span>}
-          {early && <span className="hint">Early estimate: {now.windowDays} days of results</span>}
-        </div>
-        <dl className="credit-grid">
-          <div><dt>Normalized earnings</dt><dd className={now.earningsUsd < 0 ? "neg" : ""}>{formatMoney(now.earningsUsd)}/yr</dd></div>
-          <div><dt>Fuel adjustment</dt><dd className={now.fuelAdjustmentUsd < 0 ? "neg" : now.fuelAdjustmentUsd > 0 ? "pos" : ""}>{formatMoney(now.fuelAdjustmentUsd, { sign: true })}/yr</dd></div>
-          <div><dt>Operations at ×{now.multiple}</dt><dd>{formatMoney(now.operatingValueUsd + now.recoveryTopUpUsd)}</dd></div>
-          <div><dt>Owned aircraft</dt><dd>{formatMoney(now.fleetValueUsd + now.depositsUsd)}</dd></div>
-          <div><dt>Cash</dt><dd className={now.cashUsd < 0 ? "neg" : ""}>{formatMoney(now.cashUsd)}</dd></div>
-          <div><dt>Book equity</dt><dd>{formatMoney(now.bookEquityUsd)}</dd></div>
-        </dl>
+      <div className="value-hero">
+        <span className="hint">Estimated value, {formatMonthYear(now.day - 1)}</span>
+        <b data-testid="value-headline">{formatMoney(now.equityUsd)}</b>
+        {change !== null && <span className={change >= 0 ? "pos" : "neg"}>{formatMoney(change, { sign: true })} on last month</span>}
+        {early && <span className="hint">Early estimate: {now.windowDays} days of results, scaled to a year</span>}
       </div>
+      <ol className="value-formula" aria-label="How the value is worked out">
+        {valueTerms(now).map((t) => (
+          <li key={t.label} className={t.op === "=" ? "total" : ""} title={t.note}>
+            {t.op && <span className="op" aria-hidden="true">{t.op}</span>}
+            <span className="tile"><span className="lbl">{t.label}</span><b className={t.usd < 0 ? "neg" : ""}>{formatMoney(t.usd)}</b>{t.note && <small>{t.note}</small>}</span>
+          </li>
+        ))}
+      </ol>
       {steps.length > 0 && (
         <>
-          <h3 className="fuel-h">What moved it</h3>
+          <h3 className="fuel-h">What moved it since last month</h3>
           <ul className="value-bridge" aria-label="Change in value since last month">
             {steps.map((st) => {
               const a = Math.min(st.from, st.to), b = Math.max(st.from, st.to);
@@ -252,7 +271,7 @@ function CompanyValuePanel() {
           </ul>
         </>
       )}
-      <p className="foot-note">Owned aircraft are charged a lease in the earnings and counted once at resale value. Overdraft is debt. No share price: the airline is private.</p>
+      <p className="foot-note">Earnings are your last {Math.min(now.windowDays, 365)} days of profit, scaled to a year, with owned aircraft charged as if leased so they are not counted twice. For reference, book equity (cash, aircraft at cost less depreciation, deposits) is {formatMoney(now.bookEquityUsd)}.</p>
     </section>
   );
 }

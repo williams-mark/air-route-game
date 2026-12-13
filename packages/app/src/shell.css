@@ -43,6 +43,8 @@ button:focus-visible, [role="option"]:focus-visible { outline-offset: 1px; }
 
 /* Views */
 .view { position: absolute; inset: 0; z-index: 10; overflow: auto; background: var(--bg); }
+/* Room below the last panel so the floating time pill never covers a page's bottom figures. */
+.view::after { content: ""; display: block; height: 5rem; }
 .page { padding: 1.4rem 1.6rem calc(var(--pill-clear) + 1rem); max-width: 1100px; margin: 0 auto; }
 .page.narrow { max-width: 760px; }
 .page-head h1 { margin: 0 0 .2rem; font-size: 1.4rem; }
@@ -369,5 +371,14 @@ kbd { font: inherit; font-size: .74rem; padding: .08rem .4rem; border: 1px solid
 .value-bridge .track > .down { background: var(--neg); }
 .value-bridge .v { text-align: right; font-variant-numeric: tabular-nums; }
 @media (max-width: 720px) { .value-top { grid-template-columns: 1fr; } }
+/* The value formula as a strip of tiles: earnings x multiple + aircraft + cash = value. */
+.value-formula { list-style: none; margin: .7rem 0 .4rem; padding: 0; display: flex; flex-wrap: wrap; align-items: stretch; gap: .35rem; }
+.value-formula li { display: flex; align-items: center; gap: .35rem; }
+.value-formula .op { font-size: 1rem; color: var(--text-dim); min-width: 1rem; text-align: center; white-space: nowrap; }
+.value-formula .tile { display: grid; gap: .1rem; min-width: 8.5rem; max-width: 13rem; padding: .4rem .6rem; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); }
+.value-formula .lbl { font-size: .74rem; color: var(--text-dim); }
+.value-formula b { font-size: 1rem; font-variant-numeric: tabular-nums; }
+.value-formula small { font-size: .72rem; color: var(--text-dim); line-height: 1.25; }
+.value-formula .total .tile { border-color: var(--accent); }
 .rv-value-note { margin: 0; padding: .55rem .75rem .2rem; font-size: .8rem; }
 .rv-type { display: block; font-size: .78rem; font-weight: 400; }
