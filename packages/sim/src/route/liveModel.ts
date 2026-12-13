@@ -46,6 +46,8 @@ export interface LiveModelInput {
   serviceLevels?: Partial<Record<CabinClass, ServiceLevel>>;
   /** The airline's amenities (amenities/amenities.ts amenityQualityOf). Absent = none. */
   amenity?: AmenityQuality;
+  /** World seed for the fuel market wobble (finance/fuel.ts). Absent = the sourced fuel path alone. */
+  fuelSeed?: number;
 }
 
 export interface LiveModelResult {
@@ -101,6 +103,7 @@ export function evaluateLiveRoutes(inp: LiveModelInput): LiveModelResult {
       competitors: a && b ? competitorItinerariesFor(inp.rivals, a, b, types, airports) : undefined,
       serviceLevels: inp.serviceLevels,
       amenity: inp.amenity,
+      fuelSeed: inp.fuelSeed,
     };
     const weekAt = (r: Route) => (a && b ? simulateRouteWeek(r, airports, types, day, weekOpts) : null);
     let priced = route;
@@ -190,7 +193,7 @@ export function evaluateLiveRoutes(inp: LiveModelInput): LiveModelResult {
     const t = effectiveTargetLoadFactor(r, inp.farePolicies, airports, inp.hubs);
     if (t !== undefined) (loadCap ??= {})[r.id] = t;
   }
-  const net = evaluateNetwork({ loadCap, competitorsFor, connectionMarkdown: markdown, routes: pricedRoutes, airports, types, day, weeks, fleet: routeFleet, flights: routeFlights, operatedFraction: routeFraction, serviceLevels: inp.serviceLevels, amenity: inp.amenity });
+  const net = evaluateNetwork({ loadCap, competitorsFor, connectionMarkdown: markdown, routes: pricedRoutes, airports, types, day, weeks, fleet: routeFleet, flights: routeFlights, operatedFraction: routeFraction, serviceLevels: inp.serviceLevels, amenity: inp.amenity, fuelSeed: inp.fuelSeed });
   revenue += net.deltaRevenue / 7;
   routeCosts += net.deltaCosts / 7;
   for (const [id, evaluation] of Object.entries(net.evaluations)) {
@@ -296,6 +299,7 @@ export function liveInput(state: SimState, day: Day, routes: readonly Route[], n
     hubs: playerHubs(state),
     serviceLevels: state.world.serviceLevels,
     amenity: amenityQualityOf(state),
+    fuelSeed: state.world.seed,
     noise,
   };
 }

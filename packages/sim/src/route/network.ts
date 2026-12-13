@@ -70,6 +70,8 @@ export interface NetworkInput {
   serviceLevels?: Readonly<Partial<Record<CabinClass, ServiceLevel>>>;
   /** The airline's amenities, added to the quality of its through itineraries. */
   amenity?: AmenityQuality;
+  /** World seed for the fuel market wobble (finance/fuel.ts). */
+  fuelSeed?: number;
   /**
    * Target load factor per route (fare policy or the route's own). Connecting passengers may fill a leg only up to this share of
    * its seats, as an airline's revenue management holds back seats (owner, 22 Nov 2026: a route with an 85% target must not sit at
@@ -287,6 +289,7 @@ export function evaluateNetwork(input: NetworkInput): NetworkResult {
       reservedSeats1: reserved[c.r1.id] ?? 0, reservedSeats2: reserved[c.r2.id] ?? 0,
       serviceLevels: input.serviceLevels,
       amenity: input.amenity,
+      fuelSeed: input.fuelSeed,
       competitors: input.competitorsFor?.(c.a, c.b),
     });
     if (!conn || conn.connectingPassengers < 0.5) continue;
@@ -436,7 +439,7 @@ export function evaluateNetwork(input: NetworkInput): NetworkResult {
     const displaced = cr.displacedOneWay ?? 0;
     const lostLocal = 2 * displaced * base.revenuePerPassenger;
     const re = evaluateWithFleet({
-      route, a, b, requested: type, groups: fleetGroups(type, fleet ?? [], types, input.flights?.[routeId]), day,
+      route, a, b, requested: type, groups: fleetGroups(type, fleet ?? [], types, input.flights?.[routeId]), day, fuelSeed: input.fuelSeed,
       weeklyPassengers: base.passengersPerWeek + 2 * (cr.passengersOneWay - displaced),
       operatedFraction: fraction, ownership: !fleet || fleet.length === 0 ? "fractional" : "excluded",
       serviceLevels: input.serviceLevels,

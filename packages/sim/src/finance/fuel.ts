@@ -1,4 +1,5 @@
 import type { Day } from "@arg/contracts";
+import { mixSeed } from "../rng";
 import { fractionalYear } from "../time/calendar";
 import { localFuelPrice, type FuelPlace } from "../world/regions";
 
@@ -22,6 +23,8 @@ import { localFuelPrice, type FuelPlace } from "../world/regions";
  *
  * ASSUMPTION, after Oct 2026 (no data exists): the spike eases over 2027 to a normalised 2.65 USD/gal by mid-2028, then grows
  * at FUEL_LONG_RUN_GROWTH (2% a year, about flat in real terms) without limit, so the series covers any campaign length.
+ *
+ * Before 2015: JET_A_HISTORY below, in 2015 dollars, joined to these anchors at 2015.0.
  */
 export const JET_A_ANCHORS: ReadonlyArray<readonly [number, number]> = [
   [2015.0, 1.99],
@@ -62,6 +65,68 @@ export const JET_A_ANCHORS: ReadonlyArray<readonly [number, number]> = [
   [2028.5, 2.65],
 ];
 
+/**
+ * Annual jet fuel prices before 2015, nominal USD per gallon, placed at mid-year (y + 0.5) once converted to 2015 dollars.
+ * The game's fares and other costs carry no inflation term (2015 money), so earlier prices are deflated with CPI_U_ANNUAL
+ * and given the same flat 0.30 West Coast into-plane premium as the 2015+ anchors (see jetAHistoryAnchors).
+ *
+ * SOURCED:
+ * - 1972 0.115 and 1974 0.25 ("from 11.5 cents/gal in 1972 to nearly 25 cents/gal in 1974"): NASA TM X-73,109 (1976), average
+ *   price paid by US airlines.
+ * - 1979 0.58 and 1981 1.05: BTS "Airline Fuel Cost and Consumption" (US carriers, cost per gallon), yearly series as
+ *   republished by YCharts (us_airline_fuel_cost_per_gallon_yearly).
+ * - All other years: EIA, US kerosene-type jet fuel, refiner sales to end users, excluding taxes (Monthly Energy Review
+ *   Table 9.7 for 1978-1985; BTS National Transportation Statistics Table 3-8 / 3-11 "Sales price of transportation fuel to
+ *   end-users", which reprints the EIA series, for 1990-2014).
+ * Years in between are interpolated. Before 1972 the 1972 real price is held (ASSUMPTION: jet fuel was flat at about 11 cents
+ * through the late 1960s; no annual source was found).
+ */
+export const JET_A_HISTORY_NOMINAL: ReadonlyArray<readonly [number, number]> = [
+  [1972, 0.115],
+  [1974, 0.25],
+  [1978, 0.387],
+  [1979, 0.58],
+  [1980, 0.868],
+  [1981, 1.05],
+  [1985, 0.796],
+  [1990, 0.766],
+  [1995, 0.54],
+  [1998, 0.452],
+  [2000, 0.899],
+  [2003, 0.872],
+  [2005, 1.735],
+  [2006, 1.998],
+  [2007, 2.165],
+  [2008, 3.052],
+  [2009, 1.704],
+  [2010, 2.201],
+  [2011, 3.054],
+  [2012, 3.104],
+  [2013, 2.979],
+  [2014, 2.772],
+];
+
+/**
+ * SOURCED: US CPI-U, all items, US city average, 1982-84 = 100 (BLS series CUUR0000SA0), annual average of the twelve monthly
+ * values as republished in the datasets/cpi-us package (cpiai.csv). Only the years JET_A_HISTORY_NOMINAL needs, plus 2015.
+ */
+export const CPI_U_ANNUAL: Readonly<Record<number, number>> = {
+  1972: 41.82, 1974: 49.31, 1978: 65.23, 1979: 72.58, 1980: 82.41, 1981: 90.92, 1985: 107.57, 1990: 130.66, 1995: 152.38,
+  1998: 163.01, 2000: 172.2, 2003: 183.96, 2005: 195.29, 2006: 201.59, 2007: 207.34, 2008: 215.3, 2009: 214.54, 2010: 218.06,
+  2011: 224.94, 2012: 229.59, 2013: 232.96, 2014: 236.74, 2015: 237.02,
+};
+
+/** Flat West Coast into-plane premium, USD/gal (2015 money): the APPROXIMATION the 2015+ anchors use. */
+export const WEST_COAST_PREMIUM = 0.3;
+
+/** Pre-2015 anchors in 2015 dollars, at mid-year, delivered West Coast. */
+export const JET_A_HISTORY: ReadonlyArray<readonly [number, number]> = JET_A_HISTORY_NOMINAL.map(([y, p]) => [
+  y + 0.5,
+  Math.round((p * (CPI_U_ANNUAL[2015]! / CPI_U_ANNUAL[y]!) + WEST_COAST_PREMIUM) * 1000) / 1000,
+] as const);
+
+const ALL_ANCHORS: ReadonlyArray<readonly [number, number]> = [...JET_A_HISTORY, ...JET_A_ANCHORS];
+
 /** ASSUMPTION: nominal growth per year of the Jet-A price after the last anchor (about 2% inflation, flat in real terms). */
 export const FUEL_LONG_RUN_GROWTH = 0.02;
 
@@ -73,7 +138,7 @@ export const KG_PER_GALLON = 3.04;
 /** West Coast base series, USD/gal (no regional adjustment). */
 export function baseJetAPriceUsdPerGallon(day: Day): number {
   const y = fractionalYear(day);
-  const a = JET_A_ANCHORS;
+  const a = ALL_ANCHORS;
   const [yLast, pLast] = a[a.length - 1]!;
   let price = pLast * Math.pow(1 + FUEL_LONG_RUN_GROWTH, Math.max(0, y - yLast));
   if (y <= a[0]![0]) price = a[0]![1];
@@ -91,13 +156,93 @@ export function baseJetAPriceUsdPerGallon(day: Day): number {
 }
 
 /**
+ * ASSUMPTION: the seeded market wobble around the sourced path. Weekly, mean-reverting log deviation (AR(1), PHI per week, SIGMA
+ * per week; about 4.6% standard deviation) plus rare supply shocks (on average one every SHOCK_YEARS, +15% to +30%, unwinding by
+ * SHOCK_PHI a week). Normalised so the long-run mean factor is 1: over a campaign the sourced path is what fuel costs on average.
+ * Stateless: the factor of a week is a pure function of (seed, week), so saves need no fuel state and every caller agrees.
+ */
+export const FUEL_WOBBLE = { phi: 0.9, sigma: 0.02, arWeeks: 26, shockYears: 6, shockMin: 0.15, shockMax: 0.3, shockPhi: 0.97, shockWeeks: 104 } as const;
+
+const W = FUEL_WOBBLE;
+const SHOCK_P = 1 / (W.shockYears * 52);
+const SHOCK_TAIL = (1 - Math.pow(W.shockPhi, W.shockWeeks)) / (1 - W.shockPhi);
+/** Expected shock uplift, divided out so the mean factor is about 1. */
+const SHOCK_MEAN = SHOCK_P * ((W.shockMin + W.shockMax) / 2) * SHOCK_TAIL;
+const FUEL_SALT = 0x5f0e1a7;
+
+const unit = (seed: number, n: number, k: number) => (mixSeed(mixSeed(seed, n), k) + 0.5) / 4294967296;
+
+/** Per-seed caches: the week's innovations and the week's factor. Bounded so a long session cannot grow them without limit. */
+const drawCache = new Map<number, Map<number, readonly [number, number]>>();
+const factorCache = new Map<number, Map<number, number>>();
+
+function memo<T>(store: Map<number, Map<number, T>>, seed: number, week: number, f: () => T): T {
+  let m = store.get(seed);
+  if (!m) {
+    if (store.size > 64) store.clear();
+    m = new Map();
+    store.set(seed, m);
+  }
+  let v = m.get(week);
+  if (v === undefined) {
+    if (m.size > 50000) m.clear();
+    v = f();
+    m.set(week, v);
+  }
+  return v;
+}
+
+/** The week's innovations: a normal draw for the AR noise and a shock size (0 when there is none). */
+function draws(seed: number, week: number): readonly [number, number] {
+  return memo(drawCache, seed, week, () => {
+    const s = (seed ^ FUEL_SALT) >>> 0;
+    const u1 = unit(s, week, 1);
+    const u2 = unit(s, week, 2);
+    const eps = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2) * W.sigma;
+    const shock = unit(s, week, 3) < SHOCK_P ? W.shockMin + (W.shockMax - W.shockMin) * unit(s, week, 4) : 0;
+    return [eps, shock] as const;
+  });
+}
+
+/** Variance of the truncated AR sum, so exp(x - var/2) has mean 1. */
+const AR_VAR = (W.sigma * W.sigma * (1 - Math.pow(W.phi, 2 * W.arWeeks))) / (1 - W.phi * W.phi);
+
+/** Fuel factor of a whole sim week (week 0 starts on day 0). */
+export function fuelWeekFactor(seed: number, week: number): number {
+  return memo(factorCache, seed, week, () => {
+    let x = 0;
+    let shock = 0;
+    for (let k = 0; k < W.shockWeeks; k++) {
+      const [eps, sh] = draws(seed, week - k);
+      if (k < W.arWeeks) x += Math.pow(W.phi, k) * eps;
+      if (sh > 0) shock += Math.pow(W.shockPhi, k) * sh;
+    }
+    return (Math.exp(x - AR_VAR / 2) * (1 + shock)) / (1 + SHOCK_MEAN);
+  });
+}
+
+/** Seeded factor on the sourced price for a day, linear between week midpoints so the price never steps. 1 without a seed. */
+export function fuelIndexFactor(seed: number | undefined, day: Day): number {
+  if (seed === undefined) return 1;
+  const t = day / 7 - 0.5;
+  const w = Math.floor(t);
+  const f = t - w;
+  return fuelWeekFactor(seed, w) * (1 - f) + fuelWeekFactor(seed, w + 1) * f;
+}
+
+/** The market (West Coast) price a seeded world pays on a day: the sourced path times the seeded factor. */
+export function marketJetAPriceUsdPerGallon(day: Day, seed?: number): number {
+  return baseJetAPriceUsdPerGallon(day) * fuelIndexFactor(seed, day);
+}
+
+/**
  * Jet-A price at a place on a day. `place` is an airport (US state or European country rules of world/regions.ts) or a bare state code
  * ("CA", "HI"). CA, OR, WA and unknown places are the base series; HI adds 0.35 USD/gal exactly as before.
  */
-export function jetAPriceUsdPerGallon(day: Day, place: FuelPlace = "CA"): number {
-  return localFuelPrice(baseJetAPriceUsdPerGallon(day), day, place);
+export function jetAPriceUsdPerGallon(day: Day, place: FuelPlace = "CA", seed?: number): number {
+  return localFuelPrice(marketJetAPriceUsdPerGallon(day, seed), day, place);
 }
 
-export function jetAPriceUsdPerKg(day: Day, place: FuelPlace = "CA"): number {
-  return jetAPriceUsdPerGallon(day, place) / KG_PER_GALLON;
+export function jetAPriceUsdPerKg(day: Day, place: FuelPlace = "CA", seed?: number): number {
+  return jetAPriceUsdPerGallon(day, place, seed) / KG_PER_GALLON;
 }

@@ -36,6 +36,10 @@ export const routeName = (r: Pick<Route, "origin" | "destination">) => `${r.orig
  */
 let liveRivals: () => RivalsState | null | undefined = () => null;
 export function setLiveRivalsSource(fn: () => RivalsState | null | undefined): void { liveRivals = fn; }
+/** The running game's world seed, which drives the fuel market wobble (sim finance/fuel.ts); undefined before a game loads. */
+let liveFuelSeed: () => number | undefined = () => undefined;
+export function setLiveFuelSeedSource(fn: () => number | undefined): void { liveFuelSeed = fn; }
+export const currentFuelSeed = (): number | undefined => liveFuelSeed();
 
 /** The world field's competing itineraries on a pair (undefined outside the world field: the sim's stand-in rival applies). */
 export function liveCompetitors(origin: Id, destination: Id, world: World = dataWorld) {
@@ -48,7 +52,7 @@ export const isWorldField = (): boolean => liveRivals()?.field === "world";
 
 /** Full weekly picture for a route on `day`, or null for unknown airports/types. */
 export function projectRoute(route: Route, day: Day, world: World = dataWorld, serviceLevels?: Partial<Record<CabinClass, ServiceLevel>>): RouteWeek | null {
-  return simulateRouteWeek(route, world.airports, world.types, day, { serviceLevels, competitors: liveCompetitors(route.origin, route.destination, world) });
+  return simulateRouteWeek(route, world.airports, world.types, day, { serviceLevels, competitors: liveCompetitors(route.origin, route.destination, world), fuelSeed: liveFuelSeed() });
 }
 
 // --- Live forecasts --------------------------------------------------------

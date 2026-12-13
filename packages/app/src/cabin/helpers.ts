@@ -5,6 +5,7 @@ import {
   rowsFitting, SECTION_DIVIDER_M, simulateRouteWeek, validateCabinLayout, type Deck,
 } from "@arg/sim";
 import type { Airport } from "@arg/contracts";
+import { currentFuelSeed } from "../routes/helpers";
 
 export const CLASS_LABEL: Record<CabinClass, string> = { F: "First", J: "Business", W: "Premium economy", Y: "Economy" };
 export const CLASS_SHORT: Record<CabinClass, string> = { F: "First", J: "Biz", W: "Prem", Y: "Econ" };
@@ -124,7 +125,7 @@ export function projectRoute(
   const fare = Math.round(benchmarkFareFor(a, b, dist));
   const route = { id: "proj", origin, destination, weeklyFrequency: 7, fares: { Y: fare }, typeId: type.id };
   const ac = { id: "proj-ac", typeId: type.id, tailNumber: "PROJ", layout, status: "active" as const, ageDays: 0, hoursSinceCheck: { A: 0, B: 0, C: 0, D: 0 } };
-  const w = simulateRouteWeek(route, ap, new Map(types.map((t) => [t.id, t])), day, { fleetAircraft: [ac], chargeOwnership: true, serviceLevels });
+  const w = simulateRouteWeek(route, ap, new Map(types.map((t) => [t.id, t])), day, { fleetAircraft: [ac], chargeOwnership: true, serviceLevels, fuelSeed: currentFuelSeed() });
   if (!w || !w.evaluation.feasible) return { feasible: false, revenuePerFlight: 0, profitPerFlight: 0, loadFactor: 0, reason: w?.evaluation.infeasibleReasons[0] ?? "Route not available." };
   const e = w.evaluation;
   const flights = Math.max(1, e.flightsPerWeek);

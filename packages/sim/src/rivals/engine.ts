@@ -92,6 +92,8 @@ export interface RivalCtx {
   world?: boolean;
   /** World field intensity (difficulty); absent = medium. */
   intensity?: WorldIntensity;
+  /** World seed for the fuel market wobble (finance/fuel.ts): rivals pay the same price as the player. Absent = sourced path. */
+  fuelSeed?: number;
 }
 
 /** Stricter of the data package's feasibility (`canFlyRoute`) and the ledger's own range/runway test. */
@@ -200,7 +202,7 @@ export function evaluateMarket(ctx: RivalCtx, a: Airport, b: Airport, entries: E
     const spec = ARCHETYPES[air.archetype];
     const pax = choice.itineraries[i]!.passengers;
     const ev = evaluateRoute({
-      origin: a, destination: b, aircraft: t, day: ctx.day, weeklyFrequency: rt.frequency,
+      origin: a, destination: b, aircraft: t, day: ctx.day, fuelSeed: ctx.fuelSeed, weeklyFrequency: rt.frequency,
       cabins: cabinsOf(spec, rt.seatsPerFlight, rt.fare), weeklyPassengers: 2 * pax, ownership: "excluded",
     });
     out.set(rt, {
@@ -587,6 +589,7 @@ export function createRivals(
 ): RivalsState {
   if (field === "world") return createWorldRivals(airports, types, seed, playerRoutes, day, world);
   const ctx = makeContext(new Map(airports.map((a) => [a.id, a])), new Map(types.map((t) => [t.id, t])), day, makeRng(mixSeed(seed, 0x21fa15)), playerRoutes);
+  ctx.fuelSeed = seed;
   const state: RivalsState = { airlines: [], news: [], launchedEntrants: [], nextAirline: 0, originDay: day };
   for (const spec of STARTING_RIVALS) {
     const air = newAirline(ctx, spec.id, spec.name, spec.archetype, spec.bases, spec.cash, spec);
@@ -1368,6 +1371,7 @@ export function wageOverheadScale(base: Airport): number {
 function createWorldRivals(airports: readonly Airport[], types: readonly AircraftType[], seed: number, playerRoutes: readonly Route[], day: Day, opts: WorldOptions = {}): RivalsState {
   const ctx = makeContext(new Map(airports.map((a) => [a.id, a])), new Map(types.map((t) => [t.id, t])), day, makeRng(mixSeed(seed, 0x30e1d)), playerRoutes);
   ctx.world = true;
+  ctx.fuelSeed = seed;
   const intensity = opts.intensity ?? DIFFICULTY.medium.intensity;
   ctx.intensity = intensity;
   const state: RivalsState = { airlines: [], news: [], launchedEntrants: [], nextAirline: 0, originDay: day, field: "world", ...(opts.intensity ? { intensity } : {}) };

@@ -261,6 +261,8 @@ export function stepDay(state: WorldState | SimState): WorldState | SimState {
     // The airline's service setting per cabin: the forecasts (liveInput) already use it, so the daily run must too.
     serviceLevels: world.serviceLevels,
     amenity: amenityQualityOf(state),
+    // The fuel market wobble (finance/fuel.ts): same seed as every forecast and every rival, so all pay one price.
+    fuelSeed: world.seed,
   });
   const { schedule, reports } = live;
   // Fare floor and "full route" bookkeeping on the reports (weekly values carried through the other days of the week).

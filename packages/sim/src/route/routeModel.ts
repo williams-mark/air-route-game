@@ -179,7 +179,7 @@ export function averageSeats(route: Pick<Route, "fares">, groups: readonly Fleet
  * network model, which re-prices a route with extra passengers aboard.
  */
 export function evaluateWithFleet(args: {
-  route: Route; a: Airport; b: Airport; requested: AircraftType; groups: readonly FleetGroup[]; day: Day;
+  route: Route; a: Airport; b: Airport; requested: AircraftType; groups: readonly FleetGroup[]; day: Day; fuelSeed?: number;
   weeklyPassengers: number; operatedFraction: number; ownership: "fractional" | "excluded";
   serviceLevels?: Partial<Record<CabinClass, ServiceLevel>>;
 }) {
@@ -188,7 +188,7 @@ export function evaluateWithFleet(args: {
   const seats = groups.map((g) => g.share * cabinsFor(route, g.type, g.aircraft, dist, args.serviceLevels).reduce((x, c) => x + c.seats, 0));
   const totalSeats = seats.reduce((x, y) => x + y, 0);
   return mergeEvaluations(groups.map((g, i) => evaluateRoute({
-    origin: a, destination: b, aircraft: g.type, day: args.day, weeklyFrequency: route.weeklyFrequency * g.share,
+    origin: a, destination: b, aircraft: g.type, day: args.day, fuelSeed: args.fuelSeed, weeklyFrequency: route.weeklyFrequency * g.share,
     cabins: cabinsFor(route, g.type, g.aircraft, dist, args.serviceLevels),
     weeklyPassengers: totalSeats > 0 ? (args.weeklyPassengers * seats[i]!) / totalSeats : 0,
     operatedFraction: args.operatedFraction, ownership: args.ownership,
@@ -273,6 +273,8 @@ export interface RouteWeekOptions {
   serviceLevels?: Partial<Record<CabinClass, ServiceLevel>>;
   /** The airline's amenities (IFE, Wi-Fi, lounges, loyalty): added to the player itinerary's quality. Absent = none. */
   amenity?: AmenityQuality;
+  /** World seed for the fuel market wobble (finance/fuel.ts). Absent = the sourced fuel path alone. */
+  fuelSeed?: number;
 }
 
 /**
@@ -309,7 +311,7 @@ export function simulateRouteWeek(
       opts.serviceLevels,
     );
     const feasible = evaluateRoute({
-      origin: a, destination: b, aircraft: g.type, day, weeklyFrequency: route.weeklyFrequency, cabins,
+      origin: a, destination: b, aircraft: g.type, day, fuelSeed: opts.fuelSeed, weeklyFrequency: route.weeklyFrequency, cabins,
       weeklyPassengers: 0, ownership: "excluded",
     }).feasible;
     return { g, layout, fx, cabins, feasible, profile, seats: cabins.reduce((s, c) => s + c.seats, 0) };
@@ -368,7 +370,7 @@ export function simulateRouteWeek(
       cabins = cabins.map((c) => ({ ...c, fillRatio: ratios[c.cls] }));
     }
     return evaluateRoute({
-      origin: a, destination: b, aircraft: x.g.type, day, weeklyFrequency: route.weeklyFrequency * x.share, cabins,
+      origin: a, destination: b, aircraft: x.g.type, day, fuelSeed: opts.fuelSeed, weeklyFrequency: route.weeklyFrequency * x.share, cabins,
       cabinCost: x.fx ? { paxServices: x.fx.serviceCostMultiplier, crewSeats: x.fx.crewSeatEquivalent } : undefined,
       weeklyPassengers: 2 * mine.passengers * paxShare,
       operatedFraction: fraction,
@@ -553,6 +555,8 @@ export interface HubConnectionInput {
   /** Through fare (economy, one way). Default: 92% of the benchmark fare for the O&D distance. */
   connectingFare?: number;
   demandScale?: number;
+  /** World seed for the fuel market wobble (finance/fuel.ts). */
+  fuelSeed?: number;
   /** Precomputed local weeks of the two legs (as `simulateRouteWeek` returns them); avoids simulating them again. */
   week1?: RouteWeek | null;
   week2?: RouteWeek | null;
@@ -630,7 +634,7 @@ export function evaluateHubConnection(input: HubConnectionInput): HubConnection 
 
   const opts = (fleet: Aircraft[] | undefined, flights: Readonly<Record<string, number>> | undefined, frac: number): RouteWeekOptions => ({
     config: cfg, fleetAircraft: fleet, fleetFlights: flights, operatedFraction: frac, demandScale, chargeOwnership: !fleet || fleet.length === 0,
-    serviceLevels: input.serviceLevels,
+    serviceLevels: input.serviceLevels, fuelSeed: input.fuelSeed,
   });
   const w1 = input.week1 ?? simulateRouteWeek(leg1, airports, types, day, opts(input.fleet1, input.flights1, f1));
   const w2 = input.week2 ?? simulateRouteWeek(leg2, airports, types, day, opts(input.fleet2, input.flights2, f2));
@@ -677,7 +681,7 @@ export function evaluateHubConnection(input: HubConnectionInput): HubConnection 
   const share1 = d1 / (d1 + d2);
   const cost = (w: RouteWeek, route: Route, type: AircraftType, groups: FleetGroup[], fleet: Aircraft[] | undefined, frac: number, pax: number) =>
     evaluateWithFleet({
-      route, a: airports.get(route.origin)!, b: airports.get(route.destination)!, requested: type, groups, day,
+      route, a: airports.get(route.origin)!, b: airports.get(route.destination)!, requested: type, groups, day, fuelSeed: input.fuelSeed,
       weeklyPassengers: 2 * pax, operatedFraction: frac, ownership: !fleet || fleet.length === 0 ? "fractional" : "excluded",
       serviceLevels: input.serviceLevels,
     }).costs;

@@ -50,6 +50,8 @@ export interface RouteInputs {
   destination: Airport;
   aircraft: AircraftType;
   day: Day;
+  /** The world seed for the fuel market wobble (finance/fuel.ts fuelIndexFactor). Absent = the sourced path alone. */
+  fuelSeed?: number;
   /** Departures per week in each direction. */
   weeklyFrequency: number;
   cabins: CabinInput[];
@@ -193,7 +195,7 @@ export function evaluateRoute(inp: RouteInputs): RouteEvaluation {
   const seatsWeek = flights * seatsPerFlight;
   const pax = feasible ? Math.min(Math.max(0, inp.weeklyPassengers), seatsWeek) : 0;
   const lf = seatsWeek > 0 ? pax / seatsWeek : 0;
-  const fuelGal = jetAPriceUsdPerGallon(inp.day, origin);
+  const fuelGal = jetAPriceUsdPerGallon(inp.day, origin, inp.fuelSeed);
   const fuelKg = fuelGal / KG_PER_GALLON;
 
   const lines: LedgerLine[] = [];
@@ -360,4 +362,17 @@ export function aircraftEquivalentFor(distKm: number, aircraft: AircraftType, we
 /** Monthly lease-equivalent ownership cost of one aircraft of this type, USD. */
 export function monthlyOwnershipUsd(aircraft: AircraftType): number {
   return aircraft.listPriceUsdM * 1e6 * P.streetPriceOfList * P.leaseRatePerMonth;
+}
+
+/** Weekly fuel cost of an evaluation (the ledger's "fuel" line), USD. */
+export function fuelCostWeekly(ev: Pick<RouteEvaluation, "lines">): number {
+  return ev.lines.find((l) => l.key === "fuel")?.weekly ?? 0;
+}
+
+/**
+ * Weekly profit if fuel cost `pct` more (0.2 = the +20% adverse case) with everything else held: passengers, fares, frequency
+ * and every other cost line. Fuel is the only line that moves, so the change is exactly pct x the fuel line.
+ */
+export function profitAtFuelChange(ev: Pick<RouteEvaluation, "lines" | "profit">, pct: number): number {
+  return ev.profit - pct * fuelCostWeekly(ev);
 }
