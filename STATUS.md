@@ -7,6 +7,9 @@ An outside playtest scored build 8966731 at 78/100 (76 before). Its one High fin
   - The checklist row shows the result ("Scheduled 14/wk from tomorrow" or the refusal) and clears the draft only once stored. The takeover e2e applies a cut and checks both.
 - **Medium: a finished checklist reopened on Continue.** It now opens by itself only while unfinished; the dock still reaches it.
 
+### Gate
+- `pnpm typecheck && pnpm test && pnpm build`: exit 0 (desktop 25, data 87, sim 622, app 387). e2e: hall 68/68, classic 68/68.
+
 ### Left from this playtest
 - **Deal funding lines:** buyer cash, funding gap, target cash used, and the post-close reserve, shown separately on the offer and the review.
 - **Value bridge:** a "deal cash and one-time changes" line in the first combined month.
