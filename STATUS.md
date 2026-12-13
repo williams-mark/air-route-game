@@ -1,3 +1,31 @@
+## claude/nifty-pasteur-xev7d3: fuel market and company value (markets proposal, slice 1, 13 Dec 2026)
+- Fuel history: before 2015 the price was a flat $1.99. It now follows sourced annual US jet fuel prices from 1972 to 2014, converted to 2015 dollars (fares carry no inflation term), plus the West Coast premium.
+  - Sources, in sim finance/fuel.ts: NASA TM X-73,109; BTS airline cost; EIA refiner sales to end users (MER 9.7, NTS 3-8/3-11); BLS CPI-U annual averages.
+  - 1965-71 is held at the 1972 real price (ASSUMPTION).
+  - Effect: fuel is cheaper in real terms in the early 1970s and peaks around 1980 at $2.80 in 2015 money. Recheck task #19 (early-era economics) against this.
+- Seeded wobble on the sourced path (`fuelIndexFactor`): weekly AR(1), about ±8%, plus a rare shock (+15-30%, about one every 6 years), unwinding slowly. ASSUMPTION, labelled.
+  - Mean 0.99-1.01 over 40 years, range 0.83-1.37. Deterministic per world seed.
+  - The player, rivals, previews and planner all price from the same seeded quote.
+  - The plan's scenario `fuelShocks` hook was dropped: no scenario needs it yet.
+- Fuel exposure: Finance has a Fuel card with today's quote, a 26-week trend, the bill at base and at +20%, share of route costs, and the biggest fuel bills. The route creator and inspector show "FUEL $X/wk at $Y/gal · +20% fuel: $Z/wk". No future price appears anywhere.
+- Rival fuel review: when the 4-week average price is at least 15% above the 26-week average, every active rival brings its monthly review forward once (91-day cooldown, no dividend), and cuts read "as fuel climbs".
+  - Shocks land in 1973, 1979-80, 2008 and 2021-22 for every seed.
+  - A shock day produces about 280 world news items, against 12-60 in a normal week. The Competitors list filters to nearby markets, so this was left as is.
+  - Test: rivals/fuelShock.test.ts.
+- Company value (sim finance/valuation.ts): an estimate on the 1st of each month, stored in `state.valuations` (36 kept; absent in older saves).
+  - Earnings: trailing year with overdraft interest added back, and owned aircraft charged their lease-equivalent.
+  - Fuel adjustment: half of today's price gap to the trailing average (ASSUMPTION).
+  - Value: 6x earnings (ASSUMPTION), plus fleet at resale value, deposits and cash. Debt counts once, as negative cash. A weak airline is floored at its fleet less 10% disposal costs.
+  - The bridge (operations, fuel, fleet, floor, cash) sums exactly. No share price.
+  - Tests: the proposal's worked example ($200M, -$40M from fuel), owned vs leased within 25% of the price paid, save/reload, bands that contain the model figure.
+- UI: Finance has a "Company value" card with the parts and a waterfall of the month's change. Competitors > Airlines has value range, margin band and cash band columns.
+  - Rival figures are estimates "now", not dated filings.
+  - The copy no longer says rival finances are hidden.
+  - Airline type moved under the name, and Outstations shows only when some airline has one.
+- Probe, 2015 LAX: the player is worth $240-350M in year one on $150M cash. World-field rivals with 30-45 aircraft are worth $0.6-2.3B at 2015 margins of 5-15%. Healthy, or rich: check against a 1979 start once task #19 lands.
+- Next from the proposal: an M&A pilot priced on this valuation (one engine for both directions), the inbox and goal panel, then hedging.
+- Gate: desktop 25, data 87, sim 602, app 376; build OK; e2e 64/64 in both looks (new checks: fuel, company value). Artifact republished.
+
 ## claude/nifty-pasteur-xev7d3: deep dive on 8d01b88, batch 1 fixes and rival decision cycle (12 Dec 2026)
 - Capacity forecast (the Chicago bug): category and hub pools counted members' hours on non-category routes only from flown reports, so on day zero of Open skies the Narrowbody pool showed 66.5 h free and ORD-BOS at 12/wk silently cut ATL 3>0, DTW 3>1, PHL 3>2. Pools now count each route's planned share (sim `plannedShareHours`); the flown figure stays separate. 12/wk Boston is now capped at 7/wk. Test: planner/chicago.test.ts.
 - Displacement: route previews list the routes a change cuts (`displaced`). The creator and inspector show "Cuts ORD-ATL 3>0 · ..." with the company effect and a "Protect them" action (`protectedFrequency`: highest frequency that cuts nothing); the button reads "Open and cut flights" / "Apply and cut flights". New e2e check on the Open skies case.
