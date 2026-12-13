@@ -79,9 +79,10 @@ function DealReviewBody({ v, onClose }: { v: NonNullable<ReturnType<typeof dealV
   const committed = deal.terms.commitment ? routes.find((r) => r.id === deal.terms.commitment!.routeId) : undefined;
   // Whose name the waterfall shows: the chosen one once agreed, else the first the player can accept (else the cheaper).
   const shownBrand: DealBrand = deal.brand ?? (v.brandRefusal.player === null ? "player" : v.brandRefusal.rival === null ? "rival" : v.brandCost.player <= v.brandCost.rival ? "player" : "rival");
-  const canPay = Math.max(0, v.buyerCashUsd - v.reserveUsd);
+  // The most the player can pay and still hold the reserve at closing: the same sum as the waterfall's last line (Accept checks exactly this).
+  const canPay = Math.max(0, v.buyerCashUsd + (inbound ? 0 : v.targetCashUsd - v.brandCost[shownBrand]) - v.reserveUsd);
   const who = inbound
-    ? `You run the combined airline either way. ${v.rivalName} pays the price to your shareholders, so it leaves the game; the two airlines' cash combines.`
+    ? `${v.rivalName} buys out your shareholders, and you run the combined airline. ${v.rivalName} leaves the rival table, and its cash joins yours.`
     : `You take over ${v.rivalName} and its cash. The price goes to its shareholders.`;
   // A disabled Accept says what would unlock it: on an inbound deal the usual block is the rebrand allowance.
   const why = (b: DealBrand): string | null => {
@@ -100,19 +101,19 @@ function DealReviewBody({ v, onClose }: { v: NonNullable<ReturnType<typeof dealV
         <p className="deal-who">{who}</p>
       </header>
 
-      {!inbound && offered && canPay < deal.terms.priceUsd && <p className="deal-risk risk-may_lose" data-testid="deal-short">The ask is {formatMoney(deal.terms.priceUsd - canPay)} more than you can pay and keep your reserve. Counter lower, or raise cash first.</p>}
+      {!inbound && offered && canPay < deal.terms.priceUsd && <p className="deal-risk risk-may_lose" data-testid="deal-short">The ask is {formatMoney(deal.terms.priceUsd - canPay)} more than you can pay and keep your reserve at closing. Counter lower, or raise cash first.</p>}
       {deal.reply && (deal.round > 0 || !inbound) && <blockquote className="deal-reply">{deal.reply}</blockquote>}
 
       <dl className="deal-figs">
         <div><dt>Price</dt><dd><Flap text={dealUsd(deal.terms.priceUsd)} /></dd></div>
-        <div><dt>{inbound ? "Your value" : "Its value"}</dt><dd>{dealUsd(v.targetValueUsd)}</dd></div>
-        <div><dt>Premium</dt><dd className={v.premium >= 0 ? "pos" : "neg"}>{pct(v.premium)}</dd></div>
-        {!inbound && <div title="Your cash less the reserve you must keep."><dt>You can pay</dt><dd className={canPay < deal.terms.priceUsd ? "neg" : ""} data-testid="deal-can-pay">{dealUsd(canPay)}</dd></div>}
-        {inbound && <div title="The most the combined airline may spend on the change of name. Cash pays only the chosen name's actual cost."><dt>Rebrand allowance</dt><dd>{dealUsd(deal.terms.transitionUsd)}</dd></div>}
+        <div><dt>{inbound ? "Your value" : "Its value"}</dt><dd><Flap text={dealUsd(v.targetValueUsd)} /></dd></div>
+        <div><dt>Premium</dt><dd className={v.premium >= 0 ? "pos" : "neg"}><Flap text={pct(v.premium)} /></dd></div>
+        {!inbound && <div title="Your cash plus its cash at closing, less the rebrand and the reserve you must keep."><dt>You can pay</dt><dd className={canPay < deal.terms.priceUsd ? "neg" : ""} data-testid="deal-can-pay">{dealUsd(canPay)}</dd></div>}
+        {inbound && <div title="The most the combined airline may spend on the change of name. Cash pays only the chosen name's actual cost."><dt>Rebrand allowance</dt><dd>{formatMoney(deal.terms.transitionUsd)}</dd></div>}
       </dl>
 
       <section className="deal-sec" aria-label="Cash at closing">
-        <h2>Cash at closing, as {brandName(shownBrand)}</h2>
+        <h2>Cash at closing, as {brandName(shownBrand)}, at today's balances</h2>
         <CashWaterfall steps={closingSteps(v, shownBrand)} reserveUsd={v.reserveUsd} />
       </section>
 

@@ -9,7 +9,8 @@ import { rivalModelValueUsd } from "../rivals/reports";
 import type { RivalAirline } from "../rivals/types";
 import type { SimState } from "../state";
 import { brandCostsUsd, mergeRival } from "./merge";
-import { DEAL_PARAMS, answerBuyerCounter, answerSellerBid, dealUsd, openingBidUsd, reserveUsd } from "./pricing";
+import { DEAL_PARAMS, answerBuyerCounter, answerSellerBid, combinedCashUsd, dealUsd, openingBidUsd, reserveUsd } from "./pricing";
+import { usdM } from "../money";
 import type { Deal, DealBrand, DealCommitment, DealRecord, DealsState } from "./types";
 
 export * from "./types";
@@ -158,7 +159,7 @@ export function proposeRefusal(state: SimState, rivalId: Id, priceUsd?: number):
   if (priceUsd !== undefined) {
     if (!(Number.isFinite(priceUsd) && priceUsd > 0)) return "The price must be a positive amount.";
     const reserve = playerReserveUsd(state);
-    if (state.world.cash - priceUsd < reserve) return `${dealUsd(priceUsd)} would leave ${dealUsd(state.world.cash - priceUsd)}; keep at least ${dealUsd(reserve)} of your own cash.`;
+    if (state.world.cash - priceUsd < reserve) return `${dealUsd(priceUsd)} would leave ${usdM(state.world.cash - priceUsd, 1)}; keep at least ${usdM(reserve, 1)} of your own cash.`;
   }
   return null;
 }
@@ -261,8 +262,10 @@ export function acceptRefusal(state: SimState, brand: DealBrand): string | null 
     }
     return null;
   }
+  // Buying a rival: its books are open, so its cash counts. The rule is the waterfall's last line: cash at closing must cover the reserve.
   const reserve = playerReserveUsd(state);
-  if (state.world.cash - deal.terms.priceUsd < reserve) return `${dealUsd(deal.terms.priceUsd)} would leave ${dealUsd(state.world.cash - deal.terms.priceUsd)}; keep at least ${dealUsd(reserve)} of your own cash.`;
+  const closing = combinedCashUsd({ buyerCashUsd: state.world.cash, targetCashUsd: air.cash, priceUsd: deal.terms.priceUsd, transitionUsd: brandCostsUsd(state, air)[brand] });
+  if (closing < reserve) return `Cash at closing would be ${usdM(closing, 1)}; keep at least ${usdM(reserve, 1)}.`;
   return null;
 }
 
@@ -295,8 +298,9 @@ export function closingFailure(state: SimState, deal: Deal): string | null {
   if (deal.direction === "inbound" && air.cash < deal.terms.priceUsd) {
     return `${air.name} can no longer pay ${dealUsd(deal.terms.priceUsd)} (cash ${dealUsd(air.cash)}); the deal is off.`;
   }
-  if (deal.direction === "outbound" && state.world.cash < deal.terms.priceUsd) {
-    return `Your cash (${dealUsd(state.world.cash)}) no longer covers the ${dealUsd(deal.terms.priceUsd)} price; the deal is off.`;
+  // Outbound: the target's cash arrives at closing, as at Accept; the deal fails only if the two together no longer cover price and rebrand.
+  if (deal.direction === "outbound" && deal.brand && combinedCashUsd({ buyerCashUsd: state.world.cash, targetCashUsd: air.cash, priceUsd: deal.terms.priceUsd, transitionUsd: brandCostsUsd(state, air)[deal.brand] }) < 0) {
+    return `Your cash (${dealUsd(state.world.cash)}) and ${air.name}'s (${dealUsd(air.cash)}) no longer cover the ${dealUsd(deal.terms.priceUsd)} price and the rebrand; the deal is off.`;
   }
   return null;
 }

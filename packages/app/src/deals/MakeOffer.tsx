@@ -30,7 +30,7 @@ export function MakeOffer({ rivalId, rivalName, suggestedUsd, onClose }: { rival
       <header className="dialog-head"><h2>Buy {rivalName} for cash</h2></header>
       <div className="deal-offer-body">
         <label>Price, $M<input type="number" min={1} step={1} value={price} onChange={(e) => setPrice(e.target.value)} data-testid="offer-price" /></label>
-        <p className="hint">Outside estimates put its value near {dealUsd(estimate)}; its books open when it answers, so the true figure may differ. You can pay up to {dealUsd(most)} and keep your cash reserve.</p>
+        <p className="hint">Outside estimates put its value near {dealUsd(estimate)}; its books open when it answers, so the true figure may differ. From your own cash you can pay up to {dealUsd(Math.floor(most / 1e6) * 1e6)} and keep your reserve; its cash joins yours at closing.</p>
         {block ? <p className="deal-risk risk-may_lose">{block}</p> : risk && <p className={`deal-risk risk-${risk}`} data-testid="offer-risk">{OFFER_RISK_TEXT[risk]}</p>}
       </div>
       <footer className="deal-actions">

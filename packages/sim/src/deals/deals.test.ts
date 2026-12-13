@@ -264,6 +264,27 @@ describe("deal engine", () => {
     expect(s.deals!.log.at(-1)).toMatchObject({ status: "closed", direction: "outbound" });
   });
 
+  it("accepting a purchase counts the target's cash: the rule is the waterfall's cash at closing", () => {
+    const rich: SimState = { ...s0, world: { ...s0.world, cash: s0.world.cash + 400 * M } };
+    const target = rich.rivals!.airlines.find((a) => a.status === "active" && a.routes.length > 0 && a.cash > 20 * M && rivalDealValueUsd(a) < (rich.world.cash - playerReserveUsd(rich)) / 1.5)!;
+    expect(target).toBeDefined();
+    const p = applyCommand(rich, { kind: "proposeDeal", rivalId: target.id, priceUsd: Math.round(rivalDealValueUsd(target)) });
+    ok(p.result);
+    const deal = p.state.deals!.active!;
+    const brand = brandCostsUsd(p.state, rivalOf(p.state, target.id)).player;
+    const reserve = playerReserveUsd(p.state);
+    // Own cash alone would break the reserve, but the target's cash at closing covers it: Accept must go through.
+    const ownCash = deal.terms.priceUsd + brand + reserve - target.cash / 2;
+    const covered: SimState = { ...p.state, world: { ...p.state.world, cash: ownCash } };
+    expect(ownCash - deal.terms.priceUsd).toBeLessThan(reserve);
+    ok(applyCommand(covered, { kind: "acceptDeal", brand: "player" }).result);
+    // A dollar short of the reserve at closing is refused, and the message cites cash at closing.
+    const short: SimState = { ...p.state, world: { ...p.state.world, cash: deal.terms.priceUsd + brand + reserve - target.cash - 1 } };
+    const r = applyCommand(short, { kind: "acceptDeal", brand: "player" });
+    expect(r.result).toMatchObject({ ok: false });
+    expect(JSON.stringify(r.result)).toMatch(/Cash at closing would be/);
+  });
+
   it("bids are seeded: the same day gives the same answer", () => {
     const a = inboundBid(s0, s0.rivals!.airlines[9]!);
     const b = inboundBid(s0, s0.rivals!.airlines[9]!);
