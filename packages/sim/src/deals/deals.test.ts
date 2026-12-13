@@ -6,6 +6,7 @@ import {
   mergeRival, openingBidUsd, playerReserveUsd, rivalDealValueUsd, type Deal,
 } from "./index";
 import { makeRng } from "../rng";
+import { countedRoutes } from "../campaign/campaign";
 
 const M = 1e6;
 
@@ -115,6 +116,13 @@ describe("deal engine", () => {
     expect(s.airlineName).toBe(bid.airlineName);
     expect(s.speed).toBe(0);
     expect(s.deals!.integration!.inheritedAircraft.length).toBeGreaterThanOrEqual(rivalBefore.fleet.length);
+
+    // Campaign rule: acquired routes count toward goals only after the waiting weeks; routes the player opened count at once.
+    const acquired = Object.keys(s.deals!.acquiredRoutes ?? {}).filter((id) => s.world.routes.some((r) => r.id === id));
+    expect(acquired.length).toBeGreaterThan(0);
+    expect(countedRoutes(s)).toBe(s.world.routes.length - acquired.length);
+    const tagged = { ...s, world: { ...s.world, day: s.world.day + DEAL_PARAMS.acquiredCountWeeks * 7 } };
+    expect(countedRoutes(tagged)).toBe(s.world.routes.length);
 
     // Save the eve, reload, close: the same single merge. Save after closing, reload, run on: no second transfer.
     const reload = (x: SimState) => { const b = parseSave(JSON.stringify(makeSave(x, { appVersion: "t", savedAt: "x" }))); if (!b.ok) throw new Error("load"); return b.save.state; };

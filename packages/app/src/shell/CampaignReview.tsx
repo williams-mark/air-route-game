@@ -72,7 +72,7 @@ export function CampaignReviewCard() {
         <dt>Total profit</dt><dd className={r.totalProfitUsd < 0 ? "neg" : ""}>{signed(r.totalProfitUsd)}</dd>
         <dt>Fleet</dt><dd>{r.fleetCount} in service{r.onOrder > 0 ? `, ${r.onOrder} on order` : ""}</dd>
         <dt>Types</dt><dd>{fleetText(r)}</dd>
-        <dt>Routes</dt><dd>{r.routes}</dd>
+        <dt>Routes</dt><dd>{r.routes}{r.acquiredRoutes > 0 ? ` (${r.routes - r.acquiredRoutes} built, ${r.acquiredRoutes} acquired${r.acquiredPending > 0 ? `, ${r.acquiredPending} not yet counted for goals` : ""})` : ""}</dd>
         <dt>Average load factor</dt><dd>{pct(r.averageLoadFactor)}</dd>
         <dt>Hubs</dt><dd>{r.hubs.map((h) => h.id).join(", ")}</dd>
       </dl>

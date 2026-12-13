@@ -1,3 +1,36 @@
+## claude/nifty-pasteur-xev7d3: cash takeovers, the M&A pilot (markets proposal, slice 2, 13 Dec 2026)
+- One deal engine (sim `deals/`) serves both directions. In an inbound deal a rival bids for the player; in an outbound deal "Make an offer" in Competitors bids for a rival. Both close through the same merge: combined cash = buyer cash − price + target cash − transition.
+  - Tests: the proposal's $124M reconciliation; $215M comes back at $204M with the own-cash reason; inbound and outbound give the same airline.
+- Rules (all game-design values ASSUMPTION, in `DEAL_PARAMS`):
+  - Reply within 28 days; closing 30 days after acceptance; one counter (price, transition budget, one route commitment of up to 26 weeks).
+  - A 1-year cooldown per rival after a decline, lapse or failure.
+  - Rival bids: never in the first year, at most one every 540 days, and only from a larger rival with a stated motive.
+  - The buyer keeps a reserve of max($25M, 3 months of costs).
+- The counter's risk chip is checked by a 2000-case property test: it never says "safe" when the answer would end the talks.
+- Closing is idempotent across save/reload (tested on the eve and after). The acquired rival becomes status "acquired" and never acts again.
+- Merge: the rival hub joins the player's hubs and its outstations stay outstations; routes are flipped to start at a base; aircraft (as leases) are spread over bases by block-hour need; orders move as lease orders; shared routes keep one route with summed frequency.
+- App:
+  - Deal review: figures, what the rival brings, two brand cards (repaint cost, cash at closing), counter with the risk chip, decline.
+  - Integration checklist opens when a deal closes, with the clock paused: shared routes with Apply, commitments, inherited leases with "return one idle", cash against reserve.
+  - Dock rows for Takeover and Integration.
+- Campaign rule: an acquired route counts toward route goals (route rank) only after 12 weeks under the player (`countedRoutes`). The review shows built and acquired routes.
+- Fix: the departure-hall look placed the expanded notification dock off screen; its free area now accounts for a top toolbar.
+- Probe (5 years, Medium, world field):
+  - 2015 LAX: 2 bids (Nimbus, $356M vs $295M value; $353M vs $303M).
+  - 1979 ORD: 1 bid (Umber Skies, $106M vs $95M).
+  - 2015 ORD: 2 bids (Hazel Wings).
+  - Invariants were clean after forced merges in all three.
+  - A Medium start cannot afford even the smallest rival in its first months.
+- Deviations from the plan:
+  - Inherited aircraft join categories by type; there is no "Acquired from X" category.
+  - Pending rival routes are dropped.
+  - The transition budget only caps the brand cost.
+  - A commitment only protects the existing schedule; no displacement cost is modelled.
+  - During a deal the rival's books (exact cash) are open.
+  - The checklist's Apply has no profit preview; the route name links to the route inspector, which has one.
+  - After a merge a few routes stay under-supplied (2015 LAX probe: 4 of 18 short by 1-7 trips). The usual warnings flag them.
+- GATE_LINE
+
 ## claude/nifty-pasteur-xev7d3: fuel market and company value (markets proposal, slice 1, 13 Dec 2026)
 - Fuel history: before 2015 the price was a flat $1.99. It now follows sourced annual US jet fuel prices from 1972 to 2014, converted to 2015 dollars (fares carry no inflation term), plus the West Coast premium.
   - Sources, in sim finance/fuel.ts: NASA TM X-73,109; BTS airline cost; EIA refiner sales to end users (MER 9.7, NTS 3-8/3-11); BLS CPI-U annual averages.

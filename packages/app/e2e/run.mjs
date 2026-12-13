@@ -689,6 +689,57 @@ for (const theme of themes) {
     await p5.close();
   });
 
+  await check(theme, "takeover: bid in the dock, review, counter risk, accept, closing opens the checklist, Make an offer", async () => {
+    const p7 = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    const errs = [];
+    p7.on("pageerror", (e) => errs.push(e.message));
+    p7.on("console", (m) => { if (m.type() === "error") errs.push(m.text()); });
+    await p7.addInitScript(() => { try { localStorage.clear(); } catch {} });
+    await p7.goto(`${base}?${QUERY}&theme=${theme}&paused=1`);
+    await p7.waitForFunction(() => window.__argMap && window.__argMap.loaded(), null, { timeout: 30000 });
+    let ok = false;
+    for (let i = 0; i < 12 && !ok; i++) { await p7.evaluate(() => window.__argTest.stepDays(30)); ok = await p7.evaluate(() => window.__argTest.forceTakeoverBid()); }
+    assert(ok, "no rival could bid within a year");
+    assert((await p7.locator("button[aria-label=Resume]").count()) > 0, "a bid should pause the clock");
+    await p7.locator("[data-testid=dock-deal]").click();
+    const review = p7.locator(".deal-review");
+    await review.waitFor();
+    assert(/offers \$\d/i.test(await review.locator("h1").innerText()), "review title");
+    await shot(p7, theme, "deal-review");
+    await review.locator(".deal-counter summary").click();
+    const price = Number(await p7.inputValue("[data-testid=deal-price]"));
+    await p7.fill("[data-testid=deal-price]", String(Math.round(price * 1.3)));
+    assert(/Risky/.test(await p7.locator("[data-testid=deal-risk]").innerText()), "a 30% higher ask should be flagged risky");
+    await p7.fill("[data-testid=deal-price]", String(price));
+    assert(/Safe/.test(await p7.locator("[data-testid=deal-risk]").innerText()), "the same price should be safe");
+    await p7.click("[data-testid=deal-counter-send]");
+    assert((await review.locator(".deal-counter").count()) === 0, "only one counter");
+    const brand = (await p7.locator("[data-testid=deal-accept-rival]").isEnabled()) ? "rival" : "player";
+    await p7.click(`[data-testid=deal-accept-${brand}]`);
+    assert(/closes/i.test(await review.locator(".deal-kicker").innerText()), "accepted deal shows its closing date");
+    await p7.keyboard.press("Escape");
+    await p7.evaluate(() => window.__argTest.stepDays(31));
+    const integ = p7.locator(".deal-review.integ");
+    await integ.waitFor({ timeout: 5000 });
+    assert(/integrating/i.test(await integ.locator("h1").innerText()), "checklist title");
+    await shot(p7, theme, "deal-integration");
+    for (const item of ["duplicates", "commitments", "leases", "cash"]) await p7.click(`[data-testid=integ-done-${item}]`);
+    await p7.click("[data-testid=integ-resume]");
+    assert((await p7.locator("[data-testid=dock-integration]").count()) === 0, "finished checklist leaves the dock");
+    await p7.keyboard.press("Space");
+    await nav(p7, "Competitors");
+    await p7.getByRole("tab", { name: "Airlines" }).click();
+    await p7.locator("table.data tbody th .row-link").first().click();
+    await p7.click("[data-testid=make-offer]");
+    const offer = p7.locator(".deal-offer");
+    await offer.waitFor();
+    assert(/most you can pay/i.test(await offer.innerText()), "offer dialog text");
+    await shot(p7, theme, "deal-offer");
+    await p7.keyboard.press("Escape");
+    assert(errs.length === 0, "page errors: " + errs[0]);
+    await p7.close();
+  });
+
   await check(theme, "company value: Finance shows the estimate and its bridge, Competitors shows value bands", async () => {
     const p6 = await browser.newPage({ viewport: { width: 1280, height: 720 } });
     const errs = [];

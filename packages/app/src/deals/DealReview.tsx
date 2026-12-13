@@ -41,7 +41,9 @@ function DealReviewBody({ v, onClose }: { v: NonNullable<ReturnType<typeof dealV
   const commitment: DealCommitment | undefined = inbound && commitRoute
     ? { routeId: commitRoute, minFrequency: Math.max(1, Math.round(Number(commitFreq) || 0)), weeks: Math.max(1, Math.round(Number(commitWeeks) || 0)) }
     : undefined;
-  const ask: DealTerms = { priceUsd: fromM(price), transitionUsd: inbound ? fromM(transition) : deal.terms.transitionUsd, ...(commitment ? { commitment } : {}) };
+  // A field left at the shown (rounded) figure means the exact terms on the table, not the rounded amount.
+  const exact = (field: string, usd: number) => (field === toM(usd) ? usd : fromM(field));
+  const ask: DealTerms = { priceUsd: exact(price, deal.terms.priceUsd), transitionUsd: inbound ? exact(transition, deal.terms.transitionUsd) : deal.terms.transitionUsd, ...(commitment ? { commitment } : {}) };
   const askValid = Number.isFinite(ask.priceUsd) && ask.priceUsd > 0 && Number.isFinite(ask.transitionUsd) && ask.transitionUsd >= 0;
   const risk = askValid ? previewRisk(deal, ask) : null;
 
