@@ -167,7 +167,7 @@ export function ownershipReason(typeId: string, o: TypeOwnership): string {
     if (o.onRoute === o.owned) return `all ${o.owned} of your ${typeId} already fly this route`;
     return `${o.onRoute} of your ${o.owned} ${typeId} fly this route and the rest fly other routes`;
   }
-  return `${o.free} of your ${o.owned} ${typeId} are free, but the scheduler is still substituting`;
+  return `${o.free} of your ${o.owned} ${typeId} are free, but another type was scheduled`;
 }
 
 // --- Frequency sweep -------------------------------------------------------

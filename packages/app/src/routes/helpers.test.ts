@@ -216,7 +216,7 @@ describe("type ownership for the substitution banner", () => {
     expect(ownershipReason("B777-300ER", typeOwnership(fleet, "B777-300ER", "r1"))).toBe("You own no B777-300ER");
   });
   it("never says an owned type is missing: busy and free aircraft are counted", () => {
-    expect(ownershipReason("A330-200", typeOwnership(fleet, "A330-200", "r1"))).toBe("1 of your 3 A330-200 are free, but the scheduler is still substituting");
+    expect(ownershipReason("A330-200", typeOwnership(fleet, "A330-200", "r1"))).toBe("1 of your 3 A330-200 are free, but another type was scheduled");
     const busy = fleet.filter((a) => !(a.typeId === "A330-200" && a.routes.length === 0 && a.status === "active"));
     expect(ownershipReason("A330-200", typeOwnership(busy, "A330-200", "r2"))).toBe("your 2 A330-200 are all flying other routes");
     expect(ownershipReason("A330-200", typeOwnership(busy, "A330-200", "r1"))).toBe("all 2 of your A330-200 already fly this route");

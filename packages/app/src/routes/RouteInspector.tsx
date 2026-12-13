@@ -190,7 +190,7 @@ export function RouteInspector({ route }: { route: Route }) {
             <b>{substituted ?? `Planned ${shortTypeLabel(route.typeId)}, no ${shortTypeLabel(route.typeId)} in your fleet yet`}</b>
             <ul><li>
               {substituted
-                ? `${ownershipReason(shortTypeLabel(route.typeId), ownership)}, so the scheduler is substituting. Seats, fuel, crew and fees below use the aircraft actually flying.`
+                ? `${ownershipReason(shortTypeLabel(route.typeId), ownership)}. Seats, fuel, crew and fees below use the aircraft actually flying.`
                 : `The scheduler will substitute ${stand ? `another aircraft such as your ${shortTypeLabel(stand.typeId)}` : "whatever it can find"} until you have one.`}
             </li></ul></div></div>
         )}

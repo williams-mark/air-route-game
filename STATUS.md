@@ -1,3 +1,154 @@
+## claude/nifty-pasteur-xev7d3: night push, M&A and value made clear, charts, departure-board style (13 Dec 2026)
+The owner's priorities, in order: M&A and valuations fully working and clear; the all-red bar charts; the departure-hall style. Each round: cold review subagents, then fixes, then review again.
+
+### Round 1: what the reviewers found
+- **M&A (11 items):**
+  - unclear who buys whom and where the money goes;
+  - cash at closing didn't move with the transition budget;
+  - the merge delivered 29 aircraft and 20 routes against a promised 22 and 18, and some routes flew 0 of 8;
+  - a lowball ended talks without warning;
+  - the board asked more than the player could pay;
+  - Accept was disabled with no reason given;
+  - commitment fields were vague;
+  - Apply gave no feedback;
+  - rival sizes contradicted each other;
+  - Finance didn't refresh after the merger.
+- **Value (10 items):**
+  - swings of about 8% a month;
+  - no formula, and jargon;
+  - book equity read as a fourth addend;
+  - a hidden fuel line, so the bridge didn't sum;
+  - an empty card at day 30;
+  - no "you" row in Rivals;
+  - a cash band too wide;
+  - the time pill covered figures.
+- **Charts:**
+  - bars went red beside a profitable headline;
+  - bars were green above the hub's hour cap;
+  - a 3/wk headline showed the 10/wk figure;
+  - bars turned red while updating.
+- **Style (10 items):**
+  - the Game menu sat behind the toolbar;
+  - the time pill covered page bottoms;
+  - amber borders in dark mode;
+  - shadows and mixed radii;
+  - the deal dialog overflowed;
+  - a faint disabled Accept;
+  - and four smaller items, listed under "Left".
+
+### Round 1: what was fixed (commits on this branch)
+- **Charts, root cause:** the bars came from a standalone sweep (notional fleet, no rivals) while the headline came from the live model. They now use the headline's live model at sparse frequencies, so the tones are the same basis. A unit test checks that every bar equals the live preview, and an e2e check covers it. Audit:
+  - MonthBars uses the same tone helper.
+  - The other charts (Finance, Planner, Service, the value bridge, fuel) already shared their headline's basis.
+- **Charts, hours cap:** the headline is priced at the most the origin's free block hours allow. Bars above the cap are dashed outlines, the suggestion stays within the cap, and the list of cuts still comes from the frequency asked for.
+- **Merge:**
+  - The inherited schedule is fitted to the inherited aircraft (`MERGE_FIT_SHARE` = 0.95, ASSUMPTION). Trimmed routes are listed in the checklist.
+  - The rival is frozen between Accept and closing, so it can't grow.
+  - Default-field test: no inherited route under 97% of schedule.
+- **Deals:**
+  - A "who" line and a cash-at-closing waterfall.
+  - "Transition budget" is now "Rebrand allowance".
+  - A disabled Accept says what is needed.
+  - An offer-risk line on Make an offer.
+  - A Schedules section with a profit delta per shared route.
+  - A toast after a lease return.
+- **Commitments have a real cost:** the buyer takes weeks × the route's weekly loss at the committed frequency off its top price. A route that earns costs nothing. The counter form previews the cost, the reply cites it, and the checklist shows the route's weekly profit or loss.
+- **Company value:**
+  - The card is a formula of tiles that sums to the headline: a year's earnings ×6, plus owned aircraft, plus cash or less the overdraft. Tested, and checked in e2e.
+  - Labels are plain; book equity is a footnote; the bridge shows every non-zero line.
+  - The empty card names the date of the first estimate.
+  - The card says when its estimate predates a merger.
+- **Rivals:**
+  - Your own row, in exact figures.
+  - The cash band split in four; "Loss 0–10%".
+- **Outbound deals:** "You can pay" sits beside the price, with a warning when the ask is above it.
+- **Style:**
+  - A shared `Signage` strip on the deal and integration headers.
+  - Split-flap figures for the company value and the deal price.
+  - The Hub Board's departures table is drawn as a departure board, stacked below 1500px so no column is cut.
+  - Fixes: the Game menu drops over the toolbar; amber borders and amber estimate text are gone; hall buttons and panels are flat with one radius; the deal dialog scrolls; a disabled Accept is legible; pages leave room below the last panel for the time pill.
+
+### Decisions taken (reversible defaults)
+- **Integration funds dropped.** A transition budget paid in as cash would turn the price into a cash lever with no counterweight. The allowance stays a cap: cash moves only by the chosen brand's actual cost.
+- **Open question for the owner:** on an inbound deal the price goes to the player's shareholders and leaves the game, so a higher price never helps the player in game terms. The waterfall now shows this plainly. A fix (for example, the price scoring toward the campaign) is a design call.
+- **Value swings early in a campaign** come from annualising a short window (the card says "Early estimate: N days of results, scaled to a year"). The valuation was left unsmoothed: smoothing would hide real moves.
+- **Clock: route ramp-up accepted as design** (a new route's demand ramps over its first weeks). Not built yet. Deliveries never slow or pause the clock.
+- **Historical airlines stay fictional.**
+
+### Round 2: what the reviewers found
+Three fresh reviewers played cold (M&A, value and charts, style), and checked the round-1 fixes.
+- **M&A (9 items):**
+  - buying a rival: Accept was blocked by an own-cash rule while the waterfall counted the target's cash;
+  - "You can pay up to $100M" was refused at $100M (rounding);
+  - after a merger, Fleet shows the B777 short while Routes shows the full frequency;
+  - the rebrand allowance showed "$5M" for $4.5M, so "needs $4.25M more" looked wrong;
+  - closing cash differed from the waterfall with no breakdown (a month of earnings in between);
+  - wording on who buys whom;
+  - after the merger the company value has no merger line and the rival bands are stale;
+  - little feedback after Apply;
+  - an internal offer id in notices.
+  - Round 1, verified: promised against delivered aircraft and routes, warnings, commitment wording.
+- **Value and charts (7 items):**
+  - "Best" could star a loss;
+  - the bars move when the frequency changes, because the suggested fare follows the selected frequency and every bar uses it;
+  - the hours messages contradict each other at the cap;
+  - "Owned aircraft $0" beside "You own 3 B737-800" (they are leased);
+  - the fuel bridge line ($11M) against the tile note ($287K);
+  - rival values jump 60% in four months;
+  - the time pill covered values mid-page.
+  - Round 1, verified: formula, bridge sums, the "you" row, dashed bars over the cap, headline equals bar in 8 of 8 tries.
+- **Style (10 items):**
+  - yellow on black in dark (load bars, badges, the map's "Marginal");
+  - the time pill over mid-page content;
+  - flap tiles vanished in dark;
+  - the disabled Accept was pale;
+  - native selects and checkboxes;
+  - the inspector clips "Change aircraft type";
+  - the Hub Board's empty band and DEP-only rows;
+  - page widths vary;
+  - the Rivals underline bleeds;
+  - map labels collide.
+
+### Round 2: what was fixed
+- **Deals:**
+  - Accepting a purchase checks cash at closing (yours plus the target's, less price and rebrand) against the reserve: the waterfall's last line. The closing day uses the same sum. Tested.
+  - "You can pay" uses the same sum. The offer hint rounds down, so the figure it names can be offered.
+  - Allowance figures are exact. The waterfall says "at today's balances". The closing notice breaks down the new cash.
+  - Plain wording on who buys whom.
+- **Charts:** "Best" only marks a frequency that makes money. A line under the bars names the fares they use, or says no frequency makes money.
+- **Style:**
+  - Dark warnings, the map's "Marginal" and the middle lamp are orange, not yellow.
+  - Dark flap tiles are a step brighter with an edge.
+  - Every page stops above a reserved band, so the time pill never covers a figure.
+  - A disabled Accept reads at full strength with a dashed edge.
+  - The deal's value and premium are flap figures.
+- **Wording:**
+  - Company value: "Aircraft you own", with "leased aircraft add nothing" when that is $0.
+  - The inspector says "In your fleet", and gives one reason for a substitute.
+  - Offer notices no longer show internal ids.
+
+### Left
+- **Bars and fares:** each bar should be priced at its own suggested fare when the player has not typed one. A per-bar fare search costs about 11 × 10 previews, so it needs to run off the main thread or with fewer iterations. Until then the caption names the basis.
+- **Fleet's per-type "Short" against category scheduling:** after a merger Fleet showed the B777 180 h short while LAX–HNL flew its full 31/wk, probably on substitutes from its category. Fleet should show the category's view, or Routes should name the substitutes.
+- **The hours messages at the cap** in the route creator: "13/15 h" next to "Cuts LAX–HNL", and "short · Nothing to move".
+- **Company value after a merger:** a merger line in the bridge; refresh the rival bands at closing.
+- **Fuel:** the bridge's fuel line against the tile's fuel note use different bases (the month's change against the variance from average).
+- **Rival values swing too fast;** check annualising of short windows for rivals.
+- **Apply on a shared route** needs a visible confirmation in the row.
+- **Style:**
+  - native selects and checkboxes;
+  - the inspector width;
+  - the Hub Board's empty band and arrival rows;
+  - page widths;
+  - the Rivals underline;
+  - map label collisions.
+- Amenities and route ramp-up not started (priorities 1–3 first).
+
+### Gate
+- `pnpm typecheck && pnpm test && pnpm build`: exit 0 (desktop 25, data 87, sim 620, app 387; build OK).
+- e2e before the round-2 fixes: hall 68/68, classic 68/68. After them, targeted checks pass: takeover 2/2, route creator 8/8, company value 2/2, offer 4/4.
+- Screenshots read: Fleet, Hubs and Routes in light and dark, with the reserved band and orange warnings.
+
 ## claude/nifty-pasteur-xev7d3: cash takeovers, the M&A pilot (markets proposal, slice 2, 13 Dec 2026)
 - One deal engine (sim `deals/`) serves both directions. In an inbound deal a rival bids for the player; in an outbound deal "Make an offer" in Competitors bids for a rival. Both close through the same merge: combined cash = buyer cash − price + target cash − transition.
   - Tests: the proposal's $124M reconciliation; $215M comes back at $204M with the own-cash reason; inbound and outbound give the same airline.

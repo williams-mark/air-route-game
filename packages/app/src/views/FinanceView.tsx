@@ -207,7 +207,7 @@ export function valueTerms(v: ValuationPoint): ValueTerm[] {
   return [
     { op: "", label: "A year's earnings", usd: yearly, ...(fuelNote ? { note: fuelNote } : {}) },
     { op: `×${v.multiple}`, label: "Operations", usd: ops, ...(v.recoveryTopUpUsd > 0 ? { note: "Raised to what the fleet would fetch" } : {}) },
-    { op: "+", label: "Owned aircraft", usd: v.fleetValueUsd + v.depositsUsd, ...(v.depositsUsd > 0 ? { note: `incl. ${formatMoney(v.depositsUsd)} deposits` } : {}) },
+    { op: "+", label: "Aircraft you own", usd: v.fleetValueUsd + v.depositsUsd, ...(v.depositsUsd > 0 ? { note: `incl. ${formatMoney(v.depositsUsd)} deposits` } : v.fleetValueUsd === 0 ? { note: "leased aircraft add nothing" } : {}) },
     v.cashUsd >= 0 ? { op: "+", label: "Cash at month end", usd: v.cashUsd } : { op: "−", label: "Overdraft (debt)", usd: -v.cashUsd },
     { op: "=", label: "Value", usd: v.equityUsd },
   ];
