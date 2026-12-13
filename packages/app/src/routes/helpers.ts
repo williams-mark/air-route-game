@@ -206,8 +206,12 @@ export function liveFrequencySweep(sim: SimState, draft: RouteDraft, categoryId?
   });
 }
 
-/** Colour of one profit bar: the sign of the figure it shows, never of another model's figure. */
-export const barTone = (p: { feasible: boolean; profit: number }): "off" | "pos" | "neg" => (!p.feasible ? "off" : p.profit >= 0 ? "pos" : "neg");
+/**
+ * Colour of one profit bar: the sign of the figure it shows, never of another model's figure. Above `cap` (the most the hub's free
+ * hours allow) a feasible bar is "cap": drawn as an outline, because the route cannot open there today however green the figure.
+ */
+export const barTone = (p: { feasible: boolean; profit: number; frequency?: number }, cap = Infinity): "off" | "cap" | "pos" | "neg" =>
+  !p.feasible ? "off" : (p.frequency ?? 0) > cap ? "cap" : p.profit >= 0 ? "pos" : "neg";
 
 /** Highest-profit feasible point; ties go to the lower frequency. Null when nothing is feasible. */
 export function bestFrequency(points: readonly SweepPoint[]): SweepPoint | null {

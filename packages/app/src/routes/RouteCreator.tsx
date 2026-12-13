@@ -151,7 +151,19 @@ function PairSandbox({ originId, destinationId }: { originId: string; destinatio
   const defaultCat = useMemo(() => defaultCategoryFor(sim, aircraftTypes.find((t) => t.id === typeId)), [sim?.planner, sim?.world.fleet, typeId]); // eslint-disable-line react-hooks/exhaustive-deps
   const categoryId = catChoice ?? defaultCat?.id ?? "";
   const category = categories.find((x) => x.id === categoryId);
-  const livePrevAll = useMemo(() => (sim && typeId ? previewNewRoute(sim, dDraft, undefined, category?.id) : null), [dDraft, typeId, sim?.world.day, sim?.world.fleet, category?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Block-hour pool of the origin hub for the chosen type (live figures); with an aircraft category, the category's pool. The open command
+  // refuses more hours than are free there, so capFreq is the most this route can open at. The live preview would otherwise price the
+  // requested frequency with substitute types (a cold review saw "Profit / wk at 3/wk" showing the 10/wk figure).
+  const perFlight = sim && typeId ? routeHourSummary(sim, originId, destinationId, typeId, 1) : null;
+  const typeHours = sim && typeId ? routeHourSummary(sim, originId, destinationId, typeId, freq) : null;
+  const catPool = sim && category ? categoryBlockHours(sim, category.id, originId) : null;
+  const hours = typeHours && catPool ? { needed: typeHours.needed, available: catPool.available, used: catPool.used, free: catPool.free } : typeHours;
+  const capFreq = hours && perFlight && perFlight.needed > 0 ? Math.max(0, Math.floor((hours.free + 1e-9) / perFlight.needed)) : Infinity;
+  const previewFreq = capFreq >= 1 ? Math.min(dDraft.weeklyFrequency, capFreq) : dDraft.weeklyFrequency;
+  const livePrevAll = useMemo(
+    () => (sim && typeId ? previewNewRoute(sim, { ...dDraft, weeklyFrequency: previewFreq }, undefined, category?.id) : null),
+    [dDraft, previewFreq, typeId, sim?.world.day, sim?.world.fleet, category?.id], // eslint-disable-line react-hooks/exhaustive-deps
+  );
   // No aircraft could fly it today: keep the standalone "planned, not yet operating" projection (what it would earn once you have the aircraft) instead of an idle-route loss.
   const planned = !!livePrevAll && !livePrevAll.ownershipIncluded && livePrevAll.operatedFraction === 0;
   const livePrev = planned ? null : livePrevAll;
@@ -166,26 +178,24 @@ function PairSandbox({ originId, destinationId }: { originId: string; destinatio
     [dDraft.origin, dDraft.destination, dDraft.typeId, dDraft.fares, wkDay, typeId, liveSweep, sim?.world.fleet, category?.id], // eslint-disable-line react-hooks/exhaustive-deps
   );
   // The suggestion must be something the origin hub can actually fly: the open command refuses more block hours than are free there.
-  const perFlight = sim && typeId ? routeHourSummary(sim, originId, destinationId, typeId, 1) : null;
-  const maxFit = perFlight && perFlight.needed > 0 ? Math.max(0, Math.floor((perFlight.free + 1e-9) / perFlight.needed)) : Infinity;
-  const best = useMemo(() => bestFrequency(sweep.filter((p) => p.frequency <= maxFit)), [sweep, maxFit]);
+  const best = useMemo(() => bestFrequency(sweep.filter((p) => p.frequency <= capFreq)), [sweep, capFreq]);
   // "Use best" now comes from the same sweep as the bars and the headline, so it is offered only when it beats the current figure.
   const useBest = best && (!livePrev || best.profit > livePrev.figures.profit) ? { frequency: best.frequency, profit: best.profit } : null;
   const selectedType = aircraftTypes.find((t) => t.id === typeId);
   const issue = typeId ? validateRouteDraft(draft, routes, undefined, undefined, wkDay) : { code: "no_type", message: "No owned type can fly this pair." };
-  // Block-hour pool of the origin hub for the chosen type and frequency (live figures).
-  // Aircraft category (optional): the route is then flown by any aircraft of the category, and the hours come from its pool.
-  const typeHours = sim && typeId ? routeHourSummary(sim, originId, destinationId, typeId, freq) : null;
-  const catPool = sim && category ? categoryBlockHours(sim, category.id, originId) : null;
-  const hours = typeHours && catPool ? { needed: typeHours.needed, available: catPool.available, used: catPool.used, free: catPool.free } : typeHours;
   const hoursShort = !!hours && hours.needed > hours.free + 1e-9;
-  // What the projection below really shows: the preview flies at most what the hub's free block hours allow, whatever is asked.
-  const achievable = hoursShort && hours && perFlight && perFlight.needed > 0 ? Math.max(0, Math.floor((hours.free + 1e-9) / perFlight.needed)) : freq;
+  // What the projection below really shows: it is priced at the most the hub's free block hours allow (capFreq), whatever is asked.
+  const achievable = hoursShort ? Math.min(freq, capFreq) : freq;
   // Capped to nothing: there is no flight to project, so the KPIs show a dash rather than figures for a route that would not fly.
   const noFlights = hoursShort && achievable === 0;
   const capLine = hoursShort && hours ? (achievable === 0 ? `Needs ${hours.needed.toFixed(1)} block h/wk, ${Math.max(0, hours.free).toFixed(1)} free: not enough for even one flight a week, so there is nothing to project and Open route is disabled.` : `Needs ${hours.needed.toFixed(1)} block h/wk, ${Math.max(0, hours.free).toFixed(1)} free: flies ${achievable}/wk at most. The figures below are for ${achievable}/wk, not the ${freq}/wk requested, and Open route is disabled.`) : null;
   // Existing routes this one would take round trips from (the scheduler's answer, before any cap): shown, and the button says so.
-  const cuts = (livePrev?.displaced ?? []).map((d) => ({ ...d, name: routeName(routes.find((r) => r.id === d.routeId) ?? { origin: "?", destination: "?" }) }));
+  // The figures are priced at the cap, which by construction displaces nothing, so the cuts come from the frequency actually asked for.
+  const askPrev = useMemo(
+    () => (sim && typeId && livePrev && previewFreq < dDraft.weeklyFrequency ? previewNewRoute(sim, dDraft, undefined, category?.id) : null),
+    [dDraft, previewFreq, typeId, !!livePrev, sim?.world.day, sim?.world.fleet, category?.id], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const cuts = ((askPrev ?? livePrev)?.displaced ?? []).map((d) => ({ ...d, name: routeName(routes.find((r) => r.id === d.routeId) ?? { origin: "?", destination: "?" }) }));
   const protect = () => {
     if (!sim) return;
     const f = protectedFrequency(sim, dDraft, { categoryId: category?.id });
@@ -299,7 +309,7 @@ function PairSandbox({ originId, destinationId }: { originId: string; destinatio
           {sim && <HubMoveCallout originId={originId} destinationId={destinationId} typeId={typeId} available={hours?.available ?? 0} needed={hours?.needed ?? 0} free={hours?.free ?? 0} />}
           {sweep.length > 0 && (
             <div className="rc-chart" title={livePrev ? "Where profit peaks by frequency. Click a bar to price it on your fleet." : "Click a bar to pick it."}>
-              <FrequencyBars points={sweep} bestFreq={best?.frequency ?? null} current={hoursShort ? achievable : freq} onPick={setFreq} />
+              <FrequencyBars points={sweep} bestFreq={best?.frequency ?? null} current={hoursShort ? achievable : freq} onPick={setFreq} cap={capFreq} capWhere={originId} />
             </div>
           )}
         </section>
@@ -308,7 +318,7 @@ function PairSandbox({ originId, destinationId }: { originId: string; destinatio
           <div className="rc-out" aria-live="polite" aria-busy={settling} title={`${MONTHS[year.month]} ${year.year}${livePrev ? ", on your fleet" : ", standalone model"}. ${basis.tip}`}>
             <div className="rc-profit">
               <span className="k">{profitLabel}</span>
-              <span className={`big ${!showProfit ? "" : ev!.profit >= 0 ? "pos" : "neg"}`}>{showProfit ? usdSigned(ev!.profit) : "–"}</span>
+              <span className={`big ${!showProfit || settling ? "settling" : ev!.profit >= 0 ? "pos" : "neg"}`}>{showProfit ? usdSigned(ev!.profit) : "–"}</span>
             </div>
             <Ring value={lfVal} label="Load" tone={lfVal === null ? undefined : lfVal >= 0.75 ? "pos" : lfVal >= 0.55 ? "mid" : "neg"} title="Load factor" />
             <Ring value={week && !noFlights ? week.snapshot.playerShare : null} label="Share" title="Your share of everyone who flies this market (you and rivals); not of all potential travellers" />

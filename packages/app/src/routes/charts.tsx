@@ -39,7 +39,7 @@ export function MonthBars({ months, label }: { months: MonthProfit[]; label: str
  * Weekly profit by frequency (creation). Points may be sparse (the live sweep prices a coarse set); every bar is coloured by the sign of
  * the figure it shows, which comes from the same model as the creator's headline. The best bar is outlined; the chosen frequency gets a marker.
  */
-export function FrequencyBars({ points, bestFreq, current, onPick }: { points: SweepPoint[]; bestFreq: number | null; current: number; onPick?: (f: number) => void }) {
+export function FrequencyBars({ points, bestFreq, current, onPick, cap = Infinity, capWhere }: { points: SweepPoint[]; bestFreq: number | null; current: number; onPick?: (f: number) => void; cap?: number; capWhere?: string }) {
   const W = 360, H = 170, L = 46, R = 6, T = 22, B = 30;
   const vals = points.map((p) => (p.feasible ? p.profit : 0));
   const max = Math.max(...vals, 0), min = Math.min(...vals, 0);
@@ -67,11 +67,11 @@ export function FrequencyBars({ points, bestFreq, current, onPick }: { points: S
         <g key={p.frequency}>
           <rect
             x={L + i * bw + bw * 0.14} width={bw * 0.72} y={Math.min(y(vals[i]!), y(0))} height={Math.max(1, Math.abs(y(vals[i]!) - y(0)))} rx="1.5"
-            className={`bar-${barTone(p)} ${p.frequency === bestFreq ? "bar-best" : ""} ${onPick ? "bar-click" : ""}`}
+            className={`bar-${barTone(p, cap)} ${p.frequency === bestFreq ? "bar-best" : ""} ${onPick ? "bar-click" : ""}`}
             data-freq={p.frequency}
             onClick={onPick && p.feasible ? () => onPick(p.frequency) : undefined}
           >
-            <title>{`${p.frequency}/wk: ${!p.feasible ? "not feasible" : formatMoney(p.profit, { sign: true })}`}</title>
+            <title>{`${p.frequency}/wk: ${!p.feasible ? "not feasible" : formatMoney(p.profit, { sign: true })}${p.feasible && p.frequency > cap ? `, needs more aircraft hours${capWhere ? ` at ${capWhere}` : ""}` : ""}`}</title>
           </rect>
           {(sparse || p.frequency === 1 || p.frequency % 7 === 0) && <text x={bx(i)} y={H - 14} textAnchor="middle" className="axis">{p.frequency}</text>}
         </g>

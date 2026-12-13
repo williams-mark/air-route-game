@@ -356,5 +356,9 @@ describe("frequency bars share the headline's model", () => {
     expect(barTone({ feasible: false, profit: 5 })).toBe("off");
     expect(barTone({ feasible: true, profit: 0 })).toBe("pos");
     expect(barTone({ feasible: true, profit: -1 })).toBe("neg");
+    // Above the hub's free hours a bar is an outline, however green its figure; at or below the cap it keeps its sign.
+    expect(barTone({ feasible: true, profit: 9, frequency: 10 }, 3)).toBe("cap");
+    expect(barTone({ feasible: true, profit: 9, frequency: 3 }, 3)).toBe("pos");
+    expect(barTone({ feasible: false, profit: 9, frequency: 10 }, 3)).toBe("off");
   });
 });

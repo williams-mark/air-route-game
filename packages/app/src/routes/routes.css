@@ -307,3 +307,5 @@ tr.selected { background: var(--panel-2); box-shadow: inset 3px 0 0 var(--accent
 .rc-fuel .k { font-weight: 700; text-transform: uppercase; letter-spacing: .08em; font-size: .64rem; margin-right: .25rem; }
 .rc-fuel .sep { margin: 0 .35rem; }
 .rc-fuel b { font-variant-numeric: tabular-nums; }
+.rp-chart .bar-cap { fill: none; stroke: var(--text-dim); stroke-width: 1; stroke-dasharray: 2 2; }
+.rc-profit .big.settling { color: var(--text-dim); }
