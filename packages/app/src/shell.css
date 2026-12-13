@@ -382,3 +382,4 @@ kbd { font: inherit; font-size: .74rem; padding: .08rem .4rem; border: 1px solid
 .value-formula .total .tile { border-color: var(--accent); }
 .rv-value-note { margin: 0; padding: .55rem .75rem .2rem; font-size: .8rem; }
 .rv-type { display: block; font-size: .78rem; font-weight: 400; }
+.data tr.rv-you > * { background: var(--panel-2); } .data tr.rv-you > th { box-shadow: inset 3px 0 0 var(--accent); }

@@ -93,7 +93,7 @@ export interface RivalValueReport {
 export function marginBand(margin: number | null): string {
   if (margin === null) return "No revenue";
   if (margin < -0.1) return "Loss over 10%";
-  if (margin < 0) return "Loss under 10%";
+  if (margin < 0) return "Loss 0–10%";
   if (margin < 0.05) return "0–5%";
   if (margin < 0.1) return "5–10%";
   return "Over 10%";
@@ -103,8 +103,10 @@ export function cashBand(cash: number): string {
   if (cash < 0) return "Overdrawn";
   if (cash < 10e6) return "Under $10M";
   if (cash < 50e6) return "$10M–$50M";
-  if (cash < 200e6) return "$50M–$200M";
-  return "Over $200M";
+  if (cash < 100e6) return "$50M–$100M";
+  if (cash < 200e6) return "$100M–$200M";
+  if (cash < 500e6) return "$200M–$500M";
+  return "Over $500M";
 }
 
 /** A rival's profit over the last year, annualised from the weeks it has (true figure: sim-internal, never shown). */

@@ -799,6 +799,7 @@ for (const theme of themes) {
     await p6.getByRole("tab", { name: "Airlines" }).click();
     const head = await p6.locator("table.data thead").first().innerText();
     assert(/Value \(est\.\)/i.test(head) && /Margin/i.test(head) && /Cash/i.test(head), "airlines table headers: " + head);
+    assert(/You, exact figures/i.test(await p6.locator("[data-testid=rivals-you]").innerText()), "your own row in the airlines table");
     await shot(p6, theme, "value-airlines");
     assert(errs.length === 0, "page errors: " + errs[0]);
     await p6.close();

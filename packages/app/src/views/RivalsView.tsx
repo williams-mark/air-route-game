@@ -6,7 +6,8 @@ import { fold } from "../routes/airportSearch";
 import { AirportField } from "../routes/AirportField";
 import { useUi } from "../store";
 import { bridge, useSimSelector } from "../sim/useSim";
-import { formatDate } from "../sim/format";
+import { formatDate, formatMoney } from "../sim/format";
+import { homeHubOf, hubOfAircraft } from "@arg/sim";
 import { ARCHETYPE_LABEL, airportPresence, valueRangeText, fareBandText, marketsOf, newsAt, rivalStatusText, routeCompetitors, type AirportRole } from "../rivals/helpers";
 import "../rivals/rivals.css";
 import { MakeOffer } from "../deals/MakeOffer";
@@ -163,6 +164,23 @@ function RoutesTab({ onRival }: { onRival: (id: Id) => void }) {
   );
 }
 
+/** Your own airline as a row of the rivals table, with exact figures (value from the last month-end estimate, margin over the last year). */
+function yourRow() {
+  const sim = bridge.getSim?.();
+  if (!sim) return null;
+  const snaps = sim.snapshots.slice(-365);
+  const revenue = snaps.reduce((t, x) => t + x.revenue, 0);
+  const profit = snaps.reduce((t, x) => t + x.profit, 0);
+  const home = homeHubOf(sim);
+  const bases = [...new Set(sim.world.fleet.map((a) => hubOfAircraft(a, home)).filter((h) => h !== home))];
+  return {
+    name: sim.airlineName, hub: home, outstations: bases.join(", "),
+    fleet: sim.world.fleet.filter((a) => a.status !== "delivery").length, routes: sim.world.routes.length,
+    onOrder: sim.world.fleet.filter((a) => a.status === "delivery").length,
+    value: sim.valuations?.at(-1)?.equityUsd ?? null, margin: revenue > 0 ? profit / revenue : null, cash: sim.world.cash,
+  };
+}
+
 function AirlinesTab({ selected, select, onAirport, onMap }: { selected: Id | null; select: (id: Id | null) => void; onAirport: (id: Id) => void; onMap: () => void }) {
   const rivals = useSimSelector((s) => s.rivals);
   const playerRoutes = useSimSelector((s) => s.routes);
@@ -172,6 +190,8 @@ function AirlinesTab({ selected, select, onAirport, onMap }: { selected: Id | nu
   const dealOpen = useSimSelector(() => bridge.getSim?.()?.deals?.active ?? null);
   const setDealPanel = useUi((s) => s.setDealPanel);
   const sel = rivals.list.find((r) => r.id === selected) ?? null;
+  useSimSelector((s) => s.day);
+  const you = yourRow();
   const anyOutstation = rivals.list.some((r) => r.outstations.length > 0);
   const mine = new Set(playerRoutes.map((r) => (r.origin < r.destination ? `${r.origin}-${r.destination}` : `${r.destination}-${r.origin}`)));
   const allOfRival = sel ? marketsOf(rivals, sel.id) : [];
@@ -187,6 +207,16 @@ function AirlinesTab({ selected, select, onAirport, onMap }: { selected: Id | nu
         <table className="data">
           <thead><tr><th scope="col">Airline</th><th scope="col">Hub</th>{anyOutstation && <th scope="col">Outstations</th>}<th scope="col">Fleet</th><th scope="col" className="num">Routes</th><th scope="col" className="num">On order</th><th scope="col">Value (est.)</th><th scope="col">Margin</th><th scope="col">Cash</th><th scope="col">Status</th></tr></thead>
           <tbody>
+            {you && (
+              <tr className="rv-you" data-testid="rivals-you">
+                <th scope="row">{you.name}<span className="hint rv-type">You, exact figures</span></th>
+                <td>{you.hub}</td>{anyOutstation && <td><span className="hint">{you.outstations || "none"}</span></td>}
+                <td>{you.fleet}</td><td className="num">{you.routes}</td><td className="num">{you.onOrder > 0 ? you.onOrder : <span className="hint">0</span>}</td>
+                <td>{you.value === null ? <span className="hint">next month</span> : formatMoney(you.value)}</td>
+                <td className={you.margin !== null && you.margin < 0 ? "neg" : ""}>{you.margin === null ? <span className="hint">No revenue</span> : `${(you.margin * 100).toFixed(1)}%`}</td>
+                <td className={you.cash < 0 ? "neg" : ""}>{formatMoney(you.cash)}</td><td><span className="st-active">You</span></td>
+              </tr>
+            )}
             {rivals.list.map((r) => (
               <tr key={r.id} className={selected === r.id ? "selected" : ""}>
                 <th scope="row"><button className="row-link" aria-pressed={selected === r.id} onClick={() => select(selected === r.id ? null : r.id)}>{r.name}</button><span className="hint rv-type">{ARCHETYPE_LABEL[r.archetype]}</span></th>
