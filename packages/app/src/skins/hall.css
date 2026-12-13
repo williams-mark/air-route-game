@@ -14,8 +14,9 @@
 }
 :root[data-skin="hall"][data-theme="dark"] {
   --sign-ink: #04121e;
-  --flap-top: #23384f; --flap-bot: #1c2f43; --flap-seam: #0b1520;
-  --lamp-hi: #4ade80; --lamp-mid: #fbbf24; --lamp-lo: #f87171;
+  /* Dark tiles sit a step above the page, with a hairline, so they read as tiles; no yellow on black: the middle lamp is orange. */
+  --flap-top: #2c4a6b; --flap-bot: #243f5c; --flap-seam: #0b1520; --flap-edge: #3d5f85;
+  --lamp-hi: #4ade80; --lamp-mid: #ff9b54; --lamp-lo: #f87171;
 }
 
 
@@ -58,7 +59,7 @@
 :root[data-skin="hall"] .fl {
   display: inline-flex; align-items: center; justify-content: center; width: 1.02rem; height: 1.5rem; border-radius: 3px;
   background: linear-gradient(var(--flap-top) 0 50%, var(--flap-seam) 50% calc(50% + 1px), var(--flap-bot) calc(50% + 1px));
-  color: var(--flap-ink); font: 700 .95rem/1 var(--font-mono); text-transform: uppercase; box-shadow: 0 1px 0 var(--flap-seam);
+  color: var(--flap-ink); font: 700 .95rem/1 var(--font-mono); text-transform: uppercase; box-shadow: 0 1px 0 var(--flap-seam), inset 0 0 0 1px var(--flap-edge, transparent);
   animation: hall-flap 220ms cubic-bezier(.3,.7,.4,1);
 }
 :root[data-skin="hall"] .fl.sp { width: .4rem; background: none; box-shadow: none; }
@@ -162,7 +163,7 @@
  * The hall look is flat signage: panels sit on the page with a hairline and one radius; only floating things (dialogs, the time pill,
  * menus) keep a shadow so they read as above the page. */
 :root[data-skin="hall"] .panel-box, :root[data-skin="hall"] .page .table-wrap, :root[data-skin="hall"] .deal-sec { box-shadow: none; border-radius: 6px; }
-:root[data-skin="hall"] button:disabled.primary { opacity: 1; background: var(--panel-2); color: var(--text-dim); border: 1px dashed var(--line); }
+:root[data-skin="hall"] button:disabled.primary { opacity: 1; background: var(--panel); color: var(--text); border: 1px dashed var(--text-dim); cursor: not-allowed; }
 /* Larger split-flap readout for a page's headline figure (Finance value). */
 :root[data-skin="hall"] .flap.lg .fl { width: 1.45rem; height: 2.1rem; font-size: 1.35rem; }
 :root[data-skin="hall"] .flap.lg .fl.sp { width: .5rem; }

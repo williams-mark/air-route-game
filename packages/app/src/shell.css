@@ -42,9 +42,11 @@ button:focus-visible, [role="option"]:focus-visible { outline-offset: 1px; }
 .tool-btn[aria-current="page"] { background: var(--panel-2); color: var(--accent); border-color: var(--line); box-shadow: inset 3px 0 0 var(--accent); }
 
 /* Views */
-.view { position: absolute; inset: 0; z-index: 10; overflow: auto; background: var(--bg); }
-/* Room below the last panel so the floating time pill never covers a page's bottom figures. */
-.view::after { content: ""; display: block; height: 5rem; }
+/* A page stops above a reserved band for the floating time pill, so the pill never covers a figure mid-scroll; the band (the view's own
+ * offset shadow, in the page colour) hides the map behind it. */
+.view { --pill-clear: .6rem; position: absolute; inset: 0 0 var(--pill-band) 0; z-index: 10; overflow: auto; background: var(--bg); border-bottom: 1px solid var(--line); box-shadow: 0 var(--pill-band) 0 var(--bg); }
+.view::after { content: ""; display: block; height: 1rem; }
+:root { --pill-band: 4.6rem; }
 .page { padding: 1.4rem 1.6rem calc(var(--pill-clear) + 1rem); max-width: 1100px; margin: 0 auto; }
 .page.narrow { max-width: 760px; }
 .page-head h1 { margin: 0 0 .2rem; font-size: 1.4rem; }
