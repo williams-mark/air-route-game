@@ -212,6 +212,12 @@ export function valueTerms(v: ValuationPoint): ValueTerm[] {
   ];
 }
 
+/** The first day of the month after `day`: when the next month-end estimate is made. */
+function nextMonthStart(day: number): number {
+  const c = dayToDate(day);
+  return day - (c.dayOfMonth - 1) + daysInMonth(c.year, c.month);
+}
+
 /** Company value: estimated equity value, the formula that makes it, and a waterfall of what moved it since last month. */
 function CompanyValuePanel() {
   const points = useSimSelector(() => bridge.getSim?.()?.valuations ?? null);
@@ -219,17 +225,18 @@ function CompanyValuePanel() {
   const pts = points ?? [];
   const now = pts.at(-1);
   if (!now) {
-    const c = dayToDate(day);
-    const first = day - (c.dayOfMonth - 1) + daysInMonth(c.year, c.month);
     return (
       <section className="panel-box" aria-label="Company value">
         <h2>Company value</h2>
-        <p className="foot-note" style={{ margin: 0 }}>The first estimate comes on {formatDate(first)}, from your results so far. It is a year's earnings times {VALUATION_PARAMS.multiple}, plus the aircraft you own and your cash.</p>
+        <p className="foot-note" style={{ margin: 0 }}>The first estimate comes on {formatDate(nextMonthStart(day))}, from your results so far. It is a year's earnings times {VALUATION_PARAMS.multiple}, plus the aircraft you own and your cash.</p>
       </section>
     );
   }
   const prev = pts.at(-2);
   const change = prev ? now.equityUsd - prev.equityUsd : null;
+  // Estimates are made at month end, so one taken before a merger closed leaves out what the merger added.
+  const integ = bridge.getSim?.()?.deals?.integration;
+  const merged = integ && integ.day >= now.day ? integ : null;
   const early = now.windowDays < VALUATION_PARAMS.minDays;
   const steps = prev ? bridgeSteps(prev, now) : [];
   const ends = steps.flatMap((st) => [st.from, st.to]);
@@ -243,6 +250,7 @@ function CompanyValuePanel() {
         <b data-testid="value-headline">{formatMoney(now.equityUsd)}</b>
         {change !== null && <span className={change >= 0 ? "pos" : "neg"}>{formatMoney(change, { sign: true })} on last month</span>}
         {early && <span className="hint">Early estimate: {now.windowDays} days of results, scaled to a year</span>}
+        {merged && <span className="hint" data-testid="value-premerger">Before the merger with {merged.rivalName} on {formatDate(merged.day)}. The estimate on {formatDate(nextMonthStart(day))} includes it.</span>}
       </div>
       <ol className="value-formula" aria-label="How the value is worked out">
         {valueTerms(now).map((t) => (
