@@ -127,27 +127,69 @@ Three fresh reviewers played cold (M&A, value and charts, style), and checked th
   - The inspector says "In your fleet", and gives one reason for a substitute.
   - Offer notices no longer show internal ids.
 
-### Left
-- **Bars and fares:** each bar should be priced at its own suggested fare when the player has not typed one. A per-bar fare search costs about 11 × 10 previews, so it needs to run off the main thread or with fewer iterations. Until then the caption names the basis.
-- **Fleet's per-type "Short" against category scheduling:** after a merger Fleet showed the B777 180 h short while LAX–HNL flew its full 31/wk, probably on substitutes from its category. Fleet should show the category's view, or Routes should name the substitutes.
-- **The hours messages at the cap** in the route creator: "13/15 h" next to "Cuts LAX–HNL", and "short · Nothing to move".
-- **Company value after a merger:** a merger line in the bridge; refresh the rival bands at closing.
-- **Fuel:** the bridge's fuel line against the tile's fuel note use different bases (the month's change against the variance from average).
-- **Rival values swing too fast;** check annualising of short windows for rivals.
-- **Apply on a shared route** needs a visible confirmation in the row.
+### Round 3: what the reviewers found
+Three fresh cold reviewers (M&A, value plus charts, style) played the round-2 build and checked its fixes.
+- **M&A:**
+  - On a purchase, "Send counter" seemed to do nothing. The counter used an own-cash rule the offer didn't, and the refusal toast sat behind the dialog.
+  - Make an offer capped the price at your own cash, below what targets accept.
+  - Apply on LAX–HNL failed silently: the merged route kept your type and left the inherited 767s idle.
+  - Unclear wording: "keeps at least $167M of its own cash", "you keep running the airline until then", "They must keep flying".
+  - Minor: the closing notice's cash figures had no owners; the rebrand showed as "$8.8M"; a typed 101.5 came back as "$102M".
+- **Value and charts:**
+  - The creator's chart could be pushed below the footer and could not be scrolled to.
+  - The caption said "No frequency makes money" when only the hours cap stood in the way.
+  - The value tiles and the bridge sum correctly; round-2 fixes held.
 - **Style:**
-  - native selects and checkboxes;
-  - the inspector width;
-  - the Hub Board's empty band and arrival rows;
-  - page widths;
-  - the Rivals underline;
-  - map label collisions.
-- Amenities and route ramp-up not started (priorities 1–3 first).
+  - Native selects, checkboxes and disclosure triangles.
+  - Pages at different widths.
+  - The open nav tab was outlined while the others were solid, which reads backwards.
+  - The Rivals underline included the leading comma.
+
+### Round 3: what was fixed
+- **One purchase limit** (`maxPurchasePriceUsd`): your cash plus the target's cash at closing, less the cheapest name change and your reserve. The offer, the counter and Accept all use it; Make an offer caps at it. Tested at the limit and one dollar over.
+- **Refusals show inside the deal dialog**, not only as a toast.
+- **Merger scheduling:** a shared route keeps the rival's types as fallbacks, and inherited types join a matching size category. Tested: shared routes fly at least 97% after the merge (14 of 31 before the fix).
+- **Routes** names the substitutes ("flown by …"); Fleet's Short cell explains them.
+- **The value bridge** adds a merger hint and labels "Earnings ×N" and "Fuel price ×N".
+- **Per-bar fares:** with an untouched fare, each bar is priced at its own suggested fare, swept one frequency per task so the panel never blocks.
+- **Wording:**
+  - the closing notice says "your $A and {rival}'s $B";
+  - the allowance shows to the cent;
+  - inputs keep two decimals;
+  - "must keep $X in cash after paying";
+  - "run the airline as usual until closing day";
+  - "Route they must keep".
+- **The creator panel scrolls**; the caption blames the hours cap when only capped bars make money.
+- **Hall look:**
+  - drawn selects, lamp checkboxes and radios, sign-coloured disclosure arrows;
+  - the open tab is the lit sign;
+  - Fares, Hub Board, Hubs and the other pages share one width (1200px) and padding;
+  - the Rivals underline skips the comma.
+
+### Decisions taken in round 3
+- **The purchase limit counts the target's real cash** even before its books are open. This is a small reveal, accepted so the offer, the counter and Accept agree.
+
+### Left (after round 3)
+- **The hours messages at the cap** in the route creator still disagree ("13/15 h" next to "Cuts LAX–HNL"; "short · Nothing to move").
+- **Company value after a merger:** the bridge now hints at the merger, but the rival bands are not yet refreshed at closing.
+- **Fuel:** the bridge line ("Fuel price ×N") and the tile's note still use different bases.
+- **Rival values swing too fast;** check how short windows are annualised for rivals.
+- **Apply on a shared route** needs a visible confirmation in the row.
+- **With a per-bar fare at 1/wk** the suggested fare can jump (about $42); check the fare solver at very low frequency.
+- **The value card is empty before 1 Feb,** and its foot-note is hidden in the hall look.
+- **Aircraft naming** differs across Routes, the Board and the inspector.
+- **Style:**
+  - the inspector's width and text;
+  - the Hub Board's empty band and departure-only rows;
+  - map label collisions; notifications open by default on the Map;
+  - the Settings click-sound toggle state;
+  - First and Exit share a colour in the cabin legend.
+- Amenities and route ramp-up are not started (priorities 1–3 first).
 
 ### Gate
-- `pnpm typecheck && pnpm test && pnpm build`: exit 0 (desktop 25, data 87, sim 620, app 387; build OK).
-- e2e after the round-2 fixes: hall 68/68, classic 68/68.
-- Screenshots read: Fleet, Hubs and Routes in light and dark, with the reserved band and orange warnings.
+- `pnpm typecheck && pnpm test && pnpm build`: exit 0 (desktop 25, data 87, sim 621, app 387; build OK).
+- e2e after the round-3 fixes: hall 68/68, classic 68/68.
+- Screenshots read: Settings, Hubs, Fares and Fleet in light and dark, checking the new selects, checkboxes, nav and page edges.
 
 ## claude/nifty-pasteur-xev7d3: cash takeovers, the M&A pilot (markets proposal, slice 2, 13 Dec 2026)
 - One deal engine (sim `deals/`) serves both directions. In an inbound deal a rival bids for the player; in an outbound deal "Make an offer" in Competitors bids for a rival. Both close through the same merge: combined cash = buyer cash − price + target cash − transition.
