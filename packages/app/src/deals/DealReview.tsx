@@ -7,6 +7,8 @@ import { useToasts } from "../routes/store";
 import { Modal } from "../shell/Modal";
 import { closingSteps, dealView, previewRisk, RISK_TEXT } from "./helpers";
 import { CashWaterfall } from "./CashWaterfall";
+import { Signage } from "../ui/Signage";
+import { Flap } from "../ui/Flap";
 import "./deals.css";
 
 const pct = (x: number) => `${x >= 0 ? "+" : ""}${Math.round(x * 100)}%`;
@@ -92,7 +94,7 @@ function DealReviewBody({ v, onClose }: { v: NonNullable<ReturnType<typeof dealV
   return (
     <Modal label={title} className="dialog deal-review" initialFocus="h1" onClose={onClose}>
       <header className="deal-head">
-        <span className="deal-kicker">{inbound ? "Takeover offer" : "Your offer"} · {when}</span>
+        <Signage className="deal-kicker" code={inbound ? "IN" : "OUT"} label={inbound ? "Takeover offer" : "Your offer"} status={when} tone={offered ? "hold" : deal.status === "accepted" ? "go" : "alert"} />
         <h1 tabIndex={-1}>{title}</h1>
         {inbound && deal.reason && <p className="deal-reason">{deal.reason}</p>}
         <p className="deal-who">{who}</p>
@@ -102,7 +104,7 @@ function DealReviewBody({ v, onClose }: { v: NonNullable<ReturnType<typeof dealV
       {deal.reply && (deal.round > 0 || !inbound) && <blockquote className="deal-reply">{deal.reply}</blockquote>}
 
       <dl className="deal-figs">
-        <div><dt>Price</dt><dd>{dealUsd(deal.terms.priceUsd)}</dd></div>
+        <div><dt>Price</dt><dd><Flap text={dealUsd(deal.terms.priceUsd)} /></dd></div>
         <div><dt>{inbound ? "Your value" : "Its value"}</dt><dd>{dealUsd(v.targetValueUsd)}</dd></div>
         <div><dt>Premium</dt><dd className={v.premium >= 0 ? "pos" : "neg"}>{pct(v.premium)}</dd></div>
         {!inbound && <div title="Your cash less the reserve you must keep."><dt>You can pay</dt><dd className={canPay < deal.terms.priceUsd ? "neg" : ""} data-testid="deal-can-pay">{dealUsd(canPay)}</dd></div>}

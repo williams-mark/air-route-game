@@ -3,6 +3,7 @@ import { ADVERSE_FUEL_SHOCK, CREDIT_PARAMS, DIVERSITY_PARAMS, dayToDate, daysInM
 import { monthly, type CostKey, type DayRecord, type MonthRecord } from "../sim/finance";
 import { formatDate, formatMoney, formatMonthYear } from "../sim/format";
 import { bridge, useSimSelector } from "../sim/useSim";
+import { Flap } from "../ui/Flap";
 
 const SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const CHART_MONTHS = 24;
@@ -247,7 +248,7 @@ function CompanyValuePanel() {
       <h2>Company value</h2>
       <div className="value-hero">
         <span className="hint">Estimated value, {formatMonthYear(now.day - 1)}</span>
-        <b data-testid="value-headline">{formatMoney(now.equityUsd)}</b>
+        <b data-testid="value-headline"><Flap className="lg" text={formatMoney(now.equityUsd)} /></b>
         {change !== null && <span className={change >= 0 ? "pos" : "neg"}>{formatMoney(change, { sign: true })} on last month</span>}
         {early && <span className="hint">Early estimate: {now.windowDays} days of results, scaled to a year</span>}
         {merged && <span className="hint" data-testid="value-premerger">Before the merger with {merged.rivalName} on {formatDate(merged.day)}. The estimate on {formatDate(nextMonthStart(day))} includes it.</span>}

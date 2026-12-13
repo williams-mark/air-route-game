@@ -33,10 +33,10 @@
   flex: none; flex-direction: row; gap: .45rem; height: 2.5rem; padding: 0 .85rem 0 .65rem; border: 0; border-radius: 4px;
   background: var(--sign);
   color: var(--sign-ink); font: 800 .88rem/1 var(--font-ui); letter-spacing: .01em; white-space: nowrap;
-  box-shadow: 0 1px 2px rgba(0,0,0,.12);
+  box-shadow: none;
   transition: transform 80ms ease-out, box-shadow 80ms ease-out, filter 120ms;
 }
-:root[data-skin="hall"] .tool-btn:hover { background: var(--sign); color: var(--sign-ink); border: 0; filter: brightness(1.08); box-shadow: 0 3px 10px -3px rgba(0,0,0,.35); }
+:root[data-skin="hall"] .tool-btn:hover { background: var(--sign); color: var(--sign-ink); border: 0; filter: brightness(1.08); box-shadow: none; }
 :root[data-skin="hall"] .tool-btn:active { transform: scale(.97); box-shadow: none; }
 :root[data-skin="hall"] .tool-btn[aria-current="page"] { background: var(--panel); color: var(--sign); box-shadow: inset 0 0 0 2px var(--sign); }
 :root[data-skin="hall"] .tool-btn .tool-label { font: inherit; }
@@ -92,7 +92,7 @@
 :root[data-skin="hall"] .dialog-head h2 { font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
 
 /* ---------- Routes: the departures board (follows light or dark) ---------- */
-:root[data-skin="hall"] .page > .table-wrap:has(.routes-table) { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: .35rem .9rem .6rem; box-shadow: var(--shadow); }
+:root[data-skin="hall"] .page > .table-wrap:has(.routes-table) { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: .35rem .9rem .6rem; box-shadow: none; }
 :root[data-skin="hall"] .routes-table thead th { background: var(--panel); padding-top: .8rem; }
 :root[data-skin="hall"] .routes-table tbody th, :root[data-skin="hall"] .routes-table td { padding-top: .62rem; padding-bottom: .62rem; }
 :root[data-skin="hall"] .routes-table .row-link { font: 800 .95rem var(--font-ui); text-transform: uppercase; letter-spacing: .03em; color: var(--text); }
@@ -157,3 +157,32 @@
 :root[data-skin="hall"] button { border-radius: 8px; font-weight: 600; }
 :root[data-skin="hall"] button.primary:hover:not(:disabled) { filter: brightness(1.08); }
 :root[data-skin="hall"] button:not(.primary):not(.tool-btn):not([aria-pressed="true"]):not(.on):not([aria-selected="true"]):not(.start-primary):not(.danger.solid) { background-color: var(--panel); }
+
+/* ---------- flat panels ----------
+ * The hall look is flat signage: panels sit on the page with a hairline and one radius; only floating things (dialogs, the time pill,
+ * menus) keep a shadow so they read as above the page. */
+:root[data-skin="hall"] .panel-box, :root[data-skin="hall"] .page .table-wrap, :root[data-skin="hall"] .deal-sec { box-shadow: none; border-radius: 6px; }
+:root[data-skin="hall"] button:disabled.primary { opacity: 1; background: var(--panel-2); color: var(--text-dim); border: 1px dashed var(--line); }
+/* Larger split-flap readout for a page's headline figure (Finance value). */
+:root[data-skin="hall"] .flap.lg .fl { width: 1.45rem; height: 2.1rem; font-size: 1.35rem; }
+:root[data-skin="hall"] .flap.lg .fl.sp { width: .5rem; }
+
+/* ---------- Hub Board as a departure board ----------
+ * The departures table is the board itself: flap colours, mono type, green and red figures in board ink (never yellow on black).
+ * Below 1500px it takes the full width so no column is cut off; the block hours sit underneath. */
+:root[data-skin="hall"] .hb-box[aria-label="Departures and arrivals"] { background: var(--flap-bot); border: 0; color: var(--flap-ink); }
+:root[data-skin="hall"] .hb-box[aria-label="Departures and arrivals"] h2 { color: var(--flap-ink); opacity: .8; }
+:root[data-skin="hall"] .hb-table { font-family: var(--font-mono); }
+:root[data-skin="hall"] .hb-box[aria-label="Departures and arrivals"] .hb-table :is(th, td) { color: var(--flap-ink); border-color: var(--flap-seam); }
+:root[data-skin="hall"] .hb-box[aria-label="Departures and arrivals"] .hb-table thead th { opacity: .7; }
+:root[data-skin="hall"] .hb-box[aria-label="Departures and arrivals"] .hb-table tbody tr:nth-child(even) { background: var(--flap-top); }
+:root[data-skin="hall"] .hb-box[aria-label="Departures and arrivals"] .hb-table td.pos { color: var(--flap-pos); }
+:root[data-skin="hall"] .hb-box[aria-label="Departures and arrivals"] .hb-table td.neg { color: var(--flap-neg); }
+:root[data-skin="hall"] .hb-box[aria-label="Departures and arrivals"] .hb-dir { background: var(--sign); color: var(--sign-ink); border-radius: 3px; padding: .05rem .3rem; margin-right: .45rem; opacity: 1; }
+:root[data-skin="hall"] .hb-box[aria-label="Departures and arrivals"] .hb-empty { color: var(--flap-ink); }
+@media (max-width: 1500px) {
+  :root[data-skin="hall"] .hb-grid { grid-template-columns: minmax(0, 1fr); flex: none; }
+  :root[data-skin="hall"] .hb-grid .hb-box { min-height: auto; }
+  :root[data-skin="hall"] .hb-grid .hb-scroll { flex: none; overflow-x: auto; overflow-y: visible; }
+}
+:root[data-skin="hall"] .hb-box[aria-label="Departures and arrivals"] .hb-table thead th { background: var(--flap-bot); }

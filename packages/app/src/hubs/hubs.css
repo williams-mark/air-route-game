@@ -30,7 +30,7 @@
 .hubs-table .num { text-align: right; }
 .hubs-table tr.yours > * { background: color-mix(in srgb, var(--accent) 9%, transparent); }
 .hubs-table .src { color: var(--text-dim); max-width: 14rem; overflow: hidden; text-overflow: ellipsis; }
-.hubs-est { color: var(--sev-warn); font-weight: 600; }
+.hubs-est { color: var(--text-dim); font-style: italic; font-weight: 600; }
 .hubs-tag { margin-left: .45rem; font-size: .66rem; text-transform: uppercase; letter-spacing: .05em; border-radius: 999px; padding: .05rem .4rem; border: 1px solid var(--line); color: var(--text-dim); font-weight: 600; }
 .hubs-tag.you { color: var(--accent); border-color: var(--accent); }
 .hubs-tag.prem { color: var(--sev-warn); border-color: var(--sev-warn); }

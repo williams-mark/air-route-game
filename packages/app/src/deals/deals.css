@@ -1,9 +1,10 @@
 /* Deal review, Make an offer and the integration checklist. Colours from theme.css only. */
-.deal-review { width: min(46rem, 100%); max-height: calc(100vh - 2rem); padding: 0 1.2rem 1rem; display: flex; flex-direction: column; gap: .8rem; }
+.deal-review { width: min(46rem, 100%); max-height: calc(100vh - 2rem); padding: 0 1.2rem 1rem; display: flex; flex-direction: column; gap: .8rem; overflow-y: auto; }
+.deal-review > * { flex-shrink: 0; } /* scroll the dialog rather than squash its sections */
 .deal-head { position: sticky; top: 0; z-index: 1; background: var(--panel); padding-top: 1.1rem; padding-bottom: .3rem; border-bottom: 1px solid var(--line); }
 .deal-head h1 { margin: .15rem 0 .2rem; font-size: 1.35rem; }
 .deal-head h1:focus { outline: none; }
-.deal-kicker { font-size: .74rem; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); font-weight: 600; }
+.deal-kicker { margin-bottom: .45rem; }
 .deal-reason { margin: 0; color: var(--text-dim); font-size: .9rem; }
 .deal-reply { margin: 0; padding: .55rem .8rem; border-left: 3px solid var(--accent); background: var(--panel-2); border-radius: 0 8px 8px 0; font-size: .9rem; }
 

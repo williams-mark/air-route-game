@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { disposalQuote, routesFlownBy } from "@arg/sim";
 import { formatDate, formatMoney } from "../sim/format";
+import { Signage } from "../ui/Signage";
 import { bridge, togglePause, useSimSelector } from "../sim/useSim";
 import { useUi } from "../store";
 import { useToasts } from "../routes/store";
@@ -74,7 +75,7 @@ function IntegrationBody({ v, onClose }: { v: IntegrationView; onClose: () => vo
   return (
     <Modal label={`Integrating ${v.rivalName}`} className="dialog deal-review integ" initialFocus="h1" onClose={onClose}>
       <header className="deal-head">
-        <span className="deal-kicker">Closed {formatDate(v.day)} · {finished ? "checklist done" : "clock paused"}</span>
+        <Signage className="deal-kicker" code="M&A" label={`Closed ${formatDate(v.day)}`} status={finished ? "Checklist done" : "Clock paused"} tone={finished ? "go" : "hold"} />
         <h1 tabIndex={-1}>Integrating {v.rivalName}</h1>
       </header>
 
