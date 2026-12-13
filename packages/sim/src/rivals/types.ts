@@ -100,6 +100,8 @@ export interface RivalAirline {
   exitedUntil: Record<string, number>;
   /** World field: market key -> day before which the airline does not react again to the player cutting that market. */
   reactedUntil?: Record<string, number>;
+  /** Day before which the airline will not hold another fuel-shock review (engine.ts reviewFuelShock). Absent = never held one. */
+  fuelReviewUntil?: number;
   /** Markets where the player's presence is already known (so only new player entries provoke). */
   playerSeen: string[];
   /** Persistent bias of this airline's profit estimates, as a fraction of route revenue (optimistic > 0). */

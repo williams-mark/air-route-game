@@ -6,7 +6,7 @@ import { makeContext, stepRivalsWeek } from "./engine";
 
 export * from "./types";
 export * from "./config";
-export { createRivals, rivalItinerariesFor, competitorItinerariesFor, topAirportsByDemand, worldName, marketKey, canServe, evaluateMarket, makeContext, weeklyFixed, scopeOf, inScope, candidatePairs, CANDIDATE_TOP_K, REACT_CUT_SHARE, REACT_COOLDOWN_DAYS } from "./engine";
+export { createRivals, rivalItinerariesFor, competitorItinerariesFor, topAirportsByDemand, worldName, marketKey, canServe, evaluateMarket, makeContext, weeklyFixed, scopeOf, inScope, candidatePairs, CANDIDATE_TOP_K, REACT_CUT_SHARE, REACT_COOLDOWN_DAYS, FUEL_SHOCK_RISE, FUEL_REVIEW_COOLDOWN_DAYS, fuelShockRise } from "./engine";
 export { rivalReports, rivalNews, rivalIndustry } from "./reports";
 
 /** Called at the end of `stepDay` for the day just simulated. Acts on days divisible by 7; returns the same state otherwise. */

@@ -6,6 +6,7 @@ import { runChoice, type Itinerary } from "../demand/choice";
 import { benchmarkFareFor, outsideFor } from "../demand/fares";
 import { baseWeeklyDemand, datedBaseWeekly, marketOnDay, segmentMap } from "../demand/market";
 import { aircraftEquivalentFor, blockHours, evaluateRoute, isRangeFeasible, monthlyOwnershipUsd, type CabinInput } from "../finance/ledger";
+import { marketJetAPriceUsdPerGallon } from "../finance/fuel";
 import { OUTSTATION_PARAMS } from "../fleet/hubs";
 import { defaultLayout } from "../fleet/layout";
 import { distanceKm, simRunwayM } from "../geo";
@@ -844,6 +845,8 @@ export function stepRivalsWeek(
 
   // 6b. World field: rivals react within the week when the player cuts a market hard or leaves it.
   if (ctx.world) reactToPlayerCuts(ctx, rivals, sink);
+  // 6c. A fuel shock brings every airline's frequency review forward (this week's results already carry the higher price).
+  reviewFuelShock(ctx, rivals, sink);
 
   // 7. Insolvency.
   for (const air of rivals.airlines) {
@@ -855,6 +858,37 @@ export function stepRivalsWeek(
 
   rivals.news = [...rivals.news, ...sink.news].slice(-RP.newsLimit);
   return { rivals, bankruptcies, notices: sink.notices };
+}
+
+/** A fuel shock: the last 4 weeks' average price at least this far above the last 26 weeks' (finance/fuel.ts, seeded market price). */
+export const FUEL_SHOCK_RISE = 0.15;
+/** Days before an airline holds another fuel-shock review. */
+export const FUEL_REVIEW_COOLDOWN_DAYS = 91;
+
+/** Rise of the 4-week average fuel price over the 26-week average on `day` (0.2 = 20% above). Stateless: read from the index. */
+export function fuelShockRise(day: number, seed: number | undefined): number {
+  let short = 0, long = 0;
+  for (let w = 0; w < 26; w++) {
+    const p = marketJetAPriceUsdPerGallon(day - 7 * w, seed);
+    long += p;
+    if (w < 4) short += p;
+  }
+  return short / 4 / (long / 26) - 1;
+}
+
+/**
+ * Fuel-shock reviews (markets proposal): when fuel jumps FUEL_SHOCK_RISE above its half-year average, every active airline that
+ * did not decide this week brings its monthly frequency review forward once, on this week's results (which already pay the
+ * higher price), and pays no dividend for it. Cuts say "as fuel climbs". Each airline then waits FUEL_REVIEW_COOLDOWN_DAYS.
+ * Archetypes differ through their own thresholds and estimate noise; nothing else is special-cased.
+ */
+function reviewFuelShock(ctx: RivalCtx, rivals: RivalsState, sink: Sink) {
+  if (fuelShockRise(ctx.day, ctx.fuelSeed) < FUEL_SHOCK_RISE) return;
+  for (const air of rivals.airlines) {
+    if (air.status !== "active" || air.lastDecisionDay === ctx.day || (air.fuelReviewUntil ?? -Infinity) > ctx.day) continue;
+    air.fuelReviewUntil = ctx.day + FUEL_REVIEW_COOLDOWN_DAYS;
+    monthly(ctx, sink, air, ARCHETYPES[air.archetype], " as fuel climbs", true);
+  }
 }
 
 /** A cut of at least this share of the player's weekly flights in a market (or an exit) triggers a rival review of that market. */
@@ -997,10 +1031,10 @@ function updatePricing(ctx: RivalCtx, sink: Sink, air: RivalAirline, rt: RivalRo
   }
 }
 
-function monthly(ctx: RivalCtx, sink: Sink, air: RivalAirline, spec: ArchetypeSpec) {
-  // Dividends keep cash bounded.
+function monthly(ctx: RivalCtx, sink: Sink, air: RivalAirline, spec: ArchetypeSpec, why = "", review = false) {
+  // Dividends keep cash bounded (on the regular review only; a brought-forward review pays none).
   const cap = air.initialCash * RP.dividendCapMultiple;
-  if (air.cash > cap) air.cash -= (air.cash - cap) * RP.dividendShare;
+  if (!review && air.cash > cap) air.cash -= (air.cash - cap) * RP.dividendShare;
 
   const fixed = weeklyFixed(air, ctx);
   const distressed = (air.cash < RP.distressWeeksOfCost * fixed && air.lossWeeks >= 8) || air.lossWeeks >= RP.distressLossWeeks;
@@ -1015,11 +1049,11 @@ function monthly(ctx: RivalCtx, sink: Sink, air: RivalAirline, spec: ArchetypeSp
     for (const { r } of losers) {
       air.routes = air.routes.filter((x) => x !== r);
       air.exitedUntil[marketKey(r.origin, r.destination)] = ctx.day + RP.reentryCooldownDays;
-      emit(ctx, sink, air, "exit", `${air.name} withdraws from ${r.origin}-${r.destination}.`, { origin: r.origin, destination: r.destination });
+      emit(ctx, sink, air, "exit", `${air.name} withdraws from ${r.origin}-${r.destination}${why}.`, { origin: r.origin, destination: r.destination });
     }
     const released = releaseSurplus(air, ctx);
     if (losers.length > 0 || released > 0) {
-      emit(ctx, sink, air, "shrink", `${air.name} is cutting back: ${losers.length} route(s) closed, ${released} aircraft returned.`, { aircraft: released });
+      emit(ctx, sink, air, "shrink", `${air.name} is cutting back${why}: ${losers.length} route(s) closed, ${released} aircraft returned.`, { aircraft: released });
     }
     return;
   }
@@ -1043,7 +1077,7 @@ function monthly(ctx: RivalCtx, sink: Sink, air: RivalAirline, spec: ArchetypeSp
     }
     if (rt.frequency !== before) {
       const pct = Math.round((Math.abs(rt.frequency - before) / before) * 100);
-      emit(ctx, sink, air, "frequency", `${air.name} ${rt.frequency > before ? "adds" : "cuts"} ${rt.origin}-${rt.destination} to ${rt.frequency}/wk.`, {
+      emit(ctx, sink, air, "frequency", `${air.name} ${rt.frequency > before ? "adds" : "cuts"} ${rt.origin}-${rt.destination} to ${rt.frequency}/wk${rt.frequency < before ? why : ""}.`, {
         origin: rt.origin, destination: rt.destination, pct, frequency: rt.frequency,
       });
     }
