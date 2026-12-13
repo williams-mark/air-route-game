@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { disposalQuote, routesFlownBy } from "@arg/sim";
 import { formatDate, formatMoney } from "../sim/format";
 import { Signage } from "../ui/Signage";
@@ -41,13 +41,22 @@ function IntegrationBody({ v, onClose }: { v: IntegrationView; onClose: () => vo
   const setView = useUi((s) => s.setView);
   const select = useUi((s) => s.select);
   const [freq, setFreq] = useState<Record<string, string>>({});
+  // The result of the last Apply per row, shown in the row: a toast sits behind this modal, so a refusal looked like success.
+  const [rowMsg, setRowMsg] = useState<Record<string, { ok: boolean; text: string }>>({});
   const finished = integrationFinished(v);
 
   const apply = (routeId: string, value: string) => {
     const n = Math.round(Number(value));
     const r = bridge.dispatch({ kind: "updateRoute", id: routeId, patch: { weeklyFrequency: n } });
-    if (r && !r.ok) push("alert", r.error.message);
-    else push("good", `Schedule set to ${n}/wk.`);
+    if (r && !r.ok) {
+      setRowMsg((m) => ({ ...m, [routeId]: { ok: false, text: r.error.message } }));
+      push("alert", r.error.message);
+      return;
+    }
+    // Stored: drop the draft so the box shows the schedule the sim now holds.
+    setFreq((f) => { const { [routeId]: _done, ...rest } = f; return rest; });
+    setRowMsg((m) => ({ ...m, [routeId]: { ok: true, text: `Scheduled ${n}/wk from tomorrow.` } }));
+    push("good", `Schedule set to ${n}/wk.`);
   };
   const returnOne = (ids: string[]) => {
     const sim = bridge.getSim?.();
@@ -95,8 +104,10 @@ function IntegrationBody({ v, onClose }: { v: IntegrationView; onClose: () => vo
                 const val = freq[d.routeId] ?? String(d.frequency);
                 const typed = Number(val) !== d.frequency;
                 const delta = typed ? change(d.routeId, val) : null;
+                const msg = rowMsg[d.routeId];
                 return (
-                  <tr key={d.routeId}>
+                  <Fragment key={d.routeId}>
+                  <tr>
                     <th scope="row"><button type="button" className="link-btn" onClick={() => showRoute(d.routeId)}>{d.origin}-{d.destination}</button></th>
                     <td className="num">{d.playerFrequency}</td>
                     <td className="num">{d.rivalFrequency}</td>
@@ -104,6 +115,8 @@ function IntegrationBody({ v, onClose }: { v: IntegrationView; onClose: () => vo
                     <td className={`num ${delta === null ? "" : delta >= 0 ? "pos" : "neg"}`} data-testid={`integ-delta-${d.routeId}`} title="Change in weekly profit at the typed frequency, this route and the effect on your others">{delta === null ? "–" : formatMoney(delta, { sign: true })}</td>
                     <td><button type="button" disabled={!typed || !(Number(val) >= 1)} onClick={() => apply(d.routeId, val)}>Apply</button></td>
                   </tr>
+                  {msg && <tr className="integ-msg"><td colSpan={6} className={msg.ok ? "pos" : "neg"} role={msg.ok ? "status" : "alert"} data-testid={`integ-msg-${d.routeId}`}>{msg.text}</td></tr>}
+                  </Fragment>
                 );
               })}
             </tbody>

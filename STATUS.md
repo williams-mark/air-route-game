@@ -1,3 +1,20 @@
+## claude/nifty-pasteur-xev7d3: round 4, playtest of 8966731 (78/100; 13 Dec 2026)
+An outside playtest scored build 8966731 at 78/100 (76 before). Its one High finding was the merger checklist losing schedule changes.
+
+### Found and fixed
+- **High: integration changes vanished.** Root cause in `validateRoute` (sim `commands.ts`): a merged shared route is flown partly by inherited aircraft, so it needs more hours than its own type has. Every edit was then refused for block hours, even a cut. The checklist's draft box kept showing the typed value, and the refusal toast sat behind the modal.
+  - An edit that keeps the pair and type and does not raise frequency now skips the feasibility, slot, hours and outstation checks; it can only free capacity. Tested in `commands.test.ts`. Probed: 1979 and 1982 ORD purchases went from 1 refused route to 0.
+  - The checklist row shows the result ("Scheduled 14/wk from tomorrow" or the refusal) and clears the draft only once stored. The takeover e2e applies a cut and checks both.
+- **Medium: a finished checklist reopened on Continue.** It now opens by itself only while unfinished; the dock still reaches it.
+
+### Left from this playtest
+- **Deal funding lines:** buyer cash, funding gap, target cash used, and the post-close reserve, shown separately on the offer and the review.
+- **Value bridge:** a "deal cash and one-time changes" line in the first combined month.
+- **Empty value card** on a migrated save until the first monthly snapshot: show a dated estimate or when the first one comes.
+- **Integration as a planning screen:** one draft across all overlaps, network before and after, lease bill.
+- **Inbound bid not verified** in that playtest; a short acquisition scenario would test it.
+- **Rival notices** that open the route's before-and-after capacity and fares.
+
 ## claude/nifty-pasteur-xev7d3: night push, M&A and value made clear, charts, departure-board style (13 Dec 2026)
 The owner's priorities, in order: M&A and valuations fully working and clear; the all-red bar charts; the departure-hall style. Each round: cold review subagents, then fixes, then review again.
 

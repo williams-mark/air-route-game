@@ -751,6 +751,17 @@ for (const theme of themes) {
     await integ.waitFor({ timeout: 5000 });
     assert(/integrating/i.test(await integ.locator("h1").innerText()), "checklist title");
     await shot(p7, theme, "deal-integration");
+    // A cut on a shared route is stored and confirmed in its row (it once failed silently behind the modal).
+    const dupRow = integ.locator(".integ-table").first().locator("tbody tr").first();
+    if (await dupRow.locator("input").count()) {
+      const was = Number(await dupRow.locator("input").inputValue());
+      const to = Math.max(1, was - 3);
+      await dupRow.locator("input").fill(String(to));
+      await dupRow.getByRole("button", { name: "Apply" }).click();
+      const msg = integ.locator("[data-testid^=integ-msg-]").first();
+      assert(new RegExp(`Scheduled ${to}/wk`).test(await msg.innerText()), "Apply confirms the stored schedule in the row: " + (await msg.innerText()));
+      assert(Number(await dupRow.locator("input").inputValue()) === to, "the box shows the stored schedule");
+    }
     for (const item of ["duplicates", "commitments", "leases", "cash"]) await p7.click(`[data-testid=integ-done-${item}]`);
     await p7.click("[data-testid=integ-resume]");
     assert((await p7.locator("[data-testid=dock-integration]").count()) === 0, "finished checklist leaves the dock");

@@ -69,6 +69,19 @@ describe("openRoute", () => {
 });
 
 describe("updateRoute / closeRoute", () => {
+  it("a route over its type's hours still takes a cut or a fare change, but not a raise (a merged route flown by inherited aircraft)", () => {
+    const s0 = sc();
+    const r = s0.world.routes.find((x) => s0.world.fleet.filter((a) => a.typeId === x.typeId).length > 0)!;
+    // Take away every aircraft of the route's type: the route now needs more hours than its type has.
+    const over = { ...s0, world: { ...s0.world, fleet: s0.world.fleet.filter((a) => a.typeId !== r.typeId) } };
+    const raise = applyCommand(over, { kind: "updateRoute", id: r.id, patch: { weeklyFrequency: r.weeklyFrequency + 1 } }).result;
+    expect(raise).toMatchObject({ ok: false, error: "insufficient_block_hours" });
+    const cut = applyCommand(over, { kind: "updateRoute", id: r.id, patch: { weeklyFrequency: Math.max(1, r.weeklyFrequency - 1) } });
+    expect(cut.result.ok).toBe(true);
+    expect(cut.state.world.routes.find((x) => x.id === r.id)!.weeklyFrequency).toBe(Math.max(1, r.weeklyFrequency - 1));
+    expect(applyCommand(over, { kind: "updateRoute", id: r.id, patch: { fares: { ...r.fares, Y: r.fares.Y + 10 } } }).result.ok).toBe(true);
+  });
+
   it("patches frequency and fares, validates the result", () => {
     const s0 = sc();
     const id = s0.world.routes[0]!.id;

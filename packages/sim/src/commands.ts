@@ -254,7 +254,12 @@ export function routeFeasibilityError(a: Airport, b: Airport, type: AircraftType
   return null;
 }
 
-function validateRoute(state: SimState, spec: RouteSpec, selfId: Id | null, checkFleet: boolean, categoryId?: Id): Validated | CommandError {
+/**
+ * `unchanged` marks an edit to an existing route that keeps its pair and type and does not raise its frequency. Such an edit
+ * can only free capacity, so the feasibility, slot, block-hour and outstation checks are skipped: a route that is over its own
+ * type's hours (a merged route flown partly by inherited aircraft) must still accept a cut or a fare change.
+ */
+function validateRoute(state: SimState, spec: RouteSpec, selfId: Id | null, checkFleet: boolean, categoryId?: Id, unchanged = false): Validated | CommandError {
   const a = state.airports.find((x) => x.id === spec.origin);
   const b = state.airports.find((x) => x.id === spec.destination);
   if (!a) return fail("unknown_airport", `Unknown origin airport "${spec.origin}".`);
@@ -277,9 +282,10 @@ function validateRoute(state: SimState, spec: RouteSpec, selfId: Id | null, chec
   );
   if (dup) return fail("duplicate_route", `${a.id}-${b.id} is already flown (${dup.id}); update that route instead.`);
 
+  const dist = distanceKm(a, b);
+  if (unchanged) return { a, b, type, dist, warnings: [] };
   const blocked = routeFeasibilityError(a, b, type, state.world.day);
   if (blocked) return fail(blocked.code, blocked.message);
-  const dist = distanceKm(a, b);
   // Slots a week at both ends (not checked while the notional fleet can fly unowned types; same rule as block hours).
   if (!state.params.notionalFleet) {
     const need = routeSlots(spec);
@@ -634,7 +640,7 @@ function apply(state: SimState, cmd: AnyCommand): { state: SimState; result: Com
       if (target === null) delete merged.targetLoadFactor;
       else if (target !== undefined) merged.targetLoadFactor = target;
       const pairOrTypeChanged = merged.origin !== cur.origin || merged.destination !== cur.destination || merged.typeId !== cur.typeId;
-      const v = validateRoute(state, merged, cur.id, pairOrTypeChanged);
+      const v = validateRoute(state, merged, cur.id, pairOrTypeChanged, undefined, !pairOrTypeChanged && merged.weeklyFrequency <= cur.weeklyFrequency);
       if ("ok" in v) return { state, result: v };
       const next = pushEvents(
         { ...state, world: { ...state.world, routes: state.world.routes.map((r) => (r.id === cur.id ? merged : r)) } },
