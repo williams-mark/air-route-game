@@ -146,7 +146,7 @@ Three fresh reviewers played cold (M&A, value and charts, style), and checked th
 
 ### Gate
 - `pnpm typecheck && pnpm test && pnpm build`: exit 0 (desktop 25, data 87, sim 620, app 387; build OK).
-- e2e before the round-2 fixes: hall 68/68, classic 68/68. After them, targeted checks pass: takeover 2/2, route creator 8/8, company value 2/2, offer 4/4.
+- e2e after the round-2 fixes: hall 68/68, classic 68/68.
 - Screenshots read: Fleet, Hubs and Routes in light and dark, with the reserved band and orange warnings.
 
 ## claude/nifty-pasteur-xev7d3: cash takeovers, the M&A pilot (markets proposal, slice 2, 13 Dec 2026)
