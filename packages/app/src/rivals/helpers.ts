@@ -1,8 +1,9 @@
-// Fog-of-war helpers for the rivals UI. Everything here works from rivalReports()/the public rival fields only: no cash, no profit.
+// Fog-of-war helpers for the rivals UI. Everything here works from rivalReports(), rivalValueReports() (ranges and bands) and the
+// public rival fields: never an exact cash or profit figure.
 import type { Id, Route } from "@arg/contracts";
 import { airportById } from "@arg/data";
 import { formatMonthYear } from "../sim/format";
-import { distanceKm, rivalReports, type Archetype, type RivalMarketCarrier, type RivalMarketReport, type RivalNewsItem, type SimState } from "@arg/sim";
+import { distanceKm, rivalReports, rivalValueReports, type Archetype, type RivalMarketCarrier, type RivalMarketReport, type RivalNewsItem, type SimState } from "@arg/sim";
 
 export interface RivalListItem {
   id: Id;
@@ -20,6 +21,8 @@ export interface RivalListItem {
   onOrder: number;
   /** Delivery day of the first aircraft on order, or null. */
   firstDelivery: number | null;
+  /** Estimated value range and bands, as of the day the view was built; null for an airline with no routes. */
+  value: { low: number; high: number; margin: string; cash: string } | null;
 }
 
 export interface RivalsView {
@@ -40,6 +43,16 @@ export function fleetBand(n: number): string {
   return "50+";
 }
 
+/** A rival's value range in short form: "$92M–$138M", "$1.4B–$2.1B". */
+export function valueRangeText(low: number, high: number): string {
+  const one = (x: number) => {
+    const sign = x < 0 ? "−" : "";
+    const a = Math.abs(x);
+    return a >= 1e9 ? `${sign}$${(a / 1e9).toFixed(1)}B` : `${sign}$${Math.round(a / 1e6)}M`;
+  };
+  return `${one(low)}–${one(high)}`;
+}
+
 export const ARCHETYPE_LABEL: Record<Archetype, string> = {
   legacy: "Legacy carrier", lcc: "Low-cost carrier", regional: "Regional", interisland: "Inter-island",
 };
@@ -58,11 +71,13 @@ export function rivalStatusText(r: Pick<RivalListItem, "status" | "routeCount" |
 export function buildRivalsView(sim: Pick<SimState, "rivals" | "world">): RivalsView {
   const r = sim.rivals;
   if (!r) return EMPTY_RIVALS;
+  const values = new Map(rivalValueReports(sim).map((v) => [v.rivalId, v]));
   const list = r.airlines.map((a): RivalListItem => ({
     id: a.id, name: a.name, archetype: a.archetype, hub: a.bases[0] ?? "", fleetBand: a.status === "active" ? fleetBand(a.fleet.length) : "none",
     routeCount: a.status === "active" ? a.routes.length : 0, status: a.status, foundedDay: a.foundedDay,
     outstations: a.status === "active" ? [...(a.outstations ?? [])] : [], onOrder: a.status === "active" ? (a.orders ?? []).reduce((n, o) => n + o.count, 0) : 0,
     firstDelivery: a.status === "active" && (a.orders ?? []).length > 0 ? Math.min(...a.orders!.map((o) => o.deliveryDay)) : null,
+    value: (() => { const v = values.get(a.id); return v && v.activeRoutes > 0 ? { low: v.valueLow, high: v.valueHigh, margin: v.marginBand, cash: v.cashBand } : null; })(),
   })).sort((x, y) => (x.status === y.status ? x.name.localeCompare(y.name) : x.status === "active" ? -1 : 1));
   return { list, markets: rivalReports(sim), news: r.news.slice(-300) };
 }

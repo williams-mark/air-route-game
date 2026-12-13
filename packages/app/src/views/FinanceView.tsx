@@ -1,7 +1,7 @@
 import { useMemo } from "react";
-import { ADVERSE_FUEL_SHOCK, CREDIT_PARAMS, DIVERSITY_PARAMS, dayToDate, fuelExposure, maintenanceEnabled } from "@arg/sim";
+import { ADVERSE_FUEL_SHOCK, CREDIT_PARAMS, DIVERSITY_PARAMS, dayToDate, fuelExposure, maintenanceEnabled, valuationBridge, VALUATION_PARAMS, type ValuationPoint } from "@arg/sim";
 import { monthly, type CostKey, type DayRecord, type MonthRecord } from "../sim/finance";
-import { formatDate, formatMoney } from "../sim/format";
+import { formatDate, formatMoney, formatMonthYear } from "../sim/format";
 import { bridge, useSimSelector } from "../sim/useSim";
 
 const SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -170,6 +170,93 @@ function FuelPanel() {
   );
 }
 
+/** One step of the value bridge: a floating bar from the running total before it to the total after it. */
+interface Step { label: string; from: number; to: number; total?: boolean; tip: string }
+
+/** Steps of the bridge from last month's estimate to this month's; zero parts other than operations and cash are left out. */
+export function bridgeSteps(prev: ValuationPoint, next: ValuationPoint): Step[] {
+  const b = valuationBridge(prev, next);
+  const parts: [string, number, string, boolean][] = [
+    ["Operations", b.operationsUsd, "Change in normalized earnings, times the multiple", true],
+    ["Fuel", b.fuelUsd, "Change in the fuel adjustment, times the multiple", false],
+    ["Fleet", b.fleetUsd, "Aircraft bought, sold, delivered or aged, and deposits paid", false],
+    ["Floor", b.recoveryUsd, "Change in the floor that values a losing airline at what its fleet would fetch", false],
+    ["Cash", b.cashUsd, "Change in cash; an overdraft counts as debt", true],
+  ];
+  const steps: Step[] = [{ label: formatMonthYear(prev.day - 1), from: 0, to: prev.equityUsd, total: true, tip: "Estimate a month ago" }];
+  let run = prev.equityUsd;
+  for (const [label, v, tip, always] of parts) {
+    if (!always && Math.abs(v) < 0.5e6) continue;
+    steps.push({ label, from: run, to: run + v, tip });
+    run += v;
+  }
+  steps.push({ label: formatMonthYear(next.day - 1), from: 0, to: next.equityUsd, total: true, tip: "Estimate now" });
+  return steps;
+}
+
+/** Company value: estimated equity value, what it is made of, and a waterfall of what moved it since last month. */
+function CompanyValuePanel() {
+  const points = useSimSelector(() => bridge.getSim?.()?.valuations ?? null);
+  const pts = points ?? [];
+  const now = pts.at(-1);
+  if (!now) {
+    return (
+      <section className="panel-box" aria-label="Company value">
+        <h2>Company value</h2>
+        <p className="foot-note" style={{ margin: 0 }}>The first estimate comes at the start of next month, from the results so far.</p>
+      </section>
+    );
+  }
+  const prev = pts.at(-2);
+  const change = prev ? now.equityUsd - prev.equityUsd : null;
+  const early = now.windowDays < VALUATION_PARAMS.minDays;
+  const steps = prev ? bridgeSteps(prev, now) : [];
+  const ends = steps.flatMap((st) => [st.from, st.to]);
+  const lo = Math.min(0, ...ends), hi = Math.max(0, ...ends);
+  const pos = (v: number) => ((v - lo) / (hi - lo || 1)) * 100;
+  return (
+    <section className="panel-box" aria-label="Company value">
+      <h2>Company value</h2>
+      <div className="value-top">
+        <div className="value-hero">
+          <span className="hint">Estimated equity value, {formatMonthYear(now.day - 1)}</span>
+          <b>{formatMoney(now.equityUsd)}</b>
+          {change !== null && <span className={change >= 0 ? "pos" : "neg"}>{formatMoney(change, { sign: true })} on last month</span>}
+          {early && <span className="hint">Early estimate: {now.windowDays} days of results</span>}
+        </div>
+        <dl className="credit-grid">
+          <div><dt>Normalized earnings</dt><dd className={now.earningsUsd < 0 ? "neg" : ""}>{formatMoney(now.earningsUsd)}/yr</dd></div>
+          <div><dt>Fuel adjustment</dt><dd className={now.fuelAdjustmentUsd < 0 ? "neg" : now.fuelAdjustmentUsd > 0 ? "pos" : ""}>{formatMoney(now.fuelAdjustmentUsd, { sign: true })}/yr</dd></div>
+          <div><dt>Operations at ×{now.multiple}</dt><dd>{formatMoney(now.operatingValueUsd + now.recoveryTopUpUsd)}</dd></div>
+          <div><dt>Owned aircraft</dt><dd>{formatMoney(now.fleetValueUsd + now.depositsUsd)}</dd></div>
+          <div><dt>Cash</dt><dd className={now.cashUsd < 0 ? "neg" : ""}>{formatMoney(now.cashUsd)}</dd></div>
+          <div><dt>Book equity</dt><dd>{formatMoney(now.bookEquityUsd)}</dd></div>
+        </dl>
+      </div>
+      {steps.length > 0 && (
+        <>
+          <h3 className="fuel-h">What moved it</h3>
+          <ul className="value-bridge" aria-label="Change in value since last month">
+            {steps.map((st) => {
+              const a = Math.min(st.from, st.to), b = Math.max(st.from, st.to);
+              const d = st.to - st.from;
+              const kind = st.total ? "total" : d >= 0 ? "up" : "down";
+              return (
+                <li key={st.label} title={`${st.tip}: ${st.total ? formatMoney(st.to) : formatMoney(d, { sign: true })}`}>
+                  <span className="name">{st.label}</span>
+                  <span className="track" aria-hidden="true"><span className={kind} style={{ left: `${pos(a).toFixed(2)}%`, width: `${Math.max(0.6, pos(b) - pos(a)).toFixed(2)}%` }} /></span>
+                  <span className={`v ${st.total ? "" : d >= 0 ? "pos" : "neg"}`}>{st.total ? formatMoney(st.to) : formatMoney(d, { sign: true })}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+      <p className="foot-note">Owned aircraft are charged a lease in the earnings and counted once at resale value. Overdraft is debt. No share price: the airline is private.</p>
+    </section>
+  );
+}
+
 /** Fleet commonality: how many aircraft types are in service, how many are free, and what the extra ones cost each month. */
 function DiversityPanel() {
   const d = useSimSelector((s) => s.diversity);
@@ -249,6 +336,7 @@ export default function FinanceView() {
         <div className="fin-stat"><span className="k">Margin</span><span className={`v ${ytd.profit >= 0 ? "pos" : "neg"}`}>{ytd.revenue > 0 ? `${((ytd.profit / ytd.revenue) * 100).toFixed(1)}%` : "n/a"}</span></div>
       </section>
       <CreditPanel />
+      <CompanyValuePanel />
       <FuelPanel />
       <DiversityPanel />
       <DepositsPanel />

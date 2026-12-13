@@ -93,16 +93,16 @@ export function marginBand(margin: number | null): string {
   if (margin === null) return "No revenue";
   if (margin < -0.1) return "Loss over 10%";
   if (margin < 0) return "Loss under 10%";
-  if (margin < 0.05) return "0 to 5%";
-  if (margin < 0.1) return "5 to 10%";
+  if (margin < 0.05) return "0–5%";
+  if (margin < 0.1) return "5–10%";
   return "Over 10%";
 }
 
 export function cashBand(cash: number): string {
   if (cash < 0) return "Overdrawn";
   if (cash < 10e6) return "Under $10M";
-  if (cash < 50e6) return "$10M to $50M";
-  if (cash < 200e6) return "$50M to $200M";
+  if (cash < 50e6) return "$10M–$50M";
+  if (cash < 200e6) return "$50M–$200M";
   return "Over $200M";
 }
 

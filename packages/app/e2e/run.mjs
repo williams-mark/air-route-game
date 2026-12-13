@@ -689,6 +689,35 @@ for (const theme of themes) {
     await p5.close();
   });
 
+  await check(theme, "company value: Finance shows the estimate and its bridge, Competitors shows value bands", async () => {
+    const p6 = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    const errs = [];
+    p6.on("pageerror", (e) => errs.push(e.message));
+    await p6.addInitScript(() => { try { localStorage.clear(); } catch {} });
+    await p6.goto(`${base}?${QUERY}&theme=${theme}&paused=1`);
+    await p6.waitForFunction(() => window.__argMap && window.__argMap.loaded(), null, { timeout: 30000 });
+    await p6.keyboard.press("5");
+    await nav(p6, "Finance");
+    const card = p6.locator("section[aria-label='Company value']");
+    await card.waitFor({ timeout: 8000 });
+    // Two month ends are needed for a bridge (1 Feb and 1 Mar): up to 15 days a second at top speed.
+    await card.locator(".value-bridge li").first().waitFor({ timeout: 20000 });
+    await p6.keyboard.press("Space");
+    const ct = await card.innerText();
+    assert(/Estimated equity value/.test(ct) && /on last month/.test(ct) && /Book equity/.test(ct), "value card text: " + ct.slice(0, 240));
+    const rows = await card.locator(".value-bridge li").count();
+    assert(rows >= 4, "bridge should show last month, operations, cash and now; got " + rows);
+    await card.scrollIntoViewIfNeeded();
+    await shot(p6, theme, "value-finance");
+    await nav(p6, "Competitors");
+    await p6.getByRole("tab", { name: "Airlines" }).click();
+    const head = await p6.locator("table.data thead").first().innerText();
+    assert(/Value \(est\.\)/i.test(head) && /Margin/i.test(head) && /Cash/i.test(head), "airlines table headers: " + head);
+    await shot(p6, theme, "value-airlines");
+    assert(errs.length === 0, "page errors: " + errs[0]);
+    await p6.close();
+  });
+
   // Playtest brief: at step 9 one click on Finance switches screens, clears the route drawer and advances the tutorial.
   // Light theme clicks Finance with the drawer open; dark closes the drawer by hand first. Each skin's run covers both.
   const drawerPath = theme === "light";

@@ -7,7 +7,7 @@ import { AirportField } from "../routes/AirportField";
 import { useUi } from "../store";
 import { bridge, useSimSelector } from "../sim/useSim";
 import { formatDate } from "../sim/format";
-import { ARCHETYPE_LABEL, airportPresence, fareBandText, marketsOf, newsAt, rivalStatusText, routeCompetitors, type AirportRole } from "../rivals/helpers";
+import { ARCHETYPE_LABEL, airportPresence, valueRangeText, fareBandText, marketsOf, newsAt, rivalStatusText, routeCompetitors, type AirportRole } from "../rivals/helpers";
 import "../rivals/rivals.css";
 
 const MARKET_CAP = 60;
@@ -51,7 +51,7 @@ export default function RivalsView() {
     <div className="page rivals-page">
       <header className="page-head">
         <h1>Competitors</h1>
-        <p>{active} airlines flying. What anyone can see from their schedules: where they are based, where they fly, how often, on what, and at about what fare. Their finances are hidden.</p>
+        <p>{active} airlines flying. What anyone can see from their schedules: where they are based, where they fly, how often, on what, and at about what fare. Their finances show only as outside estimates.</p>
       </header>
       <div className="rv-tabs" role="tablist" aria-label="Competitors views">
         {([["airports", "By airport"], ["routes", "Your routes"], ["airlines", "Airlines"]] as const).map(([id, label]) => (
@@ -168,6 +168,7 @@ function AirlinesTab({ selected, select, onAirport, onMap }: { selected: Id | nu
   const [mq, setMq] = useState("");
   const [allMarkets, setAllMarkets] = useState(false);
   const sel = rivals.list.find((r) => r.id === selected) ?? null;
+  const anyOutstation = rivals.list.some((r) => r.outstations.length > 0);
   const mine = new Set(playerRoutes.map((r) => (r.origin < r.destination ? `${r.origin}-${r.destination}` : `${r.destination}-${r.origin}`)));
   const allOfRival = sel ? marketsOf(rivals, sel.id) : [];
   const q = fold(mq.trim());
@@ -178,16 +179,17 @@ function AirlinesTab({ selected, select, onAirport, onMap }: { selected: Id | nu
   return (
     <div className={`rivals-grid ${sel ? "with-detail" : ""}`}>
       <div className="table-wrap">
+        <p className="hint rv-value-note">Value, margin and cash are outside estimates over the last year: ranges and bands, never exact figures.</p>
         <table className="data">
-          <thead><tr><th scope="col">Airline</th><th scope="col">Type</th><th scope="col">Hub</th><th scope="col">Outstations</th><th scope="col">Fleet</th><th scope="col" className="num">Routes</th><th scope="col" className="num">On order</th><th scope="col">Status</th></tr></thead>
+          <thead><tr><th scope="col">Airline</th><th scope="col">Hub</th>{anyOutstation && <th scope="col">Outstations</th>}<th scope="col">Fleet</th><th scope="col" className="num">Routes</th><th scope="col" className="num">On order</th><th scope="col">Value (est.)</th><th scope="col">Margin</th><th scope="col">Cash</th><th scope="col">Status</th></tr></thead>
           <tbody>
             {rivals.list.map((r) => (
               <tr key={r.id} className={selected === r.id ? "selected" : ""}>
-                <th scope="row"><button className="row-link" aria-pressed={selected === r.id} onClick={() => select(selected === r.id ? null : r.id)}>{r.name}</button></th>
-                <td>{ARCHETYPE_LABEL[r.archetype]}</td>
+                <th scope="row"><button className="row-link" aria-pressed={selected === r.id} onClick={() => select(selected === r.id ? null : r.id)}>{r.name}</button><span className="hint rv-type">{ARCHETYPE_LABEL[r.archetype]}</span></th>
                 <td><button className="row-link" onClick={() => onAirport(r.hub)}>{r.hub}</button></td>
-                <td>{r.outstations.length === 0 ? <span className="hint">none</span> : r.outstations.map((o, i) => <span key={o}>{i > 0 && ", "}<button className="row-link" onClick={() => onAirport(o)}>{o}</button></span>)}</td>
+                {anyOutstation && <td>{r.outstations.length === 0 ? <span className="hint">none</span> : r.outstations.map((o, i) => <span key={o}>{i > 0 && ", "}<button className="row-link" onClick={() => onAirport(o)}>{o}</button></span>)}</td>}
                 <td>{r.fleetBand}</td><td className="num">{r.routeCount}</td><td className="num">{r.onOrder > 0 ? r.onOrder : <span className="hint">0</span>}</td>
+                {r.value ? <><td style={{ whiteSpace: "nowrap" }}>{valueRangeText(r.value.low, r.value.high)}</td><td>{r.value.margin}</td><td>{r.value.cash}</td></> : <td colSpan={3}><span className="hint">No service to report</span></td>}
                 <td>{(() => { const st = rivalStatusText(r); return <span className={st.active ? "st-active" : "st-stored"}>{st.text}</span>; })()}</td>
               </tr>
             ))}
