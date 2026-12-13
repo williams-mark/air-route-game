@@ -12,7 +12,9 @@ import { Flap } from "../ui/Flap";
 import "./deals.css";
 
 const pct = (x: number) => `${x >= 0 ? "+" : ""}${Math.round(x * 100)}%`;
-const toM = (usd: number) => String(Math.round(usd / 1e6));
+// Two decimals, so a typed $101.5M or a $8.75M allowance reads back as entered.
+const toM = (usd: number) => String(Math.round(usd / 1e4) / 100);
+const exactM = (usd: number) => `$${(Math.round(usd / 1e4) / 100).toFixed(2)}M`;
 const fromM = (s: string) => Math.round(Number(s) * 1e6);
 
 /** The deal review: one panel for both directions. Figures first, at most a few sentences. */
@@ -61,10 +63,12 @@ function DealReviewBody({ v, onClose }: { v: NonNullable<ReturnType<typeof dealV
   const askValid = Number.isFinite(ask.priceUsd) && ask.priceUsd > 0 && Number.isFinite(ask.transitionUsd) && ask.transitionUsd >= 0;
   const risk = askValid ? previewRisk(deal, ask) : null;
 
+  // A refusal shows inside the dialog too: a toast alone sits behind the modal, and the button seemed to do nothing.
+  const [refused, setRefused] = useState<string | null>(null);
   const send = (cmd: Parameters<typeof bridge.dispatch>[0], after?: () => void) => {
     const r = bridge.dispatch(cmd);
-    if (r && !r.ok) push("alert", r.error.message);
-    else after?.();
+    if (r && !r.ok) { setRefused(r.error.message); push("alert", r.error.message); }
+    else { setRefused(null); after?.(); }
   };
   const accept = (brand: DealBrand) => send({ kind: "acceptDeal", brand });
   const decline = () => send({ kind: "declineDeal" }, onClose);
@@ -109,7 +113,7 @@ function DealReviewBody({ v, onClose }: { v: NonNullable<ReturnType<typeof dealV
         <div><dt>{inbound ? "Your value" : "Its value"}</dt><dd><Flap text={dealUsd(v.targetValueUsd)} /></dd></div>
         <div><dt>Premium</dt><dd className={v.premium >= 0 ? "pos" : "neg"}><Flap text={pct(v.premium)} /></dd></div>
         {!inbound && <div title="Your cash plus its cash at closing, less the rebrand and the reserve you must keep."><dt>You can pay</dt><dd className={canPay < deal.terms.priceUsd ? "neg" : ""} data-testid="deal-can-pay">{dealUsd(canPay)}</dd></div>}
-        {inbound && <div title="The most the combined airline may spend on the change of name. Cash pays only the chosen name's actual cost."><dt>Rebrand allowance</dt><dd>{formatMoney(deal.terms.transitionUsd)}</dd></div>}
+        {inbound && <div title="The most the combined airline may spend on the change of name. Cash pays only the chosen name's actual cost."><dt>Rebrand allowance</dt><dd><Flap text={exactM(deal.terms.transitionUsd)} /></dd></div>}
       </dl>
 
       <section className="deal-sec" aria-label="Cash at closing">
@@ -165,11 +169,11 @@ function DealReviewBody({ v, onClose }: { v: NonNullable<ReturnType<typeof dealV
         <details className="deal-counter">
           <summary>Counter once</summary>
           <div className="deal-form">
-            <label>Price, $M<input type="number" min={1} step={1} value={price} onChange={(e) => setPrice(e.target.value)} data-testid="deal-price" /></label>
-            {inbound && <label>Rebrand allowance, $M<input type="number" min={0} step={1} value={transition} onChange={(e) => setTransition(e.target.value)} /></label>}
+            <label>Price, $M<input type="number" min={1} step={0.01} value={price} onChange={(e) => setPrice(e.target.value)} data-testid="deal-price" /></label>
+            {inbound && <label>Rebrand allowance, $M<input type="number" min={0} step={0.01} value={transition} onChange={(e) => setTransition(e.target.value)} /></label>}
             {inbound && routes.length > 0 && (
               <>
-                <label>They must keep flying<select value={commitRoute} onChange={(e) => { setCommitRoute(e.target.value); const r = routes.find((x) => x.id === e.target.value); if (r) setCommitFreq(String(r.weeklyFrequency)); }}>
+                <label>Route they must keep<select value={commitRoute} onChange={(e) => { setCommitRoute(e.target.value); const r = routes.find((x) => x.id === e.target.value); if (r) setCommitFreq(String(r.weeklyFrequency)); }}>
                   <option value="">No commitment</option>
                   {routes.map((r) => <option key={r.id} value={r.id}>{r.origin}-{r.destination} ({r.weeklyFrequency}/wk)</option>)}
                 </select></label>
@@ -184,6 +188,7 @@ function DealReviewBody({ v, onClose }: { v: NonNullable<ReturnType<typeof dealV
         </details>
       )}
 
+      {refused && <p className="deal-risk risk-may_lose" role="alert" data-testid="deal-refused">{refused}</p>}
       <footer className="deal-actions">
         {offered && <button type="button" onClick={decline} data-testid="deal-decline">Decline</button>}
         <button type="button" onClick={onClose}>{offered ? "Decide later" : "Close"}</button>

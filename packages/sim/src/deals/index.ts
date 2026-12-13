@@ -146,6 +146,20 @@ export function inboundBid(state: SimState, air: RivalAirline, force = false): S
   }, `${reply} Reply by ${dayLabel(day + DEAL_PARAMS.replyDays)}.`);
 }
 
+/**
+ * The most the player can pay for a rival: own cash plus the rival's cash at closing, less the cheaper rebrand and the reserve. The one
+ * limit behind the offer, the counter and Accept (which uses the chosen brand), so the screens never disagree.
+ */
+export function maxPurchasePriceUsd(state: SimState, air: RivalAirline): number {
+  const brand = Math.min(...Object.values(brandCostsUsd(state, air)));
+  return Math.floor(state.world.cash + air.cash - brand - playerReserveUsd(state));
+}
+
+const overMax = (state: SimState, air: RivalAirline, priceUsd: number): string | null => {
+  const max = maxPurchasePriceUsd(state, air);
+  return priceUsd > max ? `${usdM(priceUsd, 1)} is more than you can pay: at most ${usdM(Math.max(0, max), 1)}, counting ${air.name}'s cash at closing and keeping your ${usdM(playerReserveUsd(state), 1)} reserve.` : null;
+};
+
 /** Why the player cannot bid for this rival now, or null. */
 export function proposeRefusal(state: SimState, rivalId: Id, priceUsd?: number): string | null {
   const d = dealsOf(state);
@@ -158,8 +172,8 @@ export function proposeRefusal(state: SimState, rivalId: Id, priceUsd?: number):
   if (until > state.world.day) return `${air.name} will not talk again for ${until - state.world.day} days.`;
   if (priceUsd !== undefined) {
     if (!(Number.isFinite(priceUsd) && priceUsd > 0)) return "The price must be a positive amount.";
-    const reserve = playerReserveUsd(state);
-    if (state.world.cash - priceUsd < reserve) return `${dealUsd(priceUsd)} would leave ${usdM(state.world.cash - priceUsd, 1)}; keep at least ${usdM(reserve, 1)} of your own cash.`;
+    const over = overMax(state, air, priceUsd);
+    if (over) return over;
   }
   return null;
 }
@@ -214,8 +228,8 @@ export function counterDeal(state: SimState, ask: { priceUsd: number; transition
   if (!air || air.status !== "active") return { state, outcome: { ok: false, code: "deal_refused", message: `${deal.rivalName} no longer flies.` } };
 
   if (deal.direction === "outbound") {
-    const reserve = playerReserveUsd(state);
-    if (state.world.cash - ask.priceUsd < reserve) return { state, outcome: { ok: false, code: "deal_refused", message: `Keep at least ${dealUsd(reserve)} of your own cash.` } };
+    const over = overMax(state, air, ask.priceUsd);
+    if (over) return { state, outcome: { ok: false, code: "deal_refused", message: over } };
     const ans = answerSellerBid({ priceUsd: ask.priceUsd, sellerName: air.name, targetValueUsd: deal.targetValueUsd, floorPremium: deal.limits.floorPremium, firstBid: false });
     const next: Deal = { ...deal, round: 1, reply: ans.reply, terms: { ...deal.terms, priceUsd: ans.priceUsd } };
     if (ans.outcome === "decline") return { state: endDeal(state, next, "declined", ans.reply), outcome: { ok: true, deal: { ...next, status: "declined" }, reply: ans.reply } };
@@ -275,7 +289,7 @@ export function acceptDeal(state: SimState, brand: DealBrand): { state: SimState
   if (refusal) return { state, outcome: { ok: false, code: activeDeal(state) ? "deal_refused" : "no_deal", message: refusal } };
   const deal = activeDeal(state)!;
   const next: Deal = { ...deal, status: "accepted", brand, closingDay: state.world.day + DEAL_PARAMS.closingDays };
-  const text = `Agreed: ${deal.direction === "inbound" ? `${deal.rivalName} buys ${state.airlineName}` : `you buy ${deal.rivalName}`} for ${dealUsd(deal.terms.priceUsd)}. Closing in ${DEAL_PARAMS.closingDays} days; you keep running the airline until then.`;
+  const text = `Agreed: ${deal.direction === "inbound" ? `${deal.rivalName} buys ${state.airlineName}` : `you buy ${deal.rivalName}`} for ${dealUsd(deal.terms.priceUsd)}. Closing in ${DEAL_PARAMS.closingDays} days; you run the airline as usual until closing day.`;
   return { state: withActive(state, next, text), outcome: { ok: true, deal: next, reply: text } };
 }
 

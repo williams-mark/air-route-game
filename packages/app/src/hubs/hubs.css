@@ -1,4 +1,4 @@
-.hubs { padding: .9rem 1.4rem calc(var(--pill-clear, 3rem) + .4rem); max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: .6rem; }
+.hubs { padding: 1.4rem 1.6rem calc(var(--pill-clear, 3rem) + .4rem); max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: .6rem; }
 .hubs-head { display: flex; align-items: baseline; gap: 1.2rem; flex-wrap: wrap; }
 .hubs-head h1 { margin: 0; font-size: 1.3rem; }
 .hubs-home, .hubs-total { font-size: .85rem; color: var(--text-dim); }

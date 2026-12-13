@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { dealUsd, playerReserveUsd } from "@arg/sim";
+import { dealUsd, maxPurchasePriceUsd } from "@arg/sim";
 import { bridge } from "../sim/useSim";
 import { useUi } from "../store";
 import { useToasts } from "../routes/store";
@@ -14,7 +14,8 @@ export function MakeOffer({ rivalId, rivalName, suggestedUsd, onClose }: { rival
   const [price, setPrice] = useState(String(Math.max(1, Math.round(suggestedUsd / 1e6))));
   const usd = Math.round(Number(price) * 1e6);
   const sim = bridge.getSim?.() ?? null;
-  const most = sim ? Math.max(0, sim.world.cash - playerReserveUsd(sim)) : 0;
+  const air = sim?.rivals?.airlines.find((a) => a.id === rivalId);
+  const most = sim && air ? Math.max(0, maxPurchasePriceUsd(sim, air)) : 0;
   const block = sim ? offerBlock(sim, rivalId, Number.isFinite(usd) ? usd : undefined) : "No game is running.";
   const estimate = suggestedUsd / 1.2;
   const risk = offerRisk(usd, estimate);
@@ -30,7 +31,7 @@ export function MakeOffer({ rivalId, rivalName, suggestedUsd, onClose }: { rival
       <header className="dialog-head"><h2>Buy {rivalName} for cash</h2></header>
       <div className="deal-offer-body">
         <label>Price, $M<input type="number" min={1} step={1} value={price} onChange={(e) => setPrice(e.target.value)} data-testid="offer-price" /></label>
-        <p className="hint">Outside estimates put its value near {dealUsd(estimate)}; its books open when it answers, so the true figure may differ. From your own cash you can pay up to {dealUsd(Math.floor(most / 1e6) * 1e6)} and keep your reserve; its cash joins yours at closing.</p>
+        <p className="hint">Outside estimates put its value near {dealUsd(estimate)}; its books open when it answers, so the true figure may differ. You can pay up to {dealUsd(Math.floor(most / 1e6) * 1e6)}, counting its cash at closing and keeping your reserve.</p>
         {block ? <p className="deal-risk risk-may_lose">{block}</p> : risk && <p className={`deal-risk risk-${risk}`} data-testid="offer-risk">{OFFER_RISK_TEXT[risk]}</p>}
       </div>
       <footer className="deal-actions">

@@ -256,7 +256,7 @@ export function mergeRival(state: SimState, deal: Deal): SimState {
 
   const onOrder = (rival.orders ?? []).reduce((n, o) => n + o.count, 0);
   const lines = [
-    `${newsText} Cash is now ${usdM(cash, 1)}: ${usdM(buyer, 1)} and ${usdM(target, 1)} at closing, less the ${usdM(deal.terms.priceUsd, 1)} price and ${usdM(transitionUsd, 1)} for the change of name.`,
+    `${newsText} Cash is now ${usdM(cash, 1)}: your ${usdM(deal.direction === "inbound" ? target : buyer, 1)} and ${rival.name}'s ${usdM(deal.direction === "inbound" ? buyer : target, 1)} at closing, less the ${usdM(deal.terms.priceUsd, 1)} price and ${usdM(transitionUsd, 1)} for the change of name.`,
     `${rival.fleet.length} aircraft${onOrder > 0 ? ` (and ${onOrder} on order)` : ""}, ${rival.routes.length} routes and ${rival.bases.length + (rival.outstations?.length ?? 0)} bases came over${duplicates.length ? `; ${duplicates.length} route${duplicates.length === 1 ? " is" : "s are"} now flown twice` : ""}. The clock is paused for the integration checklist.`,
     ...(trimmed.length ? [`${trimmed.length} inherited route${trimmed.length === 1 ? " was" : "s were"} cut back to fit your maintenance plan: ${rival.name} flew its aircraft harder.`] : []),
   ];

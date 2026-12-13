@@ -32,14 +32,15 @@
 /* Wayfinding signs */
 :root[data-skin="hall"] .tool-btn {
   flex: none; flex-direction: row; gap: .45rem; height: 2.5rem; padding: 0 .85rem 0 .65rem; border: 0; border-radius: 4px;
-  background: var(--sign);
-  color: var(--sign-ink); font: 800 .88rem/1 var(--font-ui); letter-spacing: .01em; white-space: nowrap;
+  background: color-mix(in srgb, var(--sign) 12%, var(--panel));
+  color: var(--text); font: 800 .88rem/1 var(--font-ui); letter-spacing: .01em; white-space: nowrap;
   box-shadow: none;
   transition: transform 80ms ease-out, box-shadow 80ms ease-out, filter 120ms;
 }
-:root[data-skin="hall"] .tool-btn:hover { background: var(--sign); color: var(--sign-ink); border: 0; filter: brightness(1.08); box-shadow: none; }
+:root[data-skin="hall"] .tool-btn:hover { background: color-mix(in srgb, var(--sign) 24%, var(--panel)); color: var(--text); border: 0; box-shadow: none; }
 :root[data-skin="hall"] .tool-btn:active { transform: scale(.97); box-shadow: none; }
-:root[data-skin="hall"] .tool-btn[aria-current="page"] { background: var(--panel); color: var(--sign); box-shadow: inset 0 0 0 2px var(--sign); }
+/* The open page is the lit sign; the rest sit unlit, so the current tab reads first. */
+:root[data-skin="hall"] .tool-btn[aria-current="page"], :root[data-skin="hall"] .tool-btn[aria-current="page"]:hover { background: var(--sign); color: var(--sign-ink); box-shadow: none; }
 :root[data-skin="hall"] .tool-btn .tool-label { font: inherit; }
 :root[data-skin="hall"] .tool-btn[aria-label="Settings"] { order: 99; margin-left: auto; }
 :root[data-skin="hall"] .tool-btn svg { flex: none; }
@@ -143,6 +144,27 @@
 :root[data-skin="hall"] input::placeholder { color: var(--text-dim); }
 :root[data-skin="hall"] input[type="range"] { accent-color: var(--sign); }
 :root[data-skin="hall"] input[type="checkbox"], :root[data-skin="hall"] input[type="radio"] { accent-color: var(--sign); }
+/* Board-style controls instead of the browser's own: a select with a drawn chevron, a checkbox as a square lamp, a radio as a round one,
+   a disclosure arrow in the sign colour. Colours only from theme variables, so light and dark both follow. */
+:root[data-skin="hall"] select {
+  appearance: none; -webkit-appearance: none; padding-right: 1.7rem; cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, var(--text-dim) 50%), linear-gradient(135deg, var(--text-dim) 50%, transparent 50%);
+  background-position: calc(100% - .85rem) 55%, calc(100% - .55rem) 55%; background-size: .3rem .3rem; background-repeat: no-repeat;
+}
+:root[data-skin="hall"] select:disabled { cursor: not-allowed; opacity: .6; }
+:root[data-skin="hall"] input[type="checkbox"], :root[data-skin="hall"] input[type="radio"] {
+  appearance: none; -webkit-appearance: none; width: 1rem; height: 1rem; margin: 0 .35rem 0 0; flex: none; vertical-align: -.15rem; cursor: pointer;
+  background: var(--panel-2); border: 1.5px solid var(--text-dim); border-radius: 2px;
+}
+:root[data-skin="hall"] input[type="radio"] { border-radius: 50%; }
+:root[data-skin="hall"] input[type="checkbox"]:checked, :root[data-skin="hall"] input[type="radio"]:checked { background: var(--sign); border-color: var(--sign); box-shadow: inset 0 0 0 2.5px var(--panel-2); }
+:root[data-skin="hall"] input[type="checkbox"]:focus-visible, :root[data-skin="hall"] input[type="radio"]:focus-visible { outline: 2px solid var(--sign); outline-offset: 2px; }
+:root[data-skin="hall"] input[type="checkbox"]:disabled, :root[data-skin="hall"] input[type="radio"]:disabled { cursor: not-allowed; opacity: .5; }
+:root[data-skin="hall"] summary { list-style: none; }
+:root[data-skin="hall"] summary::-webkit-details-marker { display: none; }
+:root[data-skin="hall"] summary::before { content: ""; display: inline-block; margin-right: .4rem; border: .3rem solid transparent; border-left: .38rem solid var(--sign); border-right-width: 0; transition: transform .15s; vertical-align: .05rem; }
+:root[data-skin="hall"] details[open] > summary::before { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { :root[data-skin="hall"] summary::before { transition: none; } }
 :root[data-skin="hall"] input:not([type]) { font: inherit; font-size: .86rem; color: var(--text); background-color: var(--panel-2); border: 1px solid var(--line); border-radius: 4px; padding: .32rem .5rem; }
 :root[data-skin="hall"] .cat-chip { white-space: nowrap; }
 :root[data-skin="hall"]:not([data-explain]) .ach-desc { display: none; }

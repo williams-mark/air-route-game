@@ -205,6 +205,8 @@ function PairSandbox({ originId, destinationId }: { originId: string; destinatio
   const sweep = ownFares ? autoSweep!.points : fareSweep;
   // The suggestion must be something the origin hub can actually fly: the open command refuses more block hours than are free there.
   // "Best" is the most profitable frequency within the cap, and only if it makes money: never a star on a loss.
+  // When only bars past the hours cap are green, the caption must say the cap is the problem, not the market.
+  const aboveCapWins = sweep.some((p) => p.feasible && p.frequency > capFreq && p.profit > 0);
   const best = useMemo(() => { const b = bestFrequency(sweep.filter((p) => p.frequency <= capFreq)); return b && b.profit > 0 ? b : null; }, [sweep, capFreq]);
   // "Use best" now comes from the same sweep as the bars and the headline, so it is offered only when it beats the current figure.
   const useBest = best && (!livePrev || best.profit > livePrev.figures.profit) ? { frequency: best.frequency, profit: best.profit } : null;
@@ -337,7 +339,7 @@ function PairSandbox({ originId, destinationId }: { originId: string; destinatio
           {sweep.length > 0 && (
             <div className="rc-chart" title={livePrev ? "Where profit peaks by frequency. Click a bar to price it on your fleet." : "Click a bar to pick it."}>
               <FrequencyBars points={sweep} bestFreq={best?.frequency ?? null} current={hoursShort ? achievable : freq} onPick={setFreq} cap={capFreq} capWhere={originId} />
-              <p className="hint rc-chart-basis" data-testid="rc-chart-basis">{ownFares ? (best ? "Each bar at its own suggested fare." : "No frequency makes money at its suggested fare.") : best ? "Every bar uses the fares below." : "No frequency makes money at the fares below."}</p>
+              <p className="hint rc-chart-basis" data-testid="rc-chart-basis">{!best && aboveCapWins ? `Only frequencies past ${originId}'s free hours make money; outlined bars need more aircraft.` : ownFares ? (best ? "Each bar at its own suggested fare." : "No frequency makes money at its suggested fare.") : best ? "Every bar uses the fares below." : "No frequency makes money at the fares below."}</p>
             </div>
           )}
         </section>

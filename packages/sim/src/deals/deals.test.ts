@@ -3,7 +3,7 @@ import { aircraftTypes, airports } from "@arg/data";
 import { applyCommand, makeSave, parseSave, runDays, startingScenario, stepDay, type SimState } from "../index";
 import {
   DEAL_PARAMS, answerBuyerCounter, answerSellerBid, brandCostsUsd, buyerPriceCapUsd, combinedCashUsd, commitmentCostUsd, counterRisk, forceInboundBid, inboundBid,
-  fitInheritedFrequencies, MERGE_FIT_SHARE, mergeRival, openingBidUsd, playerReserveUsd, rivalDealValueUsd, type Deal,
+  fitInheritedFrequencies, maxPurchasePriceUsd, MERGE_FIT_SHARE, mergeRival, openingBidUsd, playerReserveUsd, rivalDealValueUsd, type Deal,
 } from "./index";
 import { makeRng } from "../rng";
 import { countedRoutes } from "../campaign/campaign";
@@ -247,8 +247,12 @@ describe("deal engine", () => {
     const target = rich.rivals!.airlines.find((a) => a.status === "active" && a.routes.length > 0 && rivalDealValueUsd(a) < (rich.world.cash - playerReserveUsd(rich)) / 1.5)!;
     expect(target).toBeDefined();
     const v = rivalDealValueUsd(target);
-    const tooMuch = applyCommand(rich, { kind: "proposeDeal", rivalId: target.id, priceUsd: rich.world.cash });
+    // One limit: own cash plus the target's cash at closing, less the cheaper rebrand and the reserve. A dollar over it is refused.
+    const max = maxPurchasePriceUsd(rich, target);
+    expect(max).toBeGreaterThan(rich.world.cash - playerReserveUsd(rich));
+    const tooMuch = applyCommand(rich, { kind: "proposeDeal", rivalId: target.id, priceUsd: max + 1 });
     expect(tooMuch.result).toMatchObject({ ok: false, error: "deal_refused" });
+    expect(applyCommand(rich, { kind: "proposeDeal", rivalId: target.id, priceUsd: max }).result).toMatchObject({ ok: true });
     const p = applyCommand(rich, { kind: "proposeDeal", rivalId: target.id, priceUsd: Math.round(v) });
     ok(p.result);
     const open = p.state.deals!.active!;

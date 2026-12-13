@@ -156,7 +156,7 @@ export function answerBuyerCounter(p: {
   }
   // Explain the cash constraint whenever the ask breaks it, even if the value limit is lower (the reason the player can check).
   const why = bindsOn === "cash" || p.buyerCashUsd - p.ask.priceUsd < p.buyerReserveUsd
-    ? `${p.buyerName} keeps at least ${dealUsd(p.buyerReserveUsd)} of its own cash; ${dealUsd(p.ask.priceUsd)} would leave it ${dealUsd(p.buyerCashUsd - p.ask.priceUsd)}. At ${dealUsd(capUsd)} it keeps ${dealUsd(p.buyerCashUsd - capUsd)}.`
+    ? `${p.buyerName} must keep ${dealUsd(p.buyerReserveUsd)} in cash after paying; ${dealUsd(p.ask.priceUsd)} would leave it ${dealUsd(p.buyerCashUsd - p.ask.priceUsd)}. At ${dealUsd(capUsd)} it keeps ${dealUsd(p.buyerCashUsd - capUsd)}.`
     : `${dealUsd(capUsd)} is the most ${p.buyerName} will pay with ${dealUsd(transitionUsd)} for the transition${cost.totalUsd > 0 ? " and the commitment" : ""}.`;
   return { outcome: "revise", terms: terms(capUsd), reply: [`${p.buyerName} comes back at ${dealUsd(capUsd)}.`, why, ...notes].join(" ") };
 }

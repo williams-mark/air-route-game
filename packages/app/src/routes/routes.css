@@ -170,7 +170,7 @@ tr.selected { background: var(--panel-2); box-shadow: inset 3px 0 0 var(--accent
 .rc-head h2 { font-size: 1.05rem; font-weight: 800; }
 .rc-pill { display: inline-flex; align-items: center; gap: .3rem; font-size: .68rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; padding: .15rem .55rem .15rem .45rem; }
 .rc-head .sandbox-close { margin-left: auto; width: 2rem; height: 2rem; padding: 0; display: grid; place-items: center; border-radius: 6px; }
-.route-panel.sandbox .rp-scroll { padding: .1rem .85rem .5rem; display: flex; flex-direction: column; overflow: hidden; }
+.route-panel.sandbox .rp-scroll { padding: .1rem .85rem .5rem; display: flex; flex-direction: column; overflow-x: hidden; overflow-y: auto; }
 .route-panel.sandbox .rp-pair { display: grid; grid-template-columns: 1fr 2rem 1fr; gap: .5rem; align-items: start; }
 .route-panel.sandbox .rp-swap { position: static; margin-top: 1.3rem; width: 2rem; height: 2rem; display: grid; place-items: center; padding: 0; }
 .route-panel.sandbox .rp-field { margin: .15rem 0; }
@@ -199,7 +199,7 @@ tr.selected { background: var(--panel-2); box-shadow: inset 3px 0 0 var(--accent
 .rc-tag.none { color: var(--pos); border-color: currentColor; }
 
 /* Two columns: plan on the left, the result and fares on the right. */
-.rc-body { display: grid; grid-template-columns: 1.1fr 1fr; gap: 1rem; flex: 1; min-height: 0; margin-top: .4rem; }
+.rc-body { display: grid; grid-template-columns: 1.1fr 1fr; gap: 1rem; flex: 1 0 auto; margin-top: .4rem; }
 .rc-sec { min-width: 0; }
 .rc-freqrow { display: flex; align-items: flex-end; gap: .6rem; }
 .route-panel.sandbox .rp-freq-compact { grid-template-columns: 2rem 4rem 2rem; gap: .3rem; }

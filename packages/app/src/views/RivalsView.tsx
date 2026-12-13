@@ -105,9 +105,9 @@ function AirportTab({ airport, setAirport, mine, onRival }: { airport: Id; setAi
                     {h.destinations.length === 0 ? <span className="hint">nothing yet</span> : (
                       <>
                         {(open === h.rival.id ? h.destinations : h.destinations.slice(0, 6)).map((d, i) => (
-                          <span key={d.to} className={youFly.has(d.to) ? "rv-dest you" : "rv-dest"} title={`${d.carrier.weeklyFrequency}/wk, ${shortTypeLabel(d.carrier.typeId)}, ${fareBandText(d.carrier.fareBand)}${youFly.has(d.to) ? " (you fly it too)" : ""}`}>
-                            {i > 0 && ", "}{d.to} <span className="hint">{d.carrier.weeklyFrequency}/wk</span>
-                          </span>
+                          <span key={d.to}>{i > 0 && ", "}<span className={youFly.has(d.to) ? "rv-dest you" : "rv-dest"} title={`${d.carrier.weeklyFrequency}/wk, ${shortTypeLabel(d.carrier.typeId)}, ${fareBandText(d.carrier.fareBand)}${youFly.has(d.to) ? " (you fly it too)" : ""}`}>
+                            {d.to} <span className="hint">{d.carrier.weeklyFrequency}/wk</span>
+                          </span></span>
                         ))}
                         {h.destinations.length > 6 && <button className="row-link" onClick={() => setOpen(open === h.rival.id ? null : h.rival.id)}>{open === h.rival.id ? " show fewer" : ` +${h.destinations.length - 6} more`}</button>}
                       </>
