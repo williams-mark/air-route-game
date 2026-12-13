@@ -8,6 +8,11 @@ export const bridge: SimBridge = createBridge();
 // Standalone route projections price against the running game's airlines (see projectRoute).
 setLiveRivalsSource(() => bridge.getSim?.()?.rivals);
 setLiveFuelSeedSource(() => bridge.getSim?.()?.world.seed);
+// Test hook (e2e/run.mjs): step days at once and open a takeover bid without playing years for one.
+(globalThis as unknown as { __argTest?: object }).__argTest = {
+  forceTakeoverBid: () => bridge.forceTakeoverBid?.() ?? false,
+  stepDays: (n: number) => (bridge as SimBridge & { stepDays?: (n: number) => void }).stepDays?.(n),
+};
 
 
 /** Subscribe to a slice of the snapshot; re-renders only when the selected value changes (compare with ===). */

@@ -8,7 +8,7 @@ import { aircraftTypes as dataTypes, airports as rawAirports, terminalsFor } fro
 import {
   applyCommand, createClock, makeSave, type SaveFile, defaultLayout, drainEvents, layoutSeats, maintenanceEnabled, LIFECYCLE_PARAMS, dayToDate, type CabinCommand, type OfferCommand, type PlannerCommand, startingScenario, stepDay, campaignReview, campaignReviewDue, type CampaignReview, type CampaignCommand, type CategoryRouteCommand, type AmenityCommand,
   validateSimState, type Clock, type SimState, type HubCommand, type FinanceCommand, homeHubOf, creditStatus, isBankrupt, fleetDiversity, holdingOf, playerIndirectUsd,
-  CREDIT_PARAMS,
+  CREDIT_PARAMS, forceInboundBid, type DealCommand,
 } from "@arg/sim";
 
 import type {
@@ -256,7 +256,10 @@ export class RealSimBridge implements SimBridge {
     // A bankrupt airline is frozen: nothing more to simulate (and the sim would hand back its last events again).
     if (this.frozen()) { this.clock.setSpeed(0); return; }
     const wasInDistress = this.sim.credit?.distressSinceDay != null;
+    const speedBefore = this.sim.speed;
     this.sim = stepDay(this.sim);
+    // The sim pauses itself for a takeover bid and for the closing of a deal (deals/): keep the clock in step.
+    if (speedBefore !== 0 && this.sim.speed === 0) this.clock.setSpeed(0);
     // Distress is easy to miss at high speed: pause the day it starts and again two weeks before bankruptcy, so there is time to act.
     const since = this.sim.credit?.distressSinceDay;
     if (since != null && !this.sim.credit?.bankrupt) {
@@ -336,7 +339,7 @@ export class RealSimBridge implements SimBridge {
 
   getSim = (): SimState => this.sim;
 
-  dispatch(cmd: Command | OfferCommand | CabinCommand | PlannerCommand | HubCommand | FinanceCommand | CampaignCommand | CategoryRouteCommand | AmenityCommand): CommandResult | void {
+  dispatch(cmd: Command | OfferCommand | CabinCommand | PlannerCommand | HubCommand | FinanceCommand | CampaignCommand | CategoryRouteCommand | AmenityCommand | DealCommand): CommandResult | void {
     if (cmd.kind === "setSpeed") {
       if (![0, 1, 2, 3, 4, 5].includes(cmd.speed)) return { ok: false, error: { code: "invalid_speed", message: "Speed must be 0 to 5." } };
       this.setSpeed(cmd.speed);
@@ -363,6 +366,17 @@ export class RealSimBridge implements SimBridge {
       case "dismissOffer": return { ok: true, offerId: result.offerId };
       default: return { ok: true };
     }
+  }
+
+  forceTakeoverBid(): boolean {
+    const next = forceInboundBid(this.sim);
+    if (!next) return false;
+    this.sim = next;
+    this.clock.setSpeed(0);
+    this.syncSpeed();
+    this.collect();
+    this.emit();
+    return true;
   }
 
   decide(decisionId: string, optionId: string): void {

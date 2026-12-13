@@ -4,7 +4,7 @@ import { newWorld, stepDay, type CampaignReview, type CheckKind, type CreditStat
 import { routeName, validateRouteDraft, type CommandError } from "../routes/helpers";
 import type { DayRecord } from "./finance";
 import { EMPTY_RIVALS, type RivalsView } from "../rivals/helpers";
-import type { SaveFile, HubCommand, FinanceCommand } from "@arg/sim";
+import type { SaveFile, HubCommand, FinanceCommand, DealCommand } from "@arg/sim";
 import type { TutorialState } from "../tutorial/script";
 
 export type Speed = 0 | 1 | 2 | 3 | 4 | 5;
@@ -118,7 +118,7 @@ export type { CommandError };
 export interface SimBridge {
   getState(): SimSnapshot;
   subscribe(listener: () => void): () => void;
-  dispatch(cmd: Command | OfferCommand | CabinCommand | PlannerCommand | HubCommand | FinanceCommand | CampaignCommand | CategoryRouteCommand | AmenityCommand): CommandResult | void;
+  dispatch(cmd: Command | OfferCommand | CabinCommand | PlannerCommand | HubCommand | FinanceCommand | CampaignCommand | CategoryRouteCommand | AmenityCommand | DealCommand): CommandResult | void;
   /** Read-only sim state for the fleet planner (real bridge only). */
   getSim?(): SimState | null;
   setSpeed(speed: Speed): void;
@@ -130,6 +130,8 @@ export interface SimBridge {
   newGame?(seed: number, options?: { hub?: string; name?: string; startYear?: number; presentYear?: number; campaignYears?: number | null; startFleet?: ReadonlyArray<readonly [string, number]>; difficulty?: "easy" | "medium" | "hard"; pandemic?: boolean; tutorial?: TutorialState; scenario?: string }): void;
   /** Tutorial mode (real bridge only). */
   setTutorial?(t: TutorialState | null): void;
+  /** Test and demo hook (real bridge only): a rival bids for the airline now if one can. True if a bid opened. */
+  forceTakeoverBid?(): boolean;
 }
 
 export const DAYS_PER_SECOND: Record<Speed, number> = { 0: 0, 1: 1, 2: 3, 3: 7, 4: 14, 5: 30 };
@@ -220,7 +222,7 @@ export class MockSimBridge implements SimBridge {
   getState = (): SimSnapshot => this.snap;
   subscribe = (l: () => void): (() => void) => { this.listeners.add(l); return () => { this.listeners.delete(l); }; };
 
-  dispatch(cmd: Command | OfferCommand | CabinCommand | PlannerCommand | HubCommand | FinanceCommand | CampaignCommand | CategoryRouteCommand | AmenityCommand): CommandResult | void {
+  dispatch(cmd: Command | OfferCommand | CabinCommand | PlannerCommand | HubCommand | FinanceCommand | CampaignCommand | CategoryRouteCommand | AmenityCommand | DealCommand): CommandResult | void {
     switch (cmd.kind) {
       case "setSpeed": this.setSpeed(cmd.speed); return;
       case "openRoute": {

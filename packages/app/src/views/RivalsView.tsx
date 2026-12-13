@@ -9,6 +9,7 @@ import { bridge, useSimSelector } from "../sim/useSim";
 import { formatDate } from "../sim/format";
 import { ARCHETYPE_LABEL, airportPresence, valueRangeText, fareBandText, marketsOf, newsAt, rivalStatusText, routeCompetitors, type AirportRole } from "../rivals/helpers";
 import "../rivals/rivals.css";
+import { MakeOffer } from "../deals/MakeOffer";
 
 const MARKET_CAP = 60;
 const cityOf = new Map(uiAirports.map((a) => [a.id, fold(a.city)]));
@@ -167,6 +168,9 @@ function AirlinesTab({ selected, select, onAirport, onMap }: { selected: Id | nu
   const playerRoutes = useSimSelector((s) => s.routes);
   const [mq, setMq] = useState("");
   const [allMarkets, setAllMarkets] = useState(false);
+  const [offering, setOffering] = useState(false);
+  const dealOpen = useSimSelector(() => bridge.getSim?.()?.deals?.active ?? null);
+  const setDealPanel = useUi((s) => s.setDealPanel);
   const sel = rivals.list.find((r) => r.id === selected) ?? null;
   const anyOutstation = rivals.list.some((r) => r.outstations.length > 0);
   const mine = new Set(playerRoutes.map((r) => (r.origin < r.destination ? `${r.origin}-${r.destination}` : `${r.destination}-${r.origin}`)));
@@ -202,7 +206,7 @@ function AirlinesTab({ selected, select, onAirport, onMap }: { selected: Id | nu
             <div><h2>{sel.name}</h2><p className="hint">{ARCHETYPE_LABEL[sel.archetype]} {"·"} hub {sel.hub}{sel.outstations.length > 0 ? ` · outstations ${sel.outstations.join(", ")}` : ""} {"·"} founded {formatDate(sel.foundedDay)}{sel.onOrder > 0 ? ` · ${sel.onOrder} aircraft on order` : ""}</p></div>
             <button className="icon-btn" aria-label="Close details" onClick={() => select(null)}>{"✕"}</button>
           </div>
-          {sel.status === "bankrupt" ? <p className="hint">This airline has failed and no longer flies.</p> : allOfRival.length === 0 ? <p className="hint">No routes yet.</p> : (
+          {sel.status === "acquired" ? <p className="hint">This airline is now part of yours.</p> : sel.status === "bankrupt" ? <p className="hint">This airline has failed and no longer flies.</p> : allOfRival.length === 0 ? <p className="hint">No routes yet.</p> : (
             <>
               {allOfRival.length > 12 && <input type="search" className="market-filter" placeholder="Filter markets by code or city" aria-label="Filter markets" value={mq} onChange={(e) => setMq(e.target.value)} />}
               <div className="market-scroll">
@@ -230,9 +234,15 @@ function AirlinesTab({ selected, select, onAirport, onMap }: { selected: Id | nu
               </p>
             </>
           )}
-          <div className="side-actions"><button onClick={onMap}>Show competitors on the map</button></div>
+          <div className="side-actions">
+            <button onClick={onMap}>Show competitors on the map</button>
+            {sel.status === "active" && (dealOpen?.rivalId === sel.id
+              ? <button onClick={() => setDealPanel("deal")}>Open the deal</button>
+              : <button onClick={() => setOffering(true)} data-testid="make-offer">Make an offer</button>)}
+          </div>
         </aside>
       )}
+      {sel && offering && <MakeOffer rivalId={sel.id} rivalName={sel.name} suggestedUsd={sel.value ? ((sel.value.low + sel.value.high) / 2) * 1.2 : 50e6} onClose={() => setOffering(false)} />}
     </div>
   );
 }

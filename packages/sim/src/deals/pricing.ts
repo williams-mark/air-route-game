@@ -26,6 +26,8 @@ export const DEAL_PARAMS = {
   /** Days to answer an offer; days from acceptance to closing. */
   replyDays: 28,
   closingDays: 30,
+  /** Campaign goals count an acquired route only after it has flown this many weeks under the player (ASSUMPTION). */
+  acquiredCountWeeks: 12,
   /** No new deal with the same rival for this long after a decline, lapse or failure. */
   cooldownDays: 365,
   /** No rival bid for the player in the first `firstInboundDays` of a game, nor within `inboundGapDays` of the last one. */

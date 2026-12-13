@@ -36,6 +36,8 @@ interface UiState {
   feedOpen: boolean;
   /** Decision ids the player chose to decide later (hidden until reopened). */
   snoozed: string[];
+  /** Takeover deal review or post-closing integration checklist (null = closed); not persisted. */
+  dealPanel: "deal" | "integration" | null;
   /** Fleet view sort (per session). */
   setTheme: (t: Theme) => void;
   setSkin: (s: Skin) => void;
@@ -55,6 +57,7 @@ interface UiState {
   setFeedOpen: (v: boolean) => void;
   snooze: (id: string) => void;
   unsnoozeAll: () => void;
+  setDealPanel: (v: "deal" | "integration" | null) => void;
 }
 
 const read = (k: string): string | null => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -115,6 +118,7 @@ export const useUi = create<UiState>((set) => ({
   helpOpen: false,
   feedOpen: true,
   snoozed: [],
+  dealPanel: null,
   setTheme: (t) => { applyTheme(t); write("arg-theme", t); set({ theme: t }); },
   setSkin: (skin) => { applySkin(skin); write("arg-skin", skin); set({ skin }); },
   setExplain: (explain) => { if (explain) document.documentElement.dataset.explain = "1"; else delete document.documentElement.dataset.explain; set({ explain }); },
@@ -137,4 +141,5 @@ export const useUi = create<UiState>((set) => ({
   setFeedOpen: (feedOpen) => set({ feedOpen }),
   snooze: (id) => set((s) => (s.snoozed.includes(id) ? s : { snoozed: [...s.snoozed, id] })),
   unsnoozeAll: () => set({ snoozed: [] }),
+  setDealPanel: (dealPanel) => set({ dealPanel }),
 }));

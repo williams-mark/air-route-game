@@ -1,0 +1,152 @@
+import { useState } from "react";
+import { disposalQuote, routesFlownBy } from "@arg/sim";
+import { formatDate, formatMoney } from "../sim/format";
+import { bridge, togglePause, useSimSelector } from "../sim/useSim";
+import { useUi } from "../store";
+import { useToasts } from "../routes/store";
+import { Modal } from "../shell/Modal";
+import { integrationFinished, integrationView, type IntegrationView } from "./helpers";
+import "./deals.css";
+
+/** The paused checklist after a deal closes. Each section can be ticked off; Resume clock is always there. */
+export function IntegrationPanel() {
+  const open = useUi((s) => s.dealPanel === "integration");
+  const setPanel = useUi((s) => s.setDealPanel);
+  // Re-render on any change to the integration, the routes or the fleet.
+  useSimSelector(() => bridge.getSim?.()?.deals?.integration ?? null);
+  useSimSelector((s) => s.routes);
+  useSimSelector((s) => s.fleet);
+  useSimSelector((s) => s.cash);
+  const sim = bridge.getSim?.() ?? null;
+  const v = sim ? integrationView(sim) : null;
+  if (!open || !v) return null;
+  return <IntegrationBody v={v} onClose={() => setPanel(null)} />;
+}
+
+function Done({ item, v, label }: { item: string; v: IntegrationView; label: string }) {
+  const on = v.done.has(item);
+  return (
+    <label className="integ-done">
+      <input type="checkbox" checked={on} onChange={(e) => bridge.dispatch({ kind: "setIntegrationItem", item, done: e.target.checked })} data-testid={`integ-done-${item}`} />
+      {label}
+    </label>
+  );
+}
+
+function IntegrationBody({ v, onClose }: { v: IntegrationView; onClose: () => void }) {
+  const push = useToasts((s) => s.push);
+  const paused = useSimSelector((s) => s.speed === 0);
+  const setView = useUi((s) => s.setView);
+  const select = useUi((s) => s.select);
+  const [freq, setFreq] = useState<Record<string, string>>({});
+  const finished = integrationFinished(v);
+
+  const apply = (routeId: string, value: string) => {
+    const n = Math.round(Number(value));
+    const r = bridge.dispatch({ kind: "updateRoute", id: routeId, patch: { weeklyFrequency: n } });
+    if (r && !r.ok) push("alert", r.error.message);
+    else push("good", `Schedule set to ${n}/wk.`);
+  };
+  const returnOne = (ids: string[]) => {
+    const sim = bridge.getSim?.();
+    if (!sim) return;
+    const idle = ids.find((id) => routesFlownBy(sim, id).length === 0);
+    if (!idle) return;
+    const r = bridge.dispatch({ kind: "returnLease", aircraftId: idle });
+    if (r && !r.ok) push("alert", r.error.message);
+  };
+  const resume = () => { onClose(); if (paused) togglePause(); };
+  const showRoute = (id: string) => { onClose(); setView("routes"); select({ kind: "route", id }); };
+  const sim = bridge.getSim?.() ?? null;
+
+  return (
+    <Modal label={`Integrating ${v.rivalName}`} className="dialog deal-review integ" initialFocus="h1" onClose={onClose}>
+      <header className="deal-head">
+        <span className="deal-kicker">Closed {formatDate(v.day)} · {finished ? "checklist done" : "clock paused"}</span>
+        <h1 tabIndex={-1}>Integrating {v.rivalName}</h1>
+      </header>
+
+      <dl className="deal-figs">
+        <div><dt>Cash</dt><dd className={v.cashUsd < v.reserveUsd ? "neg" : ""}>{formatMoney(v.cashUsd)}</dd></div>
+        <div><dt>Reserve</dt><dd>{formatMoney(v.reserveUsd)}</dd></div>
+        <div><dt>Inherited leases</dt><dd>{formatMoney(v.leaseMonthlyUsd)}/mo</dd></div>
+      </dl>
+
+      <section className="deal-sec">
+        <h2>Shared routes <span className="chip">{v.duplicates.length}</span></h2>
+        {v.duplicates.length === 0 ? <p className="hint">No route was flown by both airlines.</p> : (
+          <table className="integ-table">
+            <thead><tr><th scope="col">Route</th><th scope="col" className="num">Yours</th><th scope="col" className="num">Theirs</th><th scope="col" className="num">Now /wk</th><th scope="col"><span className="sr-only">Set</span></th></tr></thead>
+            <tbody>
+              {v.duplicates.map((d) => {
+                const val = freq[d.routeId] ?? String(d.frequency);
+                return (
+                  <tr key={d.routeId}>
+                    <th scope="row"><button type="button" className="link-btn" onClick={() => showRoute(d.routeId)}>{d.origin}-{d.destination}</button></th>
+                    <td className="num">{d.playerFrequency}</td>
+                    <td className="num">{d.rivalFrequency}</td>
+                    <td className="num"><input type="number" min={d.floor ?? 1} step={1} value={val} aria-label={`${d.origin}-${d.destination} weekly frequency`} onChange={(e) => setFreq((f) => ({ ...f, [d.routeId]: e.target.value }))} /></td>
+                    <td><button type="button" disabled={Number(val) === d.frequency || !(Number(val) >= 1)} onClick={() => apply(d.routeId, val)}>Apply</button></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+        <Done item="duplicates" v={v} label="Schedules reviewed" />
+      </section>
+
+      <section className="deal-sec">
+        <h2>Commitments <span className="chip">{v.commitments.length}</span></h2>
+        {v.commitments.length === 0 ? <p className="hint">The deal carries no route commitment.</p> : (
+          <ul className="integ-list">
+            {v.commitments.map((c) => (
+              <li key={c.routeId} className={c.met ? "ok" : "bad"}>
+                <strong>{c.origin}-{c.destination}</strong> at least {c.min}/wk until {formatDate(c.untilDay)} · now {c.frequency}/wk {c.met ? "✓" : "below"}
+              </li>
+            ))}
+          </ul>
+        )}
+        <Done item="commitments" v={v} label="Commitments noted" />
+      </section>
+
+      <section className="deal-sec">
+        <h2>Inherited leases <span className="chip">{v.leases.reduce((n, l) => n + l.count, 0)}</span></h2>
+        {v.leases.length === 0 ? <p className="hint">No inherited aircraft in service.</p> : (
+          <table className="integ-table">
+            <thead><tr><th scope="col">Type</th><th scope="col" className="num">Aircraft</th><th scope="col" className="num">Idle</th><th scope="col" className="num">/mo</th><th scope="col"><span className="sr-only">Return</span></th></tr></thead>
+            <tbody>
+              {v.leases.map((l) => {
+                const idle = sim ? l.ids.filter((id) => routesFlownBy(sim, id).length === 0) : [];
+                const q = sim && idle[0] ? disposalQuote(sim, idle[0], "return") : null;
+                const fee = q && q.ok ? q.feeUsd : null;
+                const name = sim?.aircraftTypes.find((t) => t.id === l.typeId)?.name ?? l.typeId;
+                return (
+                  <tr key={l.typeId}>
+                    <th scope="row">{name}</th>
+                    <td className="num">{l.count}</td>
+                    <td className="num">{idle.length}</td>
+                    <td className="num">{formatMoney(l.monthlyUsd)}</td>
+                    <td>{idle.length === 0 ? <span className="hint">All flying</span> : fee !== null ? <button type="button" onClick={() => returnOne(l.ids)}>Return 1 idle · {formatMoney(fee)} fee</button> : <span className="hint">{q && !q.ok ? q.message : "Cannot return now"}</span>}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+        <Done item="leases" v={v} label="Fleet reviewed" />
+      </section>
+
+      <section className="deal-sec">
+        <h2>Cash</h2>
+        <p className="hint">{v.cashUsd >= v.reserveUsd ? `${formatMoney(v.cashUsd - v.reserveUsd)} above the reserve.` : `${formatMoney(v.reserveUsd - v.cashUsd)} below the reserve: cut idle capacity or slow orders.`}</p>
+        <Done item="cash" v={v} label="Cash checked" />
+      </section>
+
+      <footer className="deal-actions">
+        <button type="button" onClick={onClose}>Close</button>
+        <button type="button" className="primary" onClick={resume} data-testid="integ-resume">{paused ? "Resume clock" : "Back to the game"}</button>
+      </footer>
+    </Modal>
+  );
+}

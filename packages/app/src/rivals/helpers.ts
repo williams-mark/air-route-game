@@ -13,7 +13,7 @@ export interface RivalListItem {
   /** Coarse fleet size, never the exact number. */
   fleetBand: string;
   routeCount: number;
-  status: "active" | "bankrupt";
+  status: "active" | "bankrupt" | "acquired";
   foundedDay: number;
   /** Outstations (world field; announced publicly when opened). */
   outstations: Id[];
@@ -62,6 +62,7 @@ export const ARCHETYPE_LABEL: Record<Archetype, string> = {
  * it has ordered, or for a market that pays (playtest of 8d01b88 found 43 of 50 such rows labelled Operating in 1982).
  */
 export function rivalStatusText(r: Pick<RivalListItem, "status" | "routeCount" | "fleetBand" | "onOrder" | "firstDelivery">): { text: string; active: boolean } {
+  if (r.status === "acquired") return { text: "Acquired", active: false };
   if (r.status !== "active") return { text: "Bankrupt", active: false };
   if (r.routeCount > 0) return { text: "Operating", active: true };
   if (r.onOrder > 0 && r.firstDelivery !== null) return { text: `Starting, aircraft due ${formatMonthYear(r.firstDelivery)}`, active: false };
@@ -212,5 +213,5 @@ export function routeCompetitors(view: RivalsView, origin: Id, destination: Id):
 /** Recent moves (newest first) touching any of `airports` or made by any of `airlines` (orders, fare policy), plus launches and failures. */
 export function newsAt(view: RivalsView, airports: ReadonlySet<Id>, airlines: ReadonlySet<Id> = new Set(), limit = 30): RivalNewsItem[] {
   const near = (n: RivalNewsItem) => (n.origin !== undefined && airports.has(n.origin)) || (n.destination !== undefined && airports.has(n.destination)) || (n.origin === undefined && airlines.has(n.rivalId));
-  return [...view.news].reverse().filter((n) => near(n) || n.kind === "launch" || n.kind === "bankrupt").slice(0, limit);
+  return [...view.news].reverse().filter((n) => near(n) || n.kind === "launch" || n.kind === "bankrupt" || n.kind === "acquired").slice(0, limit);
 }

@@ -1,0 +1,155 @@
+import { useState } from "react";
+import { dealUsd, DEAL_PARAMS, type DealBrand, type DealCommitment, type DealTerms } from "@arg/sim";
+import { formatDate, formatMoney } from "../sim/format";
+import { bridge, useSimSelector } from "../sim/useSim";
+import { useUi } from "../store";
+import { useToasts } from "../routes/store";
+import { Modal } from "../shell/Modal";
+import { dealView, previewRisk, RISK_TEXT } from "./helpers";
+import "./deals.css";
+
+const pct = (x: number) => `${x >= 0 ? "+" : ""}${Math.round(x * 100)}%`;
+const toM = (usd: number) => String(Math.round(usd / 1e6));
+const fromM = (s: string) => Math.round(Number(s) * 1e6);
+
+/** The deal review: one panel for both directions. Figures first, at most a few sentences. */
+export function DealReview() {
+  const open = useUi((s) => s.dealPanel === "deal");
+  const setPanel = useUi((s) => s.setDealPanel);
+  const deal = useSimSelector(() => bridge.getSim?.()?.deals?.active ?? null);
+  useSimSelector((s) => s.day);
+  if (!open || !deal) return null;
+  const sim = bridge.getSim?.();
+  const v = sim ? dealView(sim) : null;
+  if (!sim || !v) return null;
+  return <DealReviewBody key={`${deal.id}:${deal.round}:${deal.status}`} v={v} onClose={() => setPanel(null)} />;
+}
+
+function DealReviewBody({ v, onClose }: { v: NonNullable<ReturnType<typeof dealView>>; onClose: () => void }) {
+  const push = useToasts((s) => s.push);
+  const { deal } = v;
+  const inbound = deal.direction === "inbound";
+  const offered = deal.status === "offered";
+  const canCounter = offered && deal.round === 0;
+  const routes = bridge.getSim?.()?.world.routes ?? [];
+  const [price, setPrice] = useState(toM(deal.terms.priceUsd));
+  const [transition, setTransition] = useState(toM(deal.terms.transitionUsd));
+  const [commitRoute, setCommitRoute] = useState("");
+  const [commitFreq, setCommitFreq] = useState("");
+  const [commitWeeks, setCommitWeeks] = useState(String(DEAL_PARAMS.maxCommitmentWeeks));
+
+  const commitment: DealCommitment | undefined = inbound && commitRoute
+    ? { routeId: commitRoute, minFrequency: Math.max(1, Math.round(Number(commitFreq) || 0)), weeks: Math.max(1, Math.round(Number(commitWeeks) || 0)) }
+    : undefined;
+  const ask: DealTerms = { priceUsd: fromM(price), transitionUsd: inbound ? fromM(transition) : deal.terms.transitionUsd, ...(commitment ? { commitment } : {}) };
+  const askValid = Number.isFinite(ask.priceUsd) && ask.priceUsd > 0 && Number.isFinite(ask.transitionUsd) && ask.transitionUsd >= 0;
+  const risk = askValid ? previewRisk(deal, ask) : null;
+
+  const send = (cmd: Parameters<typeof bridge.dispatch>[0], after?: () => void) => {
+    const r = bridge.dispatch(cmd);
+    if (r && !r.ok) push("alert", r.error.message);
+    else after?.();
+  };
+  const accept = (brand: DealBrand) => send({ kind: "acceptDeal", brand });
+  const decline = () => send({ kind: "declineDeal" }, onClose);
+  // A counter that ends the talks closes the panel (no deal is left); the rival's answer is then shown as a toast.
+  const counter = () => send({ kind: "counterDeal", priceUsd: ask.priceUsd, ...(inbound ? { transitionUsd: ask.transitionUsd } : {}), ...(commitment ? { commitment } : {}) }, () => {
+    if (!bridge.getSim?.()?.deals?.active) push("alert", bridge.getState().notices[0]?.text ?? `${v.rivalName} ended the talks.`);
+  });
+
+  const title = inbound ? `${v.rivalName} offers ${dealUsd(deal.terms.priceUsd)} for ${v.playerName}` : `Buy ${v.rivalName} for ${dealUsd(deal.terms.priceUsd)}`;
+  const when = offered ? `Reply by ${formatDate(deal.replyBy)}` : deal.status === "accepted" && deal.closingDay !== undefined ? `Agreed. Closes ${formatDate(deal.closingDay)}` : "Talks ended";
+  const brandName = (b: DealBrand) => (b === "player" ? v.playerName : v.rivalName);
+  const committed = deal.terms.commitment ? routes.find((r) => r.id === deal.terms.commitment!.routeId) : undefined;
+
+  return (
+    <Modal label={title} className="dialog deal-review" initialFocus="h1" onClose={onClose}>
+      <header className="deal-head">
+        <span className="deal-kicker">{inbound ? "Takeover offer" : "Your offer"} · {when}</span>
+        <h1 tabIndex={-1}>{title}</h1>
+        {inbound && deal.reason && <p className="deal-reason">{deal.reason}</p>}
+      </header>
+
+      {deal.reply && (deal.round > 0 || !inbound) && <blockquote className="deal-reply">{deal.reply}</blockquote>}
+
+      <dl className="deal-figs">
+        <div><dt>Price</dt><dd>{dealUsd(deal.terms.priceUsd)}</dd></div>
+        <div><dt>{inbound ? "Your value" : "Its value"}</dt><dd>{dealUsd(v.targetValueUsd)}</dd></div>
+        <div><dt>Premium</dt><dd className={v.premium >= 0 ? "pos" : "neg"}>{pct(v.premium)}</dd></div>
+        {inbound && <div><dt>Transition budget</dt><dd>{dealUsd(deal.terms.transitionUsd)}</dd></div>}
+        <div><dt>Your cash reserve</dt><dd>{dealUsd(v.reserveUsd)}</dd></div>
+      </dl>
+
+      <section className="deal-sec" aria-label="What the combined airline adds">
+        <h2>{v.rivalName} brings</h2>
+        <ul className="deal-chips">
+          <li><strong>{v.inherit.routes}</strong> routes{v.inherit.sharedRoutes.length > 0 ? `, ${v.inherit.sharedRoutes.length} shared with yours` : ""}</li>
+          <li><strong>{v.inherit.aircraftCount}</strong> aircraft{v.inherit.onOrder > 0 ? ` + ${v.inherit.onOrder} on order` : ""}</li>
+          <li><strong>{formatMoney(v.inherit.leaseMonthlyUsd)}</strong> leases a month</li>
+          {v.inherit.hub && <li>Hub <strong>{v.inherit.hub}</strong>{v.inherit.outstations.length > 0 ? ` · ${v.inherit.outstations.join(", ")}` : ""}</li>}
+        </ul>
+        <ul className="deal-types">
+          {v.inherit.aircraft.map((a) => <li key={a.typeId}>{a.count} × {a.name}</li>)}
+        </ul>
+        {v.inherit.sharedRoutes.length > 0 && (
+          <p className="hint">Shared: {v.inherit.sharedRoutes.slice(0, 6).map((r) => `${r.origin}-${r.destination}`).join(", ")}{v.inherit.sharedRoutes.length > 6 ? ` and ${v.inherit.sharedRoutes.length - 6} more` : ""}. Their schedules are added together at closing.</p>
+        )}
+      </section>
+
+      {deal.terms.commitment && (
+        <p className="deal-commit">Commitment: keep {committed ? `${committed.origin}-${committed.destination}` : deal.terms.commitment.routeId} at {deal.terms.commitment.minFrequency}/wk or more for {deal.terms.commitment.weeks} weeks.</p>
+      )}
+
+      <section className="deal-sec" aria-label="Name after closing">
+        <h2>{offered ? "Accept, and fly as" : `Flies as ${brandName(deal.brand ?? "player")} after closing`}</h2>
+        <div className="deal-brands">
+          {(["player", "rival"] as const).map((b) => {
+            const refusal = v.brandRefusal[b];
+            const cash = v.combinedCash[b];
+            const low = cash < v.reserveUsd;
+            const chosen = deal.brand === b;
+            return (
+              <div key={b} className={`deal-brand ${chosen ? "chosen" : ""}`}>
+                <div className="deal-board" aria-hidden="true"><span>{brandName(b)}</span></div>
+                <dl>
+                  <div><dt>Repaint and rebrand</dt><dd>{dealUsd(v.brandCost[b])}</dd></div>
+                  <div><dt>Cash at closing</dt><dd className={low ? "neg" : ""}>{dealUsd(cash)}</dd></div>
+                </dl>
+                {offered && <button type="button" className="primary" disabled={refusal !== null} onClick={() => accept(b)} data-testid={`deal-accept-${b}`}>Accept as {brandName(b)}</button>}
+                {offered && refusal && <p className="hint">{refusal}</p>}
+              </div>
+            );
+          })}
+        </div>
+        <p className="hint">Acquired routes count toward scenario goals after {DEAL_PARAMS.acquiredCountWeeks} weeks under your flag.</p>
+      </section>
+
+      {canCounter && (
+        <details className="deal-counter">
+          <summary>Counter once</summary>
+          <div className="deal-form">
+            <label>Price, $M<input type="number" min={1} step={1} value={price} onChange={(e) => setPrice(e.target.value)} data-testid="deal-price" /></label>
+            {inbound && <label>Transition budget, $M<input type="number" min={0} step={1} value={transition} onChange={(e) => setTransition(e.target.value)} /></label>}
+            {inbound && routes.length > 0 && (
+              <>
+                <label>Keep a route<select value={commitRoute} onChange={(e) => { setCommitRoute(e.target.value); const r = routes.find((x) => x.id === e.target.value); if (r) setCommitFreq(String(r.weeklyFrequency)); }}>
+                  <option value="">No commitment</option>
+                  {routes.map((r) => <option key={r.id} value={r.id}>{r.origin}-{r.destination} ({r.weeklyFrequency}/wk)</option>)}
+                </select></label>
+                {commitRoute && <label>At least, per week<input type="number" min={1} step={1} value={commitFreq} onChange={(e) => setCommitFreq(e.target.value)} /></label>}
+                {commitRoute && <label>For weeks<input type="number" min={1} max={DEAL_PARAMS.maxCommitmentWeeks} step={1} value={commitWeeks} onChange={(e) => setCommitWeeks(e.target.value)} /></label>}
+              </>
+            )}
+          </div>
+          {risk && <p className={`deal-risk risk-${risk}`} data-testid="deal-risk">{RISK_TEXT[risk]}</p>}
+          <button type="button" className="primary" disabled={!askValid} onClick={counter} data-testid="deal-counter-send">Send counter</button>
+        </details>
+      )}
+
+      <footer className="deal-actions">
+        {offered && <button type="button" onClick={decline} data-testid="deal-decline">Decline</button>}
+        <button type="button" onClick={onClose}>{offered ? "Decide later" : "Close"}</button>
+      </footer>
+    </Modal>
+  );
+}
