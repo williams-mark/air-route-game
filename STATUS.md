@@ -29,7 +29,7 @@
   - During a deal the rival's books (exact cash) are open.
   - The checklist's Apply has no profit preview; the route name links to the route inspector, which has one.
   - After a merge a few routes stay under-supplied (2015 LAX probe: 4 of 18 short by 1-7 trips). The usual warnings flag them.
-- GATE_LINE
+- Gate: desktop 25, data 87, sim 616, app 380; build OK; e2e 66/66 in both looks (new check: takeover). Artifact republished.
 
 ## claude/nifty-pasteur-xev7d3: fuel market and company value (markets proposal, slice 1, 13 Dec 2026)
 - Fuel history: before 2015 the price was a flat $1.99. It now follows sourced annual US jet fuel prices from 1972 to 2014, converted to 2015 dollars (fares carry no inflation term), plus the West Coast premium.
