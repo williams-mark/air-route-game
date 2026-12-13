@@ -19,7 +19,7 @@ import { fareNote } from "../shell/inputNotes";
 import { IconClose, IconPause, IconPeople, IconPlane, IconStar, IconSwap } from "../shell/icons";
 import {
   bestFrequency, bestType, CABINS, eligibleTypes, fareHint, faresToText, frequencySweep, liveFrequencySweep, marketFares, marketInfo, parseFares, projectRoute, rivalPresence, routeName, isWorldField,
-  openingFares, OPENING_FARE_LOAD_FACTOR, operatingMix, parseTargetLf, previewNewRoute, profitBasis, substitutionText, TARGET_LF_MESSAGE, validateRouteDraft, type RouteDraft,
+  LIVE_SWEEP_FREQS, openingFares, OPENING_FARE_LOAD_FACTOR, operatingMix, parseTargetLf, previewNewRoute, profitBasis, substitutionText, TARGET_LF_MESSAGE, validateRouteDraft, type RouteDraft,
 } from "./helpers";
 import { pct, usd, usdSigned } from "./fmt";
 import { useCreation, useToasts } from "./store";
@@ -173,10 +173,36 @@ function PairSandbox({ originId, destinationId }: { originId: string; destinatio
   // The bars come from the headline's model: the live sweep on your network, fleet and rivals when the route can fly now, else the standalone
   // model (which the headline then uses too). Mixing them coloured bars red while the headline was profitable. Repriced once a sim week.
   const liveSweep = !!sim && !!typeId && !planned;
-  const sweep = useMemo(
+  const fareSweep = useMemo(
     () => (!typeId ? [] : liveSweep ? liveFrequencySweep(sim!, dDraft, category?.id) : frequencySweep(dDraft, wkDay)),
     [dDraft.origin, dDraft.destination, dDraft.typeId, dDraft.fares, wkDay, typeId, liveSweep, sim?.world.fleet, category?.id], // eslint-disable-line react-hooks/exhaustive-deps
   );
+  // While the fare follows the frequency (the player has not typed one), each bar is priced at its own suggested fare, as the headline
+  // would be if that bar were picked; else the bars moved whenever the frequency changed. A fare search per bar costs ~50 ms, so the
+  // sweep runs one frequency per task and swaps in when done; until then the bars use the fares on screen and the caption says so.
+  const autoFares = liveSweep && !fareTouched;
+  const autoKey = `${originId}|${destinationId}|${typeId}|${category?.id ?? ""}|${wkDay}|${sim?.world.fleet.length ?? 0}`;
+  const [autoSweep, setAutoSweep] = useState<{ key: string; points: ReturnType<typeof liveFrequencySweep> } | null>(null);
+  useEffect(() => {
+    if (!autoFares || !sim || !typeId) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const pts: ReturnType<typeof liveFrequencySweep> = [];
+    let i = 0;
+    const step = () => {
+      if (cancelled) return;
+      const f = LIVE_SWEEP_FREQS[i++]!;
+      const base = { origin: originId, destination: destinationId, weeklyFrequency: f, fares: { Y: mf.Y }, typeId };
+      const fares = openingFares(sim, base);
+      pts.push(fares ? liveFrequencySweep(sim, { ...base, fares }, category?.id, [f])[0]! : { frequency: f, profit: 0, revenue: 0, loadFactor: 0, feasible: false });
+      if (i < LIVE_SWEEP_FREQS.length) timer = setTimeout(step, 0);
+      else setAutoSweep({ key: autoKey, points: pts });
+    };
+    timer = setTimeout(step, 120);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [autoKey, autoFares]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ownFares = autoFares && autoSweep?.key === autoKey;
+  const sweep = ownFares ? autoSweep!.points : fareSweep;
   // The suggestion must be something the origin hub can actually fly: the open command refuses more block hours than are free there.
   // "Best" is the most profitable frequency within the cap, and only if it makes money: never a star on a loss.
   const best = useMemo(() => { const b = bestFrequency(sweep.filter((p) => p.frequency <= capFreq)); return b && b.profit > 0 ? b : null; }, [sweep, capFreq]);
@@ -311,7 +337,7 @@ function PairSandbox({ originId, destinationId }: { originId: string; destinatio
           {sweep.length > 0 && (
             <div className="rc-chart" title={livePrev ? "Where profit peaks by frequency. Click a bar to price it on your fleet." : "Click a bar to pick it."}>
               <FrequencyBars points={sweep} bestFreq={best?.frequency ?? null} current={hoursShort ? achievable : freq} onPick={setFreq} cap={capFreq} capWhere={originId} />
-              <p className="hint rc-chart-basis" data-testid="rc-chart-basis">{best ? "Every bar uses the fares below." : "No frequency makes money at the fares below."}</p>
+              <p className="hint rc-chart-basis" data-testid="rc-chart-basis">{ownFares ? (best ? "Each bar at its own suggested fare." : "No frequency makes money at its suggested fare.") : best ? "Every bar uses the fares below." : "No frequency makes money at the fares below."}</p>
             </div>
           )}
         </section>

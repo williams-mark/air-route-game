@@ -23,7 +23,7 @@ describe("company value: the formula tiles and the bridge add up to the headline
     const a = point(400, { earningsUsd: 30e6, fuelAdjustmentUsd: -2e6, fleetValueUsd: 80e6, depositsUsd: 0, cashUsd: 40e6 });
     const b = point(430, { earningsUsd: 31e6, fuelAdjustmentUsd: -2.02e6, fleetValueUsd: 80e6, depositsUsd: 0, cashUsd: 43e6 });
     const steps = bridgeSteps(a, b);
-    expect(steps.map((s) => s.label)).toContain("Fuel price");
+    expect(steps.map((s) => s.label).some((l) => l.startsWith("Fuel price ×"))).toBe(true);
     const moves = steps.slice(1, -1).reduce((s, x) => s + (x.to - x.from), 0);
     expect(a.equityUsd + moves).toBeCloseTo(b.equityUsd, 0);
   });

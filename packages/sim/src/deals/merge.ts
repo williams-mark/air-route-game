@@ -15,6 +15,8 @@ import type { AircraftMeta, AircraftOrder, SimState } from "../state";
 import { combinedCashUsd, dealUsd, rebrandCostUsd } from "./pricing";
 import { usdM } from "../money";
 import type { Deal, DealBrand, DuplicateRoute, IntegrationState } from "./types";
+import type { PlannerState } from "../planner/types";
+import { categoryCovering, sizeClassName } from "../planner/categories";
 
 const pairKey = (a: Id, b: Id) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 
@@ -133,12 +135,16 @@ export function mergeRival(state: SimState, deal: Deal): SimState {
   const duplicates: DuplicateRoute[] = [];
   const acquiredRoutes: Record<Id, number> = { ...(state.deals?.acquiredRoutes ?? {}) };
   const fitList: { id: Id; key: string; frequency: number; hoursPerTrip: number }[] = [];
+  const dupTypes = new Map<Id, Id[]>();
   for (const rr of rival.routes) {
     if (!types.has(rr.typeId)) continue;
     const mine = byPair.get(pairKey(rr.origin, rr.destination));
     const start = baseSet.has(rr.origin) || !baseSet.has(rr.destination) ? rr.origin : rr.destination;
     addNeed(rr.typeId, start, rr.frequency * 2 * blockHours(distanceKm(airportOf(rr.origin), airportOf(rr.destination)), types.get(rr.typeId)!));
     if (mine) {
+      // The rival's type keeps flying its half: it becomes a fallback type on the shared route, else its aircraft sit idle while the
+      // summed frequency waits on the player's type.
+      if (rr.typeId !== mine.typeId) dupTypes.set(mine.id, [...(dupTypes.get(mine.id) ?? []), rr.typeId]);
       duplicates.push({ routeId: mine.id, playerFrequency: mine.weeklyFrequency, rivalFrequency: rr.frequency });
       const added = Math.min(COMMAND_PARAMS.maxWeeklyFrequency, mine.weeklyFrequency + rr.frequency) - mine.weeklyFrequency;
       mine.weeklyFrequency += added;
@@ -262,6 +268,7 @@ export function mergeRival(state: SimState, deal: Deal): SimState {
     airlineName: survivor,
     speed: 0,
     world: { ...state.world, cash, cashLog, fleet, routes, ownedHubs },
+    ...(state.planner ? { planner: mergedPlanner(state.planner, dupTypes, rival.fleet.map((f) => f.typeId), types) } : {}),
     ...(outstations.length > 0 ? { outstations } : {}),
     fleetMeta: meta,
     orders,
@@ -280,4 +287,28 @@ export function mergeRival(state: SimState, deal: Deal): SimState {
     },
     pendingEvents: [...state.pendingEvents, ...events].slice(-state.params.eventQueueLimit),
   };
+}
+
+/**
+ * The planner after a merger: a shared route gains the rival's type as a fallback (after the player's own fallbacks), and each inherited
+ * type no category covers joins the player's category of its size class (Widebody, Narrowbody, Regional), so it is scheduled with them.
+ */
+export function mergedPlanner(pl: PlannerState, dupTypes: ReadonlyMap<Id, readonly Id[]>, inheritedTypeIds: readonly Id[], types: ReadonlyMap<Id, AircraftType>): PlannerState {
+  const routeTypes = { ...pl.routeTypes };
+  for (const [routeId, ids] of dupTypes) {
+    const cur = routeTypes[routeId] ?? [];
+    routeTypes[routeId] = [...cur, ...ids.filter((t, i) => !cur.includes(t) && ids.indexOf(t) === i)];
+  }
+  let categories = pl.categories;
+  if (categories) {
+    categories = Object.fromEntries(Object.entries(categories).map(([k, c]) => [k, { ...c, autoTypeIds: [...c.autoTypeIds] }]));
+    const sizeOf = (t: Id) => { const ty = types.get(t); return ty ? sizeClassName(ty) : undefined; };
+    for (const t of [...new Set(inheritedTypeIds)]) {
+      if (categoryCovering({ ...pl, categories }, t)) continue;
+      const size = sizeOf(t);
+      const home = Object.values(categories).sort((a, b) => (a.id < b.id ? -1 : 1)).find((c) => c.autoTypeIds.some((x) => sizeOf(x) === size));
+      if (home) home.autoTypeIds.push(t);
+    }
+  }
+  return { ...pl, routeTypes, ...(categories ? { categories } : {}) };
 }

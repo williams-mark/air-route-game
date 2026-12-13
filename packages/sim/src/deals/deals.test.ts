@@ -325,5 +325,27 @@ describe("merge fits the inherited schedule to the inherited aircraft", () => {
     expect(Object.keys(s.deals!.acquiredRoutes ?? {}).length).toBeLessThanOrEqual(at.routes);
     const short = Object.keys(s.deals!.acquiredRoutes ?? {}).filter((id) => (s.routeReports[id]?.operatedFraction ?? 1) < 0.97);
     expect(short).toEqual([]);
+    // Shared routes too: the rival's type flies its half as a fallback, so the summed frequency is not left to the player's type alone.
+    const sharedShort = integ.duplicates.map((d) => d.routeId).filter((id) => (s.routeReports[id]?.operatedFraction ?? 1) < 0.97);
+    expect(sharedShort).toEqual([]);
+  }, 60000);
+
+  it("with routes in size categories, a shared route keeps its summed frequency: the rival's type flies its half", () => {
+    // As the app starts a game: size-class categories, and each route in its type's category.
+    const st = startingScenario(airports, aircraftTypes, 2015, { categories: true });
+    const cats = Object.values(st.planner!.categories!);
+    const routeCategory = Object.fromEntries(st.world.routes.map((r) => [r.id, cats.find((c) => c.autoTypeIds.includes(r.typeId))!.id]));
+    const s0 = runDays({ ...st, planner: { ...st.planner!, routeCategory } }, 90);
+    const bid = forceInboundBid(s0)!;
+    let s = applyCommand(bid, { kind: "acceptDeal", brand: "player" }).state;
+    if (s.deals?.active?.status !== "accepted") s = applyCommand(bid, { kind: "acceptDeal", brand: "rival" }).state;
+    s = runDays(s, DEAL_PARAMS.closingDays + 3);
+    const dups = s.deals!.integration!.duplicates;
+    expect(dups.length).toBeGreaterThan(0);
+    // Before the fix LAX-HNL flew 14 of 31: the inherited B767s sat in no category, idle.
+    expect(dups.filter((d) => (s.routeReports[d.routeId]?.operatedFraction ?? 1) < 0.97)).toEqual([]);
+    // Every inherited type is in a category now.
+    const covered = new Set(Object.values(s.planner!.categories!).flatMap((c) => c.autoTypeIds));
+    expect(s.world.fleet.filter((a) => !covered.has(a.typeId)).map((a) => a.typeId)).toEqual([]);
   }, 60000);
 });

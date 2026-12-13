@@ -96,7 +96,7 @@ function TypeTable({ rows, flown, fleet, hub, home, hubs, openType, onOpen, sele
                 </th>
                 <td>{r.inService}</td>
                 <td>{r.onOrder}</td>
-                <td className={r.freeHours < 0 ? "neg" : undefined}>{r.freeHours < 0 ? `Short ${fmtHours(-r.freeHours)}` : fmtHours(r.freeHours)}</td>
+                <td className={r.freeHours < 0 ? "neg" : undefined} title={r.freeHours < 0 ? "Routes plan more hours on this type than it has; the schedule flies the rest on other types where it can (Routes names them)." : undefined}>{r.freeHours < 0 ? `Short ${fmtHours(-r.freeHours)}` : fmtHours(r.freeHours)}</td>
                 <td>{fmtHours(r.usedHours)} / {fmtHours(r.availableHours)}{(flown.get(r.typeId) ?? 0) > 0 && <span className="hint"> · {fmtHours(flown.get(r.typeId)!)} flown</span>}</td>
                 <td><button type="button" className="card-action" onClick={() => onOrder(r.typeId)} aria-label={`Order ${r.typeName}`}>Order</button></td>
               </tr>

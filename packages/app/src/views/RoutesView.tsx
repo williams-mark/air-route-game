@@ -5,7 +5,7 @@ import { useUi } from "../store";
 import { formatMoney } from "../sim/format";
 import { useCreation, useSwapRequest } from "../routes/store";
 import { useRouteSummaries, type RouteSummary } from "../routes/useRoutes";
-import { profitBasis } from "../routes/helpers";
+import { operatingMix, profitBasis } from "../routes/helpers";
 import { routeCategoryOf, type SimState } from "@arg/sim";
 import { bridge } from "../sim/useSim";
 
@@ -109,9 +109,13 @@ export default function RoutesView() {
                 <td>{(() => {
                   const sim = bridge.getSim?.() ?? null;
                   const inCat = !!sim && !!routeCategoryOf(sim.planner, r.route.id);
+                  // Name the types actually flying when the scheduler uses others: Fleet's per-type "Short" is then covered by them.
+                  const mix = sim ? operatingMix(sim.routeReports?.[r.route.id]?.scheduling ?? null, sim.world.fleet) : [];
+                  const others = mix.filter((m) => m.typeId !== r.route.typeId);
+                  const subs = others.length > 0 ? <span className="hint" data-testid="route-subs" title="Types the schedule actually uses on this route"> · flown by {others.map((m) => shortTypeLabel(m.typeId)).join(", ")}{mix.some((m) => m.typeId === r.route.typeId) ? " too" : ""}</span> : null;
                   return inCat
-                    ? <span title={`Aircraft category; planned with the ${shortTypeLabel(r.route.typeId)}`}>{aircraftLabel(r.route, sim)} <span className="hint">(category)</span></span>
-                    : shortTypeLabel(r.route.typeId);
+                    ? <span title={`Aircraft category; planned with the ${shortTypeLabel(r.route.typeId)}`}>{aircraftLabel(r.route, sim)} <span className="hint">(category)</span>{subs}</span>
+                    : <>{shortTypeLabel(r.route.typeId)}{subs}</>;
                 })()}</td>
                 <td className="num">{r.scheduled !== undefined && r.scheduled < r.route.weeklyFrequency ? <span className="neg" title="Round trips actually flown with the aircraft you have">{r.scheduled} of {r.route.weeklyFrequency}</span> : r.route.weeklyFrequency}</td>
                 <td className="num">{hall && r.feasible && <Lamps value={r.loadFactor} />}{r.feasible ? `${Math.round(r.loadFactor * 100)}%` : "–"}</td>
