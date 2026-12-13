@@ -225,11 +225,13 @@ export function counterDeal(state: SimState, ask: { priceUsd: number; transition
     return { state, outcome: { ok: false, code: "deal_refused", message: "The commitment must name one of your routes." } };
   }
   const costs = brandCostsUsd(state, air);
-  const routeFreq = ask.commitment ? state.world.routes.find((r) => r.id === ask.commitment!.routeId)!.weeklyFrequency : 0;
+  const committed = ask.commitment ? state.world.routes.find((r) => r.id === ask.commitment!.routeId)! : undefined;
+  const routeFreq = committed?.weeklyFrequency ?? 0;
   const ans = answerBuyerCounter({
     ask: { priceUsd: ask.priceUsd, transitionUsd: ask.transitionUsd ?? deal.terms.transitionUsd, ...(ask.commitment ? { commitment: ask.commitment } : {}) },
     buyerName: air.name, targetValueUsd: deal.targetValueUsd, maxPremium: deal.limits.maxPremium, buyerCashUsd: air.cash, buyerReserveUsd: rivalReserveUsd(air),
     maxTransitionUsd: Math.max(costs.player, costs.rival), committedRouteFrequency: routeFreq, current: deal.terms,
+    ...(committed ? { committedRouteProfitUsd: state.routeReports[committed.id]?.evaluation.profit ?? 0, committedRouteName: `${committed.origin}-${committed.destination}` } : {}),
   });
   const next: Deal = { ...deal, round: 1, reply: ans.reply, terms: ans.terms };
   if (ans.outcome === "decline") return { state: endDeal(state, next, "declined", ans.reply), outcome: { ok: true, deal: { ...next, status: "declined" }, reply: ans.reply } };

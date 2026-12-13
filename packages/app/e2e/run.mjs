@@ -729,6 +729,12 @@ for (const theme of themes) {
     assert(/offers \$\d/i.test(await review.locator("h1").innerText()), "review title");
     await shot(p7, theme, "deal-review");
     await review.locator(".deal-counter summary").click();
+    // A commitment shows what it costs the buyer before it is sent, from the route's weekly profit today.
+    const commitSel = review.locator(".deal-form select").first();
+    const firstRoute = await commitSel.locator("option").nth(1).getAttribute("value");
+    await commitSel.selectOption(firstRoute);
+    assert(/a week/.test(await p7.locator("[data-testid=deal-commit-cost]").innerText()), "commitment cost line");
+    await commitSel.selectOption("");
     const price = Number(await p7.inputValue("[data-testid=deal-price]"));
     await p7.fill("[data-testid=deal-price]", String(Math.round(price * 1.3)));
     assert(/Risky/.test(await p7.locator("[data-testid=deal-risk]").innerText()), "a 30% higher ask should be flagged risky");
@@ -755,7 +761,7 @@ for (const theme of themes) {
     await p7.click("[data-testid=make-offer]");
     const offer = p7.locator(".deal-offer");
     await offer.waitFor();
-    assert(/most you can pay/i.test(await offer.innerText()), "offer dialog text");
+    assert(/can pay up to/i.test(await offer.innerText()), "offer dialog text");
     await shot(p7, theme, "deal-offer");
     await p7.keyboard.press("Escape");
     assert(errs.length === 0, "page errors: " + errs[0]);

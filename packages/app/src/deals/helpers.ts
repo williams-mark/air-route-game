@@ -144,7 +144,7 @@ export interface IntegrationView {
   rivalName: string;
   day: number;
   duplicates: { routeId: Id; origin: Id; destination: Id; playerFrequency: number; rivalFrequency: number; frequency: number; floor: number | null }[];
-  commitments: { routeId: Id; origin: Id; destination: Id; min: number; untilDay: number; frequency: number; met: boolean }[];
+  commitments: { routeId: Id; origin: Id; destination: Id; min: number; untilDay: number; frequency: number; met: boolean; weeklyProfitUsd: number | null }[];
   /** Inherited routes cut at closing to fit the inherited aircraft's hours. */
   trimmed: { routeId: Id; origin: Id; destination: Id; from: number; to: number }[];
   leases: { typeId: Id; count: number; monthlyUsd: number; ids: Id[] }[];
@@ -182,7 +182,7 @@ export function integrationView(sim: SimState): IntegrationView | null {
     }),
     commitments: Object.entries(integ.floors).flatMap(([id, f]) => {
       const r = routes.get(id);
-      return r ? [{ routeId: id, origin: r.origin, destination: r.destination, min: f.min, untilDay: f.untilDay, frequency: r.weeklyFrequency, met: r.weeklyFrequency >= f.min }] : [];
+      return r ? [{ routeId: id, origin: r.origin, destination: r.destination, min: f.min, untilDay: f.untilDay, frequency: r.weeklyFrequency, met: r.weeklyFrequency >= f.min, weeklyProfitUsd: sim.routeReports[id]?.evaluation.profit ?? null }] : [];
     }),
     trimmed: (integ.trimmed ?? []).flatMap((t) => {
       const r = routes.get(t.routeId);

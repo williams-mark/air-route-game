@@ -18,6 +18,8 @@ export interface DealCommitment {
   routeId: Id;
   minFrequency: number;
   weeks: number;
+  /** What keeping it costs the buyer a week, USD: the route's weekly loss at `minFrequency` (0 for a route that earns). Set by the buyer's answer. */
+  weeklyCostUsd?: number;
 }
 
 export interface DealTerms {

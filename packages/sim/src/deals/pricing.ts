@@ -1,8 +1,8 @@
 // Deal arithmetic: reserves, brand costs, the buyer's price limit, the one counter round and the risk preview. Pure.
 // Every figure here is a game-design parameter (ASSUMPTION), not sourced data.
 import type { AircraftType } from "@arg/contracts";
-import { usdM } from "../money";
-import type { DealTerms } from "./types";
+import { usdK, usdM } from "../money";
+import type { DealCommitment, DealTerms } from "./types";
 
 /** Whole millions for deal sentences ("$204M"). */
 export const dealUsd = (usd: number): string => usdM(usd, 0);
@@ -82,6 +82,16 @@ export function openingBidUsd(p: { targetValueUsd: number; openPremium: number; 
   return Math.min(roundM(p.targetValueUsd * (1 + p.openPremium)), room);
 }
 
+/**
+ * What a route commitment costs the buyer: the weeks times the route's weekly loss at the committed frequency, scaled from today's
+ * weekly profit per round trip. A route that earns costs nothing to keep, so asking for it costs no price.
+ */
+export function commitmentCostUsd(p: { weeklyProfitUsd: number; currentFrequency: number; minFrequency: number; weeks: number }): { weeklyUsd: number; totalUsd: number } {
+  if (p.currentFrequency <= 0) return { weeklyUsd: 0, totalUsd: 0 };
+  const weeklyUsd = Math.round(Math.max(0, -p.weeklyProfitUsd * (p.minFrequency / p.currentFrequency)));
+  return { weeklyUsd, totalUsd: weeklyUsd * p.weeks };
+}
+
 export type CounterOutcome = "accept" | "revise" | "decline";
 
 export interface CounterAnswer {
@@ -107,18 +117,32 @@ export function answerBuyerCounter(p: {
   maxTransitionUsd: number;
   /** Current weekly frequency of the committed route (0 if it is not one of the player's routes). */
   committedRouteFrequency: number;
+  /** The committed route's weekly profit today, USD, and its name for the reply. */
+  committedRouteProfitUsd?: number;
+  committedRouteName?: string;
   current: DealTerms;
 }): CounterAnswer {
   const transitionUsd = Math.max(0, Math.min(p.ask.transitionUsd, p.maxTransitionUsd));
-  const commitment = p.ask.commitment && p.committedRouteFrequency > 0
+  const commitment: DealCommitment | undefined = p.ask.commitment && p.committedRouteFrequency > 0
     ? {
       routeId: p.ask.commitment.routeId,
       minFrequency: Math.max(1, Math.min(Math.round(p.ask.commitment.minFrequency), p.committedRouteFrequency)),
       weeks: Math.max(1, Math.min(Math.round(p.ask.commitment.weeks), DEAL_PARAMS.maxCommitmentWeeks)),
     }
     : undefined;
-  const { capUsd, bindsOn } = buyerPriceCapUsd({ ...p, transitionUsd });
+  const cost = commitment
+    ? commitmentCostUsd({ weeklyProfitUsd: p.committedRouteProfitUsd ?? 0, currentFrequency: p.committedRouteFrequency, minFrequency: commitment.minFrequency, weeks: commitment.weeks })
+    : { weeklyUsd: 0, totalUsd: 0 };
+  if (commitment) commitment.weeklyCostUsd = cost.weeklyUsd;
+  // The commitment's cost comes off what the buyer will pay for the company, like the transition budget.
+  const { capUsd, bindsOn } = buyerPriceCapUsd({ ...p, transitionUsd: transitionUsd + cost.totalUsd });
   const notes: string[] = [];
+  if (commitment) {
+    const name = p.committedRouteName ?? "the route";
+    notes.push(cost.totalUsd > 0
+      ? `Keeping ${name} at ${commitment.minFrequency}/wk for ${commitment.weeks} weeks costs it ${usdM(cost.totalUsd, 1)}: the route loses ${cost.weeklyUsd >= 1e6 ? usdM(cost.weeklyUsd) : usdK(cost.weeklyUsd)} a week.`
+      : `Keeping ${name} costs it nothing: the route earns its keep.`);
+  }
   if (transitionUsd < p.ask.transitionUsd) notes.push(`It funds at most ${dealUsd(transitionUsd)} for the transition.`);
   if (commitment && p.ask.commitment && (commitment.minFrequency < p.ask.commitment.minFrequency || commitment.weeks < p.ask.commitment.weeks)) {
     notes.push(`It commits to ${commitment.minFrequency} weekly round trips for ${commitment.weeks} weeks.`);
@@ -133,7 +157,7 @@ export function answerBuyerCounter(p: {
   // Explain the cash constraint whenever the ask breaks it, even if the value limit is lower (the reason the player can check).
   const why = bindsOn === "cash" || p.buyerCashUsd - p.ask.priceUsd < p.buyerReserveUsd
     ? `${p.buyerName} keeps at least ${dealUsd(p.buyerReserveUsd)} of its own cash; ${dealUsd(p.ask.priceUsd)} would leave it ${dealUsd(p.buyerCashUsd - p.ask.priceUsd)}. At ${dealUsd(capUsd)} it keeps ${dealUsd(p.buyerCashUsd - capUsd)}.`
-    : `${dealUsd(capUsd)} is the most ${p.buyerName} will pay with ${dealUsd(transitionUsd)} for the transition.`;
+    : `${dealUsd(capUsd)} is the most ${p.buyerName} will pay with ${dealUsd(transitionUsd)} for the transition${cost.totalUsd > 0 ? " and the commitment" : ""}.`;
   return { outcome: "revise", terms: terms(capUsd), reply: [`${p.buyerName} comes back at ${dealUsd(capUsd)}.`, why, ...notes].join(" ") };
 }
 

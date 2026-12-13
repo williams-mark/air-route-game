@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { dealUsd, DEAL_PARAMS, type DealBrand, type DealCommitment, type DealTerms } from "@arg/sim";
+import { commitmentCostUsd, dealUsd, DEAL_PARAMS, type DealBrand, type DealCommitment, type DealTerms } from "@arg/sim";
 import { formatDate, formatMoney } from "../sim/format";
 import { bridge, useSimSelector } from "../sim/useSim";
 import { useUi } from "../store";
@@ -45,6 +45,17 @@ function DealReviewBody({ v, onClose }: { v: NonNullable<ReturnType<typeof dealV
   // A field left at the shown (rounded) figure means the exact terms on the table, not the rounded amount.
   const exact = (field: string, usd: number) => (field === toM(usd) ? usd : fromM(field));
   const ask: DealTerms = { priceUsd: exact(price, deal.terms.priceUsd), transitionUsd: inbound ? exact(transition, deal.terms.transitionUsd) : deal.terms.transitionUsd, ...(commitment ? { commitment } : {}) };
+  // What the commitment would cost the buyer, from the route's weekly profit today (the buyer's own rule), so the price trade is visible.
+  const commitR = commitment ? routes.find((r) => r.id === commitment.routeId) : undefined;
+  const commitProfit = commitR ? bridge.getSim?.()?.routeReports[commitR.id]?.evaluation.profit : undefined;
+  const commitCost = commitR && commitment && commitProfit !== undefined
+    ? (() => {
+      const c = commitmentCostUsd({ weeklyProfitUsd: commitProfit, currentFrequency: commitR.weeklyFrequency, minFrequency: Math.min(commitment.minFrequency, commitR.weeklyFrequency), weeks: Math.min(commitment.weeks, DEAL_PARAMS.maxCommitmentWeeks) });
+      return c.totalUsd > 0
+        ? `${commitR.origin}-${commitR.destination} loses ${formatMoney(c.weeklyUsd)} a week at that frequency. Keeping it costs ${v.rivalName} about ${formatMoney(c.totalUsd)}, which comes off its top price.`
+        : `${commitR.origin}-${commitR.destination} earns ${formatMoney(commitProfit)} a week, so keeping it costs ${v.rivalName} nothing.`;
+    })()
+    : null;
   const askValid = Number.isFinite(ask.priceUsd) && ask.priceUsd > 0 && Number.isFinite(ask.transitionUsd) && ask.transitionUsd >= 0;
   const risk = askValid ? previewRisk(deal, ask) : null;
 
@@ -117,7 +128,7 @@ function DealReviewBody({ v, onClose }: { v: NonNullable<ReturnType<typeof dealV
       </section>
 
       {deal.terms.commitment && (
-        <p className="deal-commit">Commitment: the combined airline keeps {committed ? `${committed.origin}-${committed.destination}` : deal.terms.commitment.routeId} at {deal.terms.commitment.minFrequency}/wk or more for {deal.terms.commitment.weeks} weeks.</p>
+        <p className="deal-commit">Commitment: the combined airline keeps {committed ? `${committed.origin}-${committed.destination}` : deal.terms.commitment.routeId} at {deal.terms.commitment.minFrequency}/wk or more for {deal.terms.commitment.weeks} weeks.{(deal.terms.commitment.weeklyCostUsd ?? 0) > 0 ? ` It loses ${formatMoney(deal.terms.commitment.weeklyCostUsd!)} a week; that came off the price.` : ""}</p>
       )}
 
       <section className="deal-sec" aria-label="Name after closing">
@@ -161,6 +172,7 @@ function DealReviewBody({ v, onClose }: { v: NonNullable<ReturnType<typeof dealV
               </>
             )}
           </div>
+          {commitCost && <p className="hint" data-testid="deal-commit-cost">{commitCost}</p>}
           {risk && <p className={`deal-risk risk-${risk}`} data-testid="deal-risk">{RISK_TEXT[deal.direction][risk]}</p>}
           <button type="button" className="primary" disabled={!askValid} onClick={counter} data-testid="deal-counter-send">Send counter</button>
         </details>

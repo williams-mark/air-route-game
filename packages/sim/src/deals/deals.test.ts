@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { aircraftTypes, airports } from "@arg/data";
 import { applyCommand, makeSave, parseSave, runDays, startingScenario, stepDay, type SimState } from "../index";
 import {
-  DEAL_PARAMS, answerBuyerCounter, answerSellerBid, brandCostsUsd, buyerPriceCapUsd, combinedCashUsd, counterRisk, forceInboundBid, inboundBid,
+  DEAL_PARAMS, answerBuyerCounter, answerSellerBid, brandCostsUsd, buyerPriceCapUsd, combinedCashUsd, commitmentCostUsd, counterRisk, forceInboundBid, inboundBid,
   fitInheritedFrequencies, MERGE_FIT_SHARE, mergeRival, openingBidUsd, playerReserveUsd, rivalDealValueUsd, type Deal,
 } from "./index";
 import { makeRng } from "../rng";
@@ -26,7 +26,7 @@ describe("deal arithmetic (the proposal's worked example)", () => {
     expect(ans.terms.priceUsd).toBe(204 * M);
     expect(ans.terms.priceUsd / (160 * M) - 1).toBeCloseTo(0.275, 6);
     expect(ans.terms.transitionUsd).toBe(12 * M);
-    expect(ans.terms.commitment).toEqual({ routeId: "route-2", minFrequency: 8, weeks: 13 });
+    expect(ans.terms.commitment).toEqual({ routeId: "route-2", minFrequency: 8, weeks: 13, weeklyCostUsd: 0 });
     expect(ans.reply).toContain("$60M");
     expect(ans.reply).toContain("$55M");
     expect(ans.reply).toContain("$66M");
@@ -36,11 +36,26 @@ describe("deal arithmetic (the proposal's worked example)", () => {
     const base = { buyerName: "S", targetValueUsd: 160 * M, maxPremium: 0.35, buyerCashUsd: 270 * M, buyerReserveUsd: 60 * M, maxTransitionUsd: 20 * M, current: { priceUsd: 192 * M, transitionUsd: 8 * M } };
     const ok = answerBuyerCounter({ ...base, ask: { priceUsd: 200 * M, transitionUsd: 8 * M, commitment: { routeId: "r", minFrequency: 30, weeks: 99 } }, committedRouteFrequency: 14 });
     expect(ok.outcome).toBe("accept");
-    expect(ok.terms.commitment).toEqual({ routeId: "r", minFrequency: 14, weeks: DEAL_PARAMS.maxCommitmentWeeks });
+    expect(ok.terms.commitment).toEqual({ routeId: "r", minFrequency: 14, weeks: DEAL_PARAMS.maxCommitmentWeeks, weeklyCostUsd: 0 });
     const cap = buyerPriceCapUsd({ ...base, transitionUsd: 8 * M }).capUsd;
     const gone = answerBuyerCounter({ ...base, ask: { priceUsd: cap * 1.2, transitionUsd: 8 * M }, committedRouteFrequency: 0 });
     expect(gone.outcome).toBe("decline");
     expect(gone.terms).toEqual(base.current);
+  });
+
+  it("a commitment on a losing route costs price: the cap falls by weeks times the weekly loss, and the reply says so", () => {
+    expect(commitmentCostUsd({ weeklyProfitUsd: -40_000, currentFrequency: 10, minFrequency: 5, weeks: 13 })).toEqual({ weeklyUsd: 20_000, totalUsd: 260_000 });
+    expect(commitmentCostUsd({ weeklyProfitUsd: 90_000, currentFrequency: 10, minFrequency: 10, weeks: 26 }).totalUsd).toBe(0);
+    const base = { buyerName: "Sorrel", targetValueUsd: 160 * M, maxPremium: 0.35, buyerCashUsd: 900 * M, buyerReserveUsd: 60 * M, maxTransitionUsd: 20 * M,
+      committedRouteFrequency: 10, committedRouteName: "LAX-SJC", current: { priceUsd: 180 * M, transitionUsd: 8 * M } };
+    const ask = { priceUsd: 215 * M, transitionUsd: 8 * M, commitment: { routeId: "r", minFrequency: 10, weeks: 26 } };
+    const free = answerBuyerCounter({ ...base, ask, committedRouteProfitUsd: 50_000 });
+    const dear = answerBuyerCounter({ ...base, ask, committedRouteProfitUsd: -200_000 });
+    expect(free.terms.priceUsd - dear.terms.priceUsd).toBeGreaterThanOrEqual(26 * 200_000 - M);
+    expect(free.terms.priceUsd - dear.terms.priceUsd).toBeLessThanOrEqual(26 * 200_000 + M);
+    expect(dear.terms.commitment?.weeklyCostUsd).toBe(200_000);
+    expect(dear.reply).toMatch(/LAX-SJC .*costs it \$5\.2M/);
+    expect(free.reply).toMatch(/costs it nothing/);
   });
 
   it("the risk preview never says an inbound counter is safe or merely revisable when it would end the talks", () => {

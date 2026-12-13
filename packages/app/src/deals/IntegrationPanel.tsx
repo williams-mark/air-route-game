@@ -126,6 +126,7 @@ function IntegrationBody({ v, onClose }: { v: IntegrationView; onClose: () => vo
             {v.commitments.map((c) => (
               <li key={c.routeId} className={c.met ? "ok" : "bad"}>
                 <strong>{c.origin}-{c.destination}</strong> at least {c.min}/wk until {formatDate(c.untilDay)} · now {c.frequency}/wk {c.met ? "✓" : "below"}
+                {c.weeklyProfitUsd !== null && <span className={`integ-cost ${c.weeklyProfitUsd < 0 ? "neg" : "pos"}`} data-testid={`integ-commit-${c.routeId}`}> · {c.weeklyProfitUsd < 0 ? `loses ${formatMoney(-c.weeklyProfitUsd)}/wk while you keep it` : `earns ${formatMoney(c.weeklyProfitUsd)}/wk`}</span>}
               </li>
             ))}
           </ul>
