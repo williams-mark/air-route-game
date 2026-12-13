@@ -25,6 +25,7 @@ import { pandemicEnabled, pandemicFactor, pandemicNewsOn } from "./demand/pandem
 import { isBankrupt, overdraftInterestUsd, stepCredit } from "./finance/credit";
 import { isValuationDay, withValuation } from "./finance/valuation";
 import { rivalItinerariesFor, stepRivals } from "./rivals";
+import { closeDueDeal, reviewDeals } from "./deals";
 import { DEFAULT_SIM_PARAMS, FARE_FLOOR_NOTICE_DAYS, FULL_ROUTE_LOAD_FACTOR, type AircraftMeta, type CheckKind, type RouteReport, type SimParams, type SimState } from "./state";
 
 export { makeRng };
@@ -63,6 +64,7 @@ export * from "./cabin/experience";
 export { fleetGroups, averageSeats, evaluateWithFleet } from "./route/routeModel";
 export type { FleetGroup } from "./route/routeModel";
 export * from "./commands";
+export * from "./deals";
 export * from "./fleet/hubs";
 export * from "./fleet/diversity";
 export * from "./fleet/disposal";
@@ -402,7 +404,9 @@ export function stepDay(state: WorldState | SimState): WorldState | SimState {
   const valued = !credit.bankrupt && isValuationDay(day + 1) ? withValuation(frozen) : frozen;
   const pushed = pushEvents(valued, [...events, ...notices, ...credit.notices.map((text): SimEvent => ({ kind: "notice", day, text })), ...reviewNotice]);
   // A failed airline stops here: no more offers or rival moves.
-  return credit.bankrupt ? pushed : stepOffers(stepRivals(pushed, day));
+  // Takeovers (deals/): a closing due today merges before the rivals move, so the acquired airline never acts; offers lapse and
+  // rivals may bid after they have moved.
+  return credit.bankrupt ? pushed : reviewDeals(stepOffers(stepRivals(closeDueDeal(pushed), day)));
 }
 
 /**

@@ -134,6 +134,8 @@ export function validateSimState(raw: unknown): string[] {
         || (cr.bankrupt !== null && !(isObj(cr.bankrupt) && isInt(cr.bankrupt.day)))) add("the credit data is damaged");
     }
     if (s.valuations !== undefined && (!Array.isArray(s.valuations) || !s.valuations.every((v: unknown) => isObj(v) && isNum((v as { day?: unknown }).day) && isNum((v as { equityUsd?: unknown }).equityUsd)))) add("the company value history is damaged");
+    if (s.deals !== undefined && (!isObj(s.deals) || !Array.isArray(s.deals.log) || !isObj(s.deals.cooldownUntil) || !isNum(s.deals.nextInboundDay) || !isNum(s.deals.counter)
+        || (s.deals.active !== null && !(isObj(s.deals.active) && typeof s.deals.active.rivalId === "string" && isObj(s.deals.active.terms))))) add("the deal data is damaged");
     if (s.diversity !== undefined && (!isObj(s.diversity) || !isNum(s.diversity.lastUsd) || !isNum(s.diversity.totalUsd))) add("the fleet commonality data is damaged");
     if (s.rivals !== null && s.rivals !== undefined && (!isObj(s.rivals) || !Array.isArray(s.rivals.airlines) || !Array.isArray(s.rivals.news))) add("the competitors data is damaged");
     if (out.length > 0) return out; // the reference checks below need the shapes above

@@ -248,6 +248,8 @@ export interface SimState {
   amenities?: AmenityState;
   /** Monthly company-value estimates (finance/valuation.ts), oldest first. Absent until the first month ends. */
   valuations?: ValuationPoint[];
+  /** Takeover talks, the deal log and the integration checklist (deals/). Absent until the first deal opens. */
+  deals?: import("./deals/types").DealsState;
   /** Monotonic counters for ids: route, aircraft, order. */
   counters: { route: number; aircraft: number; order: number };
 }

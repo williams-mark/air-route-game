@@ -1,7 +1,7 @@
 import type { SimState } from "../state";
 import { marketKey } from "./engine";
 import { VALUATION_PARAMS, valueFromParts } from "../finance/valuation";
-import type { RivalMarketCarrier, RivalMarketReport, RivalNewsItem } from "./types";
+import type { RivalAirline, RivalMarketCarrier, RivalMarketReport, RivalNewsItem } from "./types";
 
 /** Stable pseudo-random in [0,1) from a string (fare bands must not flicker between calls). */
 function hash01(s: string): number {
@@ -67,6 +67,7 @@ export function rivalIndustry(state: Pick<SimState, "rivals">): RivalIndustrySum
   const out: RivalIndustrySummary = { active: 0, bankrupt: 0, aircraft: 0, routes: 0, totalCash: 0 };
   for (const a of state.rivals?.airlines ?? []) {
     if (a.status === "bankrupt") { out.bankrupt++; continue; }
+    if (a.status !== "active") continue; // acquired by the player: its fleet and routes are the player's now
     out.active++;
     out.aircraft += a.fleet.length;
     out.routes += a.routes.length;
@@ -106,6 +107,17 @@ export function cashBand(cash: number): string {
   return "Over $200M";
 }
 
+/** A rival's profit over the last year, annualised from the weeks it has (true figure: sim-internal, never shown). */
+export function rivalAnnualProfitUsd(air: RivalAirline): number {
+  const weeks = air.profit52.length;
+  return weeks > 0 ? (air.profit52.reduce((s, x) => s + x, 0) / weeks) * 52 : 0;
+}
+
+/** A rival's equity value on the player's model, without the fog (deals price from this; the UI shows only `rivalValueReports`). */
+export function rivalModelValueUsd(air: RivalAirline): number {
+  return valueFromParts({ earningsUsd: rivalAnnualProfitUsd(air), fuelAdjustmentUsd: 0, fleetValueUsd: 0, depositsUsd: 0, cashUsd: air.cash }).equityUsd;
+}
+
 /**
  * Rival company values on the same model as the player's (finance/valuation.ts valueFromParts): a year of weekly profit
  * (leases already inside it; rivals own no aircraft), annualised, at the multiple, plus cash. Active airlines only.
@@ -115,9 +127,9 @@ export function rivalValueReports(state: Pick<SimState, "rivals">): RivalValueRe
   for (const air of state.rivals?.airlines ?? []) {
     if (air.status !== "active") continue;
     const weeks = air.profit52.length;
-    const annualProfit = weeks > 0 ? (air.profit52.reduce((s, x) => s + x, 0) / weeks) * 52 : 0;
+    const annualProfit = rivalAnnualProfitUsd(air);
     const weeklyRevenue = air.routes.reduce((s, r) => s + r.revenue, 0);
-    const v = valueFromParts({ earningsUsd: annualProfit, fuelAdjustmentUsd: 0, fleetValueUsd: 0, depositsUsd: 0, cashUsd: air.cash }).equityUsd;
+    const v = rivalModelValueUsd(air);
     const centre = v * (0.9 + 0.2 * hash01(`value:${air.id}`));
     const half = Math.abs(centre) * VALUATION_PARAMS.rivalRange;
     const m1 = (x: number) => Math.round(x / 1e6) * 1e6;

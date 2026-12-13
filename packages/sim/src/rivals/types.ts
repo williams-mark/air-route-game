@@ -88,7 +88,10 @@ export interface RivalAirline {
   typePrefs?: string[];
   /** Route cap; unset = the archetype's. */
   maxRoutes?: number;
-  status: "active" | "bankrupt";
+  /** "acquired": bought by the player or merged into the player's airline in a deal (deals/merge.ts); it never acts again. */
+  status: "active" | "bankrupt" | "acquired";
+  /** Day of the closing that merged it into the player's airline. */
+  acquiredDay?: Day;
   foundedDay: Day;
   bankruptDay: Day | null;
   cash: number;
@@ -132,7 +135,7 @@ export interface RivalAirline {
   lastFleetDay?: Day;
 }
 
-export type RivalNewsKind = "launch" | "enter" | "exit" | "fareCut" | "frequency" | "shrink" | "bankrupt" | "order" | "outstation" | "farePolicy";
+export type RivalNewsKind = "launch" | "enter" | "exit" | "fareCut" | "frequency" | "shrink" | "bankrupt" | "order" | "outstation" | "farePolicy" | "acquired";
 
 /** Structured news for decision cards. `playerMarket` is true when the player flies the same airport pair. */
 export interface RivalNewsItem {
