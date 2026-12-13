@@ -14,7 +14,7 @@ import type { Deal, DealBrand, DealCommitment, DealRecord, DealsState } from "./
 
 export * from "./types";
 export * from "./pricing";
-export { brandCostsUsd, mergeRival } from "./merge";
+export { brandCostsUsd, fitInheritedFrequencies, MERGE_FIT_SHARE, mergeRival } from "./merge";
 
 const pairKey = (a: Id, b: Id) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 

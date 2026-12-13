@@ -22,6 +22,8 @@ export function stepRivals(state: SimState, day: number): SimState {
     pandemicEnabled(state.params.pandemic, state.rivals?.originDay ?? 0) ? (a, b) => pandemicFactor(day, a, b) : undefined,
   );
   ctx.fuelSeed = state.world.seed;
+  const pending = state.deals?.active;
+  if (pending && pending.status === "accepted") ctx.frozen = new Set([pending.rivalId]);
   if (state.rivals.field === "world") { ctx.world = true; if (state.rivals.intensity) ctx.intensity = state.rivals.intensity; }
   // Weeks since the field began, not since 2015: before 2015 days are negative, every `week > 0` guard failed and no rival in a
   // 1970 or 1979 start ever made a decision (deep dive on 8d01b88: 43 of 50 Open skies airlines idle three years in).

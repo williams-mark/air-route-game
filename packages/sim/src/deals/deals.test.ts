@@ -3,7 +3,7 @@ import { aircraftTypes, airports } from "@arg/data";
 import { applyCommand, makeSave, parseSave, runDays, startingScenario, stepDay, type SimState } from "../index";
 import {
   DEAL_PARAMS, answerBuyerCounter, answerSellerBid, brandCostsUsd, buyerPriceCapUsd, combinedCashUsd, counterRisk, forceInboundBid, inboundBid,
-  mergeRival, openingBidUsd, playerReserveUsd, rivalDealValueUsd, type Deal,
+  fitInheritedFrequencies, MERGE_FIT_SHARE, mergeRival, openingBidUsd, playerReserveUsd, rivalDealValueUsd, type Deal,
 } from "./index";
 import { makeRng } from "../rng";
 import { countedRoutes } from "../campaign/campaign";
@@ -254,4 +254,40 @@ describe("deal engine", () => {
     const b = inboundBid(s0, s0.rivals!.airlines[9]!);
     expect(JSON.stringify(a?.deals ?? null)).toBe(JSON.stringify(b?.deals ?? null));
   });
+});
+
+describe("merge fits the inherited schedule to the inherited aircraft", () => {
+  it("cuts proportionally, keeps at least 1 a week, never plans over the share, leaves groups that fit or have no aircraft", () => {
+    const routes = [
+      { id: "a", key: "A320@FRA", frequency: 40, hoursPerTrip: 3 },
+      { id: "b", key: "A320@FRA", frequency: 20, hoursPerTrip: 3 },
+      { id: "c", key: "A320@FRA", frequency: 1, hoursPerTrip: 3 },
+      { id: "d", key: "A319@MUC", frequency: 10, hoursPerTrip: 2 },
+      { id: "e", key: "B767@FRA", frequency: 7, hoursPerTrip: 20 },
+    ];
+    const cap = new Map([["A320@FRA", 150], ["A319@MUC", 66.5]]);
+    const out = fitInheritedFrequencies(routes, cap);
+    const f = (id: string) => out.get(id) ?? routes.find((r) => r.id === id)!.frequency;
+    expect((f("a") + f("b") + f("c")) * 3).toBeLessThanOrEqual(150 * MERGE_FIT_SHARE);
+    expect(f("c")).toBe(1);
+    expect(f("a")).toBeGreaterThan(f("b"));
+    expect(out.has("d")).toBe(false);
+    expect(out.has("e")).toBe(false);
+  });
+  it("after a default-field merge no inherited route flies under 97% of its schedule", () => {
+    const s0 = runDays(startingScenario(airports, aircraftTypes, 2015), 200);
+    const bid = forceInboundBid(s0)!;
+    let s = applyCommand(bid, { kind: "acceptDeal", brand: "player" }).state;
+    if (s.deals?.active?.status !== "accepted") s = applyCommand(bid, { kind: "acceptDeal", brand: "rival" }).state;
+    const rival0 = s.rivals!.airlines.find((a) => a.id === bid.deals!.active!.rivalId)!;
+    const at = { fleet: rival0.fleet.length, routes: rival0.routes.length };
+    s = runDays(s, DEAL_PARAMS.closingDays + 3);
+    const integ = s.deals!.integration!;
+    expect(integ.trimmed?.length ?? 0).toBeGreaterThan(0);
+    // The rival made no network or fleet decisions while the deal waited to close.
+    expect(integ.inheritedAircraft.length).toBe(at.fleet + (rival0.orders ?? []).reduce((n, o) => n + o.count, 0));
+    expect(Object.keys(s.deals!.acquiredRoutes ?? {}).length).toBeLessThanOrEqual(at.routes);
+    const short = Object.keys(s.deals!.acquiredRoutes ?? {}).filter((id) => (s.routeReports[id]?.operatedFraction ?? 1) < 0.97);
+    expect(short).toEqual([]);
+  }, 60000);
 });

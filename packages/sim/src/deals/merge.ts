@@ -6,6 +6,7 @@ import { defaultLayout } from "../fleet/layout";
 import { initialMeta } from "../fleet/maintenance";
 import { ownedHubsOf } from "../fleet/hubs";
 import { blockHours } from "../finance/ledger";
+import { weeklyCapacityHours } from "../fleet/scheduler";
 import { distanceKm } from "../geo";
 import { makeRng, mixSeed } from "../rng";
 import { RIVAL_PARAMS } from "../rivals/config";
@@ -46,6 +47,38 @@ function baseShares(counts: Map<Id, number>, need: Map<Id, Map<Id, number>>, hub
     const b = q?.shift();
     return b || hub;
   };
+}
+
+/** Share of the inherited aircraft's weekly hours the fitted schedule may plan: whole round trips per aircraft lose a little. */
+export const MERGE_FIT_SHARE = 0.95;
+
+/**
+ * Cut inherited frequencies so each group (one type at one base) plans no more block hours than its aircraft can fly. Rivals fly
+ * harder than the player's maintenance plan (about 72 h a week per A320 against 66.5), and the greedy scheduler then leaves whole
+ * routes unflown (a probe found 5 to 10 routes at 0-35% after every default-field merge). Proportional, at least 1 a week, then the
+ * busiest routes give up the remainder. Groups with no aircraft (types on order only) are left alone. Pure.
+ */
+export function fitInheritedFrequencies(
+  routes: readonly { id: Id; key: string; frequency: number; hoursPerTrip: number }[],
+  capacityByKey: ReadonlyMap<string, number>,
+): Map<Id, number> {
+  const out = new Map<Id, number>();
+  const groups = new Map<string, typeof routes[number][]>();
+  for (const r of routes) groups.set(r.key, [...(groups.get(r.key) ?? []), r]);
+  for (const [key, rs] of groups) {
+    const cap = (capacityByKey.get(key) ?? 0) * MERGE_FIT_SHARE;
+    const need = rs.reduce((s, r) => s + r.frequency * r.hoursPerTrip, 0);
+    if (cap <= 0 || need <= cap) continue;
+    const f = new Map(rs.map((r) => [r.id, Math.max(1, Math.floor((r.frequency * cap) / need))] as const));
+    const planned = () => rs.reduce((s, r) => s + f.get(r.id)! * r.hoursPerTrip, 0);
+    for (let guard = 0; planned() > cap && guard < 1000; guard++) {
+      const big = [...rs].filter((r) => f.get(r.id)! > 1).sort((a, b) => f.get(b.id)! * b.hoursPerTrip - f.get(a.id)! * a.hoursPerTrip || (a.id < b.id ? -1 : 1))[0];
+      if (!big) break;
+      f.set(big.id, f.get(big.id)! - 1);
+    }
+    for (const r of rs) if (f.get(r.id)! < r.frequency) out.set(r.id, f.get(r.id)!);
+  }
+  return out;
 }
 
 /** Who pays the shareholders: the rival on an inbound deal, the player on an outbound one. */
@@ -98,6 +131,7 @@ export function mergeRival(state: SimState, deal: Deal): SimState {
   const byPair = new Map(routes.map((r) => [pairKey(r.origin, r.destination), r] as const));
   const duplicates: DuplicateRoute[] = [];
   const acquiredRoutes: Record<Id, number> = { ...(state.deals?.acquiredRoutes ?? {}) };
+  const fitList: { id: Id; key: string; frequency: number; hoursPerTrip: number }[] = [];
   for (const rr of rival.routes) {
     if (!types.has(rr.typeId)) continue;
     const mine = byPair.get(pairKey(rr.origin, rr.destination));
@@ -115,6 +149,7 @@ export function mergeRival(state: SimState, deal: Deal): SimState {
     routes.push(route);
     byPair.set(pairKey(route.origin, route.destination), route);
     acquiredRoutes[route.id] = day;
+    fitList.push({ id: route.id, key: `${rr.typeId}@${start}`, frequency: route.weeklyFrequency, hoursPerTrip: 2 * blockHours(distanceKm(airportOf(rr.origin), airportOf(rr.destination)), types.get(rr.typeId)!) });
   }
 
   // Aircraft.
@@ -142,6 +177,22 @@ export function mergeRival(state: SimState, deal: Deal): SimState {
     return ac;
   };
   for (const f of rival.fleet) if (!makeAircraft(f.typeId, f.ageDays, "active")) skipped++;
+
+  // Fit the inherited schedule to the inherited aircraft (see fitInheritedFrequencies).
+  const capacity = new Map<string, number>();
+  for (const ac of fleet) {
+    if (ac.status !== "active" || !inherited.includes(ac.id) || !ac.hubId) continue;
+    const k = `${ac.typeId}@${ac.hubId}`;
+    capacity.set(k, (capacity.get(k) ?? 0) + weeklyCapacityHours(types.get(ac.typeId)!));
+  }
+  const fitted = fitInheritedFrequencies(fitList, capacity);
+  const trimmed: { routeId: Id; from: number; to: number }[] = [];
+  for (const r of routes) {
+    const to = fitted.get(r.id);
+    if (to === undefined) continue;
+    trimmed.push({ routeId: r.id, from: r.weeklyFrequency, to });
+    r.weeklyFrequency = to;
+  }
 
   // Orders: one player lease order per rival order, deposit treated as paid, nothing due at delivery.
   const orders: AircraftOrder[] = [...state.orders];
@@ -186,13 +237,15 @@ export function mergeRival(state: SimState, deal: Deal): SimState {
   const floors: IntegrationState["floors"] = {};
   const c = deal.terms.commitment;
   if (c && routes.some((r) => r.id === c.routeId)) floors[c.routeId] = { min: c.minFrequency, untilDay: day + c.weeks * 7 };
-  const integration: IntegrationState = { dealId: deal.id, day, rivalName: rival.name, duplicates, floors, inheritedAircraft: inherited, done: [] };
+  const integration: IntegrationState = { dealId: deal.id, day, rivalName: rival.name, duplicates, floors, inheritedAircraft: inherited, done: [], ...(trimmed.length ? { trimmed } : {}) };
   const closed: Deal = { ...deal, status: "closed" };
   const deals = state.deals!;
 
+  const onOrder = (rival.orders ?? []).reduce((n, o) => n + o.count, 0);
   const lines = [
     `${newsText} Cash is now ${dealUsd(cash)} after ${dealUsd(transitionUsd)} for the change of name.`,
-    `${inherited.length} aircraft, ${rival.routes.length} routes and ${rival.bases.length + (rival.outstations?.length ?? 0)} bases came over${duplicates.length ? `; ${duplicates.length} route${duplicates.length === 1 ? " is" : "s are"} now flown twice` : ""}. The clock is paused for the integration checklist.`,
+    `${rival.fleet.length} aircraft${onOrder > 0 ? ` (and ${onOrder} on order)` : ""}, ${rival.routes.length} routes and ${rival.bases.length + (rival.outstations?.length ?? 0)} bases came over${duplicates.length ? `; ${duplicates.length} route${duplicates.length === 1 ? " is" : "s are"} now flown twice` : ""}. The clock is paused for the integration checklist.`,
+    ...(trimmed.length ? [`${trimmed.length} inherited route${trimmed.length === 1 ? " was" : "s were"} cut back to fit your maintenance plan: ${rival.name} flew its aircraft harder.`] : []),
   ];
   if (skipped > 0) lines.push(`${skipped} aircraft of types this game does not model were left out.`);
   const events: SimEvent[] = lines.map((text) => ({ kind: "notice", day, text }));

@@ -88,6 +88,11 @@ export interface IntegrationState {
   inheritedAircraft: Id[];
   /** Checklist items the player has ticked ("duplicates", "commitments", "leases", "cash"). */
   done: string[];
+  /**
+   * Inherited routes whose frequency was cut at closing to fit the inherited aircraft's weekly hours (rivals fly their aircraft
+   * harder than the player's maintenance plan allows). Absent in saves from before the fit.
+   */
+  trimmed?: { routeId: Id; from: number; to: number }[];
 }
 
 export interface DealsState {

@@ -95,6 +95,11 @@ export interface RivalCtx {
   intensity?: WorldIntensity;
   /** World seed for the fuel market wobble (finance/fuel.ts): rivals pay the same price as the player. Absent = sourced path. */
   fuelSeed?: number;
+  /**
+   * Airlines under an accepted deal waiting to close: they keep flying and pricing but make no network or fleet decisions, so what
+   * closes is what the player agreed to (a cold review saw 22 aircraft and 18 routes in the deal, 29 and 20 at closing).
+   */
+  frozen?: ReadonlySet<string>;
 }
 
 /** Stricter of the data package's feasibility (`canFlyRoute`) and the ledger's own range/runway test. */
@@ -815,7 +820,7 @@ export function stepRivalsWeek(
     if (ctx.world) {
       receiveDeliveries(ctx, sink, air, rivals);
       // All decisions on the airline's own week of the cycle (assigned at set-up), so only a few airlines decide in any week.
-      if (week > 0 && week % (ctx.intensity ?? DIFFICULTY.medium.intensity).decisionCycleWeeks === (air.decisionWeek ?? 0)) {
+      if (week > 0 && !ctx.frozen?.has(air.id) && week % (ctx.intensity ?? DIFFICULTY.medium.intensity).decisionCycleWeeks === (air.decisionWeek ?? 0)) {
         air.lastDecisionDay = ctx.day;
         monthly(ctx, sink, air, spec);
         quarterlyExits(ctx, sink, air, rivals, spec);
@@ -828,9 +833,10 @@ export function stepRivalsWeek(
       return;
     }
 
-    const isMonth = week > 0 && (week + idx) % RP.monthWeeks === 0;
-    const isQuarter = week > 0 && (week + 2 * idx) % RP.quarterWeeks === 0;
-    const isYear = week > 0 && (week + 7 * idx) % RP.yearWeeks === 0;
+    const live = week > 0 && !ctx.frozen?.has(air.id);
+    const isMonth = live && (week + idx) % RP.monthWeeks === 0;
+    const isQuarter = live && (week + 2 * idx) % RP.quarterWeeks === 0;
+    const isYear = live && (week + 7 * idx) % RP.yearWeeks === 0;
 
     // 4. Monthly: frequency, shrink, dividends.
     if (isMonth) monthly(ctx, sink, air, spec);
@@ -885,7 +891,7 @@ export function fuelShockRise(day: number, seed: number | undefined): number {
 function reviewFuelShock(ctx: RivalCtx, rivals: RivalsState, sink: Sink) {
   if (fuelShockRise(ctx.day, ctx.fuelSeed) < FUEL_SHOCK_RISE) return;
   for (const air of rivals.airlines) {
-    if (air.status !== "active" || air.lastDecisionDay === ctx.day || (air.fuelReviewUntil ?? -Infinity) > ctx.day) continue;
+    if (air.status !== "active" || ctx.frozen?.has(air.id) || air.lastDecisionDay === ctx.day || (air.fuelReviewUntil ?? -Infinity) > ctx.day) continue;
     air.fuelReviewUntil = ctx.day + FUEL_REVIEW_COOLDOWN_DAYS;
     monthly(ctx, sink, air, ARCHETYPES[air.archetype], " as fuel climbs", true);
   }
@@ -919,7 +925,7 @@ function reactToPlayerCuts(ctx: RivalCtx, rivals: RivalsState, sink: Sink) {
     const a = ctx.airports.get(o), b = ctx.airports.get(d);
     if (!a || !b || !airportOpen(o, ctx.day) || !airportOpen(d, ctx.day)) continue;
     const cause = is === 0 ? "after you left the route" : "after you cut your service";
-    const ready = (air: RivalAirline) => air.status === "active" && (air.reactedUntil?.[k] ?? -Infinity) <= ctx.day && air.cash > 0;
+    const ready = (air: RivalAirline) => air.status === "active" && !ctx.frozen?.has(air.id) && (air.reactedUntil?.[k] ?? -Infinity) <= ctx.day && air.cash > 0;
     const incumbents = rivals.airlines
       .flatMap((air) => (ready(air) ? air.routes.filter((r) => marketKey(r.origin, r.destination) === k).map((rt) => ({ air, rt })) : []))
       .sort((x, y) => y.rt.frequency - x.rt.frequency || cmp(x.air.id, y.air.id));
