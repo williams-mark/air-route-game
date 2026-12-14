@@ -7,6 +7,11 @@
 .svc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); gap: .9rem; }
 .svc-tile { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: .9rem 1rem; min-width: 0; }
 .svc-tile#svc-cards { grid-column: 1 / -1; }
+/* Loyalty first and full width (the decision with the most money in it); Entertainment, Wi-Fi and Lounges as one compact row under it
+   (deep dive #30): they hold a single choice each, so they size to their content instead of stretching. */
+.svc-tile#svc-loyalty { grid-column: 1 / -1; }
+.svc-tile#svc-ife, .svc-tile#svc-wifi, .svc-tile#svc-lounges { align-self: start; padding: .7rem .9rem; }
+.svc-tile#svc-ife > header, .svc-tile#svc-wifi > header, .svc-tile#svc-lounges > header { margin-bottom: .5rem; }
 .svc-tile > header { display: flex; align-items: center; gap: .55rem; margin-bottom: .7rem; flex-wrap: wrap; }
 .svc-tile h2 { margin: 0; font-size: .82rem; text-transform: uppercase; letter-spacing: .08em; }
 .svc-icon { display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: 8px; background: var(--panel-2); color: var(--accent); }

@@ -320,3 +320,9 @@ tr.selected { background: var(--panel-2); box-shadow: inset 3px 0 0 var(--accent
   .routes-table .act-long { display: none; }
   .routes-table .act-short { display: inline; }
 }
+
+/* A routine note (aircraft substitution): an info chip that opens on click, quieter than rp-alert. */
+.rp-info { border: 1px solid var(--line); border-left: 3px solid var(--sev-info); background: var(--panel-2); border-radius: 8px; padding: .4rem .7rem; font-size: .8rem; margin: .6rem 0; }
+.rp-info summary { cursor: pointer; }
+.rp-info summary b { font-weight: 600; }
+.rp-info p { margin: .35rem 0 0; color: var(--text-dim); }

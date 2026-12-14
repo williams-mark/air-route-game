@@ -222,8 +222,8 @@ export default function ServiceView() {
         <div><span>Cardholders</span><b>{members.toLocaleString("en-US")}</b></div>
       </div>
       <div className="svc-grid">
-        <Tile id="catering" title="Catering" icon={ICON.catering}>
-          <ServiceLevels />
+        <Tile id="loyalty" title="Loyalty programme" icon={ICON.loyalty} price={PRICE.loyalty[a.loyalty]}>
+          <LoyaltyCompare sim={sim} run={run} />
         </Tile>
 
         <Tile id="ife" title="Entertainment" icon={ICON.ife} price={PRICE.ife[a.ife]}>
@@ -250,8 +250,8 @@ export default function ServiceView() {
           )}
         </Tile>
 
-        <Tile id="loyalty" title="Loyalty programme" icon={ICON.loyalty} price={PRICE.loyalty[a.loyalty]}>
-          <LoyaltyCompare sim={sim} run={run} />
+        <Tile id="catering" title="Catering" icon={ICON.catering}>
+          <ServiceLevels />
         </Tile>
 
         <Tile id="cards" title="Co-brand cards" icon={ICON.cards} price={allLocked ? undefined : "5-year deals · paid per active cardholder · all three can run at once"}>

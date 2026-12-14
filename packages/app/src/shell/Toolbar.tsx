@@ -1,5 +1,6 @@
 import { useUi } from "../store";
-import { VIEWS, viewShortcut } from "./views";
+import { Fragment } from "react";
+import { VIEW_GROUPS, VIEWS, viewShortcut } from "./views";
 
 export function Toolbar() {
   const view = useUi((s) => s.view);
@@ -7,14 +8,17 @@ export function Toolbar() {
   const hall = useUi((s) => s.skin === "hall");
   return (
     <nav className="toolbar" aria-label="Main views">
-      {VIEWS.map((v) => (
+      {VIEWS.map((v, i) => (
+        <Fragment key={v.id}>
+        {i > 0 && VIEWS[i - 1]!.group !== v.group && v.group !== "settings" && <span className="tool-sep" role="separator" aria-label={VIEW_GROUPS.find((g) => g.id === v.group)?.label} />}
         <button
-          key={v.id} className="tool-btn" aria-label={v.label} aria-current={view === v.id ? "page" : undefined}
+          className="tool-btn" aria-label={v.label} aria-current={view === v.id ? "page" : undefined}
           title={`${v.label} (${viewShortcut(v)})`} onClick={() => setView(v.id)}
         >
           <v.Icon size={22} />
           <span className="tool-label">{hall ? v.short : v.label.split(" ")[0]}</span>
         </button>
+        </Fragment>
       ))}
     </nav>
   );

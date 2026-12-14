@@ -186,13 +186,14 @@ export function RouteInspector({ route }: { route: Route }) {
             sub={`You carry ${pct(week.snapshot.weeklyDemand > 0 ? Math.min(1, ev.passengersPerWeek / 2 / week.snapshot.weeklyDemand) : 0)} of ${Math.round(week.snapshot.weeklyDemand).toLocaleString()} potential/wk each way`} />
         </section>
         {(substituted || (!report && ownership.owned === 0 && route.typeId)) && (
-          <div className="rp-alert" role="status"><IconAlert size={16} /><div>
-            <b>{substituted ?? `Planned ${shortTypeLabel(route.typeId)}, no ${shortTypeLabel(route.typeId)} in your fleet yet`}</b>
-            <ul><li>
+          // Routine, not an alarm (deep dive #28): a collapsed info chip; rp-alert stays for under-supply and grounding.
+          <details className="rp-info" data-testid="rp-subst"><summary>
+            <b>{substituted ?? `Planned ${shortTypeLabel(route.typeId)}, no ${shortTypeLabel(route.typeId)} in your fleet yet`}</b></summary>
+            <p>
               {substituted
                 ? `${ownershipReason(shortTypeLabel(route.typeId), ownership)}. Seats, fuel, crew and fees below use the aircraft actually flying.`
                 : `The scheduler will substitute ${stand ? `another aircraft such as your ${shortTypeLabel(stand.typeId)}` : "whatever it can find"} until you have one.`}
-            </li></ul></div></div>
+            </p></details>
         )}
         {fareFloorText(report) && <div className="rp-warn" role="status"><b>Fare floor.</b> {fareFloorText(report)}</div>}
         {fullRouteWarning(report, effTarget.text !== "off", fareLock) && <div className="rp-warn" role="status"><b>{fullRouteWarning(report, effTarget.text !== "off", fareLock)}</b></div>}

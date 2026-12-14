@@ -21,7 +21,7 @@ export function readMapColors(): MapColors {
     water: css("--map-water"), landFocus: css("--map-land-focus"),
     landBorder: css("--map-land-border"), coastGlow: css("--map-coast-glow"),
     profit: rgba("--route-profit"), marginal: rgba("--route-marginal"), loss: rgba("--route-loss"),
-    planned: rgba("--route-planned"), casing: rgba("--route-casing", 150), select: rgba("--route-select"), rival: rgba("--route-rival", 150),
+    planned: rgba("--route-planned"), casing: rgba("--route-casing", 150), select: rgba("--route-select"), rival: rgba("--route-rival", 100),
     airportFill: rgba("--airport-fill"), airportStroke: rgba("--airport-stroke"), airportHub: rgba("--airport-hub"),
     aircraft: rgba("--aircraft"), label: rgba("--map-label"), labelHalo: rgba("--map-label-halo"),
   };

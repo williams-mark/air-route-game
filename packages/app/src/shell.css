@@ -399,3 +399,6 @@ kbd { font: inherit; font-size: .74rem; padding: .08rem .4rem; border: 1px solid
 .goal-open .goal-badge { color: var(--sev-info); }
 .goal-weak h2 { font-size: .9rem; margin: 0 0 .3rem; }
 .goal-actions { display: flex; justify-content: flex-end; }
+
+/* Toolbar group breaks (Operations | Commercial | Company). */
+.tool-sep { flex: none; align-self: stretch; height: 1px; margin: .2rem .4rem; background: var(--line); }
