@@ -1,3 +1,39 @@
+## claude/nifty-pasteur-xev7d3: morning review of the five reports (14 Dec 2026)
+One independent reviewer per report re-checked every item against main (b4caab6). The counts are below; the open items that matter are listed under "Left".
+
+| Report | Items | Resolved | Partly | Not resolved | Other |
+|---|---|---|---|---|---|
+| Markets and takeovers proposal | 55 | 29 | 22 | 3 | 1 superseded |
+| Loyalty and recurring issues | 25 | 17 | 5 | 2 | 1 not verifiable |
+| Playtest d296682 | 20 | 10 | 7 | 3 | (plus 1 new bug) |
+| Playtest 8966731 | 14 | 5 | 4 | 4 | 1 not verifiable (plus 4 new) |
+| Deep dive 8d01b88 | 40 | 12 | 9 | 18 | 1 not verifiable |
+
+### Fixed on this branch
+- **Quick save wrote to the wrong campaign** (new bug, d296682). Quick save now follows the slot the game came from or last went to, and a New game forgets it. Test: `save/quickSlot.test.ts`. (4ed2a68, 5ea243c)
+- **Map opened on the wrong side of the globe** for networks that cross the date line (d296682 #17): an HND game centred near −105°. The fit now centres the box on 0° before asking for a camera. Checked by screenshot for HND and LAX. (5ea243c)
+- **Categories show flown hours** beside planned and available (8d01b88 #4, #6 in part). Hub Board says "planned", not "committed". (4ed2a68, 0b5fb70)
+- **Value bridge names the merger** (markets #52, 8966731 #8). Deal records keep their one-time cash at closing; the bridge shows "Merger with X" and takes it out of Cash, so the steps still sum. Tests in `deals.test.ts` and `valueTerms.test.ts`. (7b39c93)
+- **A merger closing on the 1st was missed** by the next bridge note (8966731 N1); the window is now half-open. **Make an offer opened above the cap** (N2); it now starts within reach. (7b39c93)
+- **Funding gap** (8966731 #6): the deal review says how much of the price your cash covers, the gap, the share its cash covers and any shortfall. (0b5fb70)
+- **The briefing covered the route creator** (8d01b88 #25); opening the creator now closes it. (0b5fb70)
+- **Found by the re-review and fixed** (3b2683b):
+  - The first map fix held only in a synthetic test. A default HND game still opened on Australia with HND off screen, because `cameraForBounds` added the preset camera's leftover padding to its own. The fit now stops the preset flight, clears the padding and keeps the side-panel offset. Checked by screenshot for new HND and LAX games.
+  - Importing a campaign from a file kept the old quick-save slot, so Ctrl+S overwrote another campaign. Import now forgets it; tested.
+  - The funding-gap line ignored cash already below the reserve; it now counts it.
+
+### Left, and needing an owner call
+- **Loyalty balance** (loyalty #15): None beats Miles and Elite in every window. The levers are tuning, not code; this needs Mark's call on the intended winner.
+- **Economy service level does nothing and Business superior costs nothing** (d296682 #7); **Hard is not hard** (#15); **the grade reads only equity** (#20). Each is a design decision.
+- **A default HND start loses money from week one**: the briefing shows −$915K for the first week (routes +$1.13M, company costs −$2.04M), against +$44K at LAX. Seen in this morning's map screenshots, not investigated. Worth a look before beta testers pick HND.
+- **Integration planning screen** (markets #47–#51): 30-day cash line, before/after per row, hours gauge, 30-day review. This is one feature, not a patch.
+- **Goal panel and the unbuilt features** (8d01b88 #10, #11, #31–#37), and the map and nav style items (#26–#30).
+- Smaller open items: fuel price date and link to Finance (markets #1, #9), rival change column (#18), the "You carry X% of N potential" creator text (d296682 #9), the briefing routes total vs the routes list (#3), the forecast-moves-before-closing hint (8966731 #9), cut-to-fit chips going stale (N4), a refused raise naming only the route's own type (N3), the routes table at 1280 px with the inspector open (8d01b88 #22).
+
+### Gate
+- `pnpm typecheck && pnpm test && pnpm build`: exit 0 (desktop 25, data 87, sim 622, app 390) at 3b2683b. e2e: hall 68/68, classic 68/68.
+- Fresh re-review of 0b5fb70: 6 of 8 resolved; quick save after import (PARTLY) and the HND map (NOT RESOLVED) were then fixed in 3b2683b, and the two edge cases in the offer default and funding line are noted. A second fresh reviewer then confirmed all three at 3b2683b in the running app (map in dark and light, presets after the fit, import then Ctrl+S). Its one note predates this work: when the rebrand costs more than the target's cash, the funding line's "still short" figure is low by the difference.
+
 ## claude/nifty-pasteur-xev7d3: renamed to Air.io (14 Dec 2026)
 - Every name a player sees now reads Air.io: page title, start screen, save-file refusal, export file names (`airio-…json`), desktop product and exe name (`Air.io.exe`, Steam docs and upload script to match).
 - Kept on purpose, so existing saves still load: the save format tag `air-route-game-save`, the IndexedDB name `air-route-game`, the desktop saves folder (`app.setName("Air Route Game")`), package names and the repo name.
