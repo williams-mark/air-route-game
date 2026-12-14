@@ -106,7 +106,7 @@ export default function RoutesView() {
                     <span className={`dot tier-${r.tier}`} aria-hidden="true" />{r.name}
                   </button>
                 </th>
-                <td>{(() => {
+                <td className="col-ac">{(() => {
                   const sim = bridge.getSim?.() ?? null;
                   const inCat = !!sim && !!routeCategoryOf(sim.planner, r.route.id);
                   // Name the types actually flying when the scheduler uses others: Fleet's per-type "Short" is then covered by them.

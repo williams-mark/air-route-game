@@ -320,6 +320,8 @@ tr.selected { background: var(--panel-2); box-shadow: inset 3px 0 0 var(--accent
   .routes-table .profit-basis { white-space: normal; }
   .routes-table .act-long { display: none; }
   .routes-table .act-short { display: inline; }
+  /* A category label ("Narrowbody (category) · flown by …") wraps instead of pushing Profit off screen. */
+  .routes-table td.col-ac { white-space: normal; min-width: 7rem; max-width: 13rem; }
 }
 
 /* A routine note (aircraft substitution): an info chip that opens on click, quieter than rp-alert. */

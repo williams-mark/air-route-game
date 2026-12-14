@@ -4,7 +4,7 @@ import { bridge, useSim } from "../sim/useSim";
 import { formatDate, formatMoney } from "../sim/format";
 import { useRouteSummaries } from "../routes/useRoutes";
 import { goalText, scenarioById } from "./catalog";
-import { ACQUIRED_COUNT_WEEKS, goalProgress } from "./goalProgress";
+import { goalProgress } from "./goalProgress";
 
 const STATUS_TEXT = { met: "On target", behind: "Behind", open: "Not decided yet" } as const;
 
@@ -40,9 +40,6 @@ export function GoalPanel({ onClose }: { onClose: () => void }) {
           </p>
           <p className="hint">{p.weakRoutes.names.slice(0, 6).join(", ")}{p.weakRoutes.names.length > 6 ? ` and ${p.weakRoutes.names.length - 6} more` : ""}</p>
         </section>
-      )}
-      {p && p.pendingAcquired > 0 && (
-        <p className="hint" data-testid="goal-pending">{p.pendingAcquired} acquired {p.pendingAcquired === 1 ? "route counts" : "routes count"} once {p.pendingAcquired === 1 ? "it has" : "they have"} flown {ACQUIRED_COUNT_WEEKS} weeks under your name.</p>
       )}
       <div className="goal-actions"><button onClick={onClose}>Close</button></div>
       </div>

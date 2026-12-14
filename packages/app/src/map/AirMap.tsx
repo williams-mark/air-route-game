@@ -130,7 +130,7 @@ export const AirMap = forwardRef<AirMapHandle, AirMapProps>(function AirMap(prop
         if (!o || !info.layer) { setTip(null); return; }
         const id = info.layer.id;
         let text = "";
-        if (id === "routes") {
+        if (id === "routes" || id === "route-casing") {
           const g = o as RouteGeo;
           text = `${g.o.id} → ${g.d.id} · ${g.route.weeklyFrequency}/wk · ${tierWord[g.route.tier]} · ${Math.round(g.km)} km`;
         } else if (id === "rival-routes") {
@@ -145,7 +145,7 @@ export const AirMap = forwardRef<AirMapHandle, AirMapProps>(function AirMap(prop
       onClick: (info) => {
         if (!info.object || !info.layer) return;
         const id = info.layer.id;
-        if (id === "routes") cbRef.current.onSelectRoute?.((info.object as RouteGeo).route.id);
+        if (id === "routes" || id === "route-casing") cbRef.current.onSelectRoute?.((info.object as RouteGeo).route.id);
         else if (id === "airports" || id === "airport-glyph") cbRef.current.onSelectAirport?.((info.object as Airport).id);
       },
     });

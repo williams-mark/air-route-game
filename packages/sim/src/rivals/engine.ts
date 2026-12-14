@@ -315,7 +315,7 @@ const PLAYER_MARKET_NOTE: Partial<Record<RivalNewsKind, (pair: string, up: boole
   enter: (p) => `It now competes on your ${p}: expect fewer passengers there.`,
   exit: (p) => `Its passengers on your ${p} are yours to win: consider more flights.`,
   fareCut: (p) => `Your ${p} may lose passengers unless you match or add service.`,
-  frequency: (p, up) => (up ? `More competition on your ${p}: expect fewer passengers there.` : `Less competition on your ${p}: room for more of your own flights.`),
+  frequency: (p, up) => (up ? `More competition on your ${p}: expect fewer passengers there.` : `Less competition on your ${p}: expect more passengers there.`),
 };
 
 // ---------------------------------------------------------------------------

@@ -20,6 +20,20 @@ describe("goal progress during the run", () => {
     expect(goalProgress(s, { kind: "routeRank", rank: 99 }, 150e6, routes).status).toBe("met");
   });
 
+  it("an acquired route still in its wait does not count, so dropping it leaves the rank alone; tied leaders are all named", () => {
+    const [a, b] = s.world.routes;
+    const st: SimState = { ...s, deals: { ...(s.deals ?? { active: null, log: [], integration: null }), acquiredRoutes: { [a!.id]: s.world.day } } as SimState["deals"] };
+    const routes = [{ name: "A", weeklyProfit: -10_000, route: { id: a!.id } }, { name: "B", weeklyProfit: -10_000, route: { id: b!.id } }];
+    const p = goalProgress(st, { kind: "routeRank", rank: 1 }, 150e6, routes);
+    const counted = s.world.routes.length - 1;
+    expect(p.standing).toContain(`${counted} of your routes count (1 acquired waits`);
+    // Two routes lose money, but only B counts: the rank without them drops one route, not two.
+    expect(p.weakRoutes).toMatchObject({ count: 2, rankWithout: 1 + active.filter((r) => r.routes.length > counted - 1).length });
+    const top = Math.max(...active.map((r) => r.routes.length));
+    const tied = active.filter((r) => r.routes.length === top);
+    if (top >= counted) expect(p.detail).toBe(`${tied.length <= 2 ? tied.map((r) => r.name).join(" and ") : `${tied[0]!.name} and ${tied.length - 1} others`} ${tied.length === 1 ? "flies" : "fly"} ${top}.`);
+  });
+
   it("fleet rank and cash multiple read today's state", () => {
     expect(goalProgress(s, { kind: "fleetRank", rank: 999 }, 150e6, []).status).toBe("met");
     const cash = goalProgress(s, { kind: "cashMultiple", multiple: 2 }, s.world.cash, []);

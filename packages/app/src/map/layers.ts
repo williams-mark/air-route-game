@@ -57,7 +57,8 @@ const ON_TOP = { depthCompare: "always" } as const;
  * Route line width in pixels by weekly frequency: a third of the earlier width (owner, 23 Nov 2026), the same at every zoom. Every
  * route is always drawn as itself; the far-zoom hub "corridors" that used to replace a big network are gone.
  */
-export const routeWidth = (freq: number) => Math.max(0.6, Math.min(2.4, (1 + Math.sqrt(freq) * 0.75) / 3));
+/** Pixel width by weekly frequency. The 1.2 px floor keeps a thin own route above the thickest rival line (1 px; deep dive #26). */
+export const routeWidth = (freq: number) => Math.max(1.2, Math.min(2.4, (1 + Math.sqrt(freq) * 0.75) / 3));
 
 /** Layers that only change with zoom band, data, theme or selection (not with simTime). */
 export function buildStaticLayers(inp: LayerInput): Layer[] {
@@ -77,7 +78,8 @@ export function buildStaticLayers(inp: LayerInput): Layer[] {
       id: "route-casing", parameters: ON_TOP, data: routes, getPath: (d) => d.path, getColor: c.casing,
       // A wider casing than before haloes the player's own network against the faded rival lines (deep dive #26).
       getWidth: (d) => routeWidth(d.route.weeklyFrequency) + 2.4, widthUnits: "pixels", capRounded: true, jointRounded: true,
-      pickable: false, updateTriggers: { getColor: [c] },
+      // Pickable so the gaps of a dashed (losing) route still hover and click: the casing runs unbroken under the dashes.
+      pickable: true, updateTriggers: { getColor: [c] },
     }),
     new PathLayer<RouteGeo>({
       id: "selected-route", parameters: ON_TOP, data: sel, getPath: (d) => d.path, getColor: withA(c.select, 255),

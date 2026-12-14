@@ -1,8 +1,9 @@
 import { campaignOf, countedRoutes, dayToDate, DEAL_PARAMS, type SimState } from "@arg/sim";
 import type { ScenarioGoal } from "./catalog";
+import { fleetBand } from "../rivals/helpers";
 
 /** A route's weekly profit as the Routes table shows it. */
-export interface RouteProfit { name: string; weeklyProfit: number }
+export interface RouteProfit { name: string; weeklyProfit: number; route?: { id: string } }
 
 /**
  * Where the player stands against the scenario goal during the run (deep dive #10), and what the routes kept only for the count cost (#11).
@@ -21,38 +22,49 @@ export interface GoalProgress {
 }
 
 const rankOf = (mine: number, others: number[]) => 1 + others.filter((n) => n > mine).length;
+/** "A", "A and B", or "A and 3 others": every rival tied at the top. */
+const names = (xs: string[]) => (xs.length <= 2 ? xs.join(" and ") : `${xs[0]} and ${xs.length - 1} others`);
 const money = (usd: number) => `$${(Math.abs(usd) / 1e6).toFixed(1)}M`;
 
 export function goalProgress(sim: SimState, goal: ScenarioGoal, startCashUsd: number, routes: readonly RouteProfit[]): GoalProgress {
   const active = (sim.rivals?.airlines ?? []).filter((r) => r.status === "active");
   const counted = countedRoutes(sim);
   const pendingAcquired = sim.world.routes.length - counted;
+  // Acquired routes still inside their wait do not count, so dropping one cannot change the rank.
+  const wait = DEAL_PARAMS.acquiredCountWeeks * 7;
+  const acquired = sim.deals?.acquiredRoutes ?? {};
+  const pendingIds = new Set(Object.entries(acquired).filter(([, d]) => sim.world.day - d < wait).map(([id]) => id));
   switch (goal.kind) {
     case "fleetRank": {
       const mine = sim.world.fleet.filter((a) => a.status !== "delivery").length;
       const rank = rankOf(mine, active.map((r) => r.fleet.length));
-      const leader = [...active].sort((a, b) => b.fleet.length - a.fleet.length)[0];
+      const top = Math.max(0, ...active.map((r) => r.fleet.length));
+      const leaders = active.filter((r) => r.fleet.length === top).map((r) => r.name);
       return {
         status: rank <= goal.rank ? "met" : "behind",
         standing: `Your fleet of ${mine} ranks ${rank} of ${active.length + 1}; the goal is ${goal.rank === 1 ? "first" : `top ${goal.rank}`}.`,
-        ...(leader && leader.fleet.length > mine ? { detail: `${leader.name} leads with ${leader.fleet.length} aircraft.` } : {}),
+        // Rival fleets in the same bands as Competitors, which never shows an exact count.
+        ...(leaders.length && top > mine ? { detail: `${names(leaders)} ${leaders.length === 1 ? "leads" : "lead"} with ${fleetBand(top)} aircraft.` } : {}),
         pendingAcquired,
       };
     }
     case "routeRank": {
       const others = active.map((r) => r.routes.length);
       const rank = rankOf(counted, others);
-      const leader = [...active].sort((a, b) => b.routes.length - a.routes.length)[0];
+      const top = Math.max(0, ...active.map((r) => r.routes.length));
+      const leaders = active.filter((r) => r.routes.length === top).map((r) => r.name);
       const losing = routes.filter((r) => r.weeklyProfit < 0);
+      const losingCounted = losing.filter((r) => !r.route || !pendingIds.has(r.route.id)).length;
+      const waitNote = pendingAcquired > 0 ? ` (${pendingAcquired} acquired ${pendingAcquired === 1 ? "waits" : "wait"} ${DEAL_PARAMS.acquiredCountWeeks} weeks)` : "";
       return {
         status: rank <= goal.rank ? "met" : "behind",
-        standing: `${counted} of your routes count, rank ${rank} of ${active.length + 1}; the goal is ${goal.rank === 1 ? "first" : `top ${goal.rank}`}.`,
-        ...(leader && leader.routes.length >= counted ? { detail: `${leader.name} flies ${leader.routes.length}.` } : {}),
+        standing: `${counted} of your routes count${waitNote}, rank ${rank} of ${active.length + 1}; the goal is ${goal.rank === 1 ? "first" : `top ${goal.rank}`}.`,
+        ...(leaders.length && top >= counted ? { detail: `${names(leaders)} ${leaders.length === 1 ? "flies" : "fly"} ${top}.` } : {}),
         ...(losing.length ? {
           weakRoutes: {
             count: losing.length,
             weeklyLossUsd: losing.reduce((s, r) => s + r.weeklyProfit, 0),
-            rankWithout: rankOf(counted - losing.length, others),
+            rankWithout: rankOf(counted - losingCounted, others),
             names: losing.map((r) => r.name),
           },
         } : {}),
@@ -92,6 +104,3 @@ export function goalProgress(sim: SimState, goal: ScenarioGoal, startCashUsd: nu
     }
   }
 }
-
-/** How long acquired routes wait before they count, in weeks (for the panel's note). */
-export const ACQUIRED_COUNT_WEEKS = DEAL_PARAMS.acquiredCountWeeks;

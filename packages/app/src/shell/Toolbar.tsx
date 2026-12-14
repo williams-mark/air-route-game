@@ -8,9 +8,10 @@ export function Toolbar() {
   const hall = useUi((s) => s.skin === "hall");
   return (
     <nav className="toolbar" aria-label="Main views">
+      {/* Hall pushes Settings to the far right instead of a rule; classic stacks it, so it gets a rule like any group. */}
       {VIEWS.map((v, i) => (
         <Fragment key={v.id}>
-        {i > 0 && VIEWS[i - 1]!.group !== v.group && v.group !== "settings" && <span className="tool-sep" role="separator" aria-label={VIEW_GROUPS.find((g) => g.id === v.group)?.label} />}
+        {i > 0 && VIEWS[i - 1]!.group !== v.group && (v.group !== "settings" || !hall) && <span className="tool-sep" role="separator" aria-label={VIEW_GROUPS.find((g) => g.id === v.group)?.label} />}
         <button
           className="tool-btn" aria-label={v.label} aria-current={view === v.id ? "page" : undefined}
           title={`${v.label} (${viewShortcut(v)})`} onClick={() => setView(v.id)}

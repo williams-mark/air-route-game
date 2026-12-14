@@ -27,6 +27,6 @@ describe("map routes (23 Nov 2026)", () => {
   it("lines are a third of the old width", () => {
     expect(routeWidth(14)).toBeCloseTo((1 + Math.sqrt(14) * 0.75) / 3);
     expect(routeWidth(200)).toBe(2.4);
-    expect(routeWidth(1)).toBe(0.6);
+    expect(routeWidth(1)).toBe(1.2);
   });
 });
