@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState } from "react";
-import { disposalQuote, fleetHoursByTypeBase, forwardCash, routeHoursPerTrip, routesFlownBy, type SimState } from "@arg/sim";
+import { disposalQuote, fleetHoursByTypeBase, playerReserveUsd, routeHoursPerTrip, routesFlownBy, stepDay, type SimState } from "@arg/sim";
 import { formatDate, formatMoney } from "../sim/format";
 import { Signage } from "../ui/Signage";
 import { bridge, togglePause, useSimSelector } from "../sim/useSim";
@@ -12,25 +12,46 @@ import { cashOutlook, integrationFinished, integrationReview, integrationView, p
 
 /** Days the checklist runs the sim forward: 13 weeks for the reserve chart, the first 30 for the cash line. */
 const FORECAST_DAYS = 91;
-let forecastCache: { key: string; path: { day: number; cashUsd: number }[] } | null = null;
+let forecastCache: { key: string; path: { day: number; cashUsd: number }[]; reserveUsd: number } | null = null;
+
+/** Everything the forward run depends on besides the day: schedules, fares, types, categories and service (all on the routes), amenities, planner, orders. */
+function forecastKey(sim: SimState): string {
+  return JSON.stringify([sim.deals?.integration?.dealId, sim.world.day, Math.round(sim.world.cash), sim.world.routes, sim.world.fleet.length,
+    sim.amenities ?? null, sim.planner ?? null, sim.orders.length, sim.outstations ?? null]);
+}
+
+export interface CashForecast { outlook: CashOutlook; reserveUsd: number }
 
 /**
- * Cash over the next 13 weeks if nothing changes, from the full sim run forward on a copy (#47, #50). It takes about a second,
- * so it runs after the panel has painted, and again only when the day, the schedule, the fleet or the cash changes.
+ * Cash over the next 13 weeks if nothing changes, from the full sim run forward on a copy (#47, #50). It takes about a second, so
+ * it runs a week at a time between frames (the page stays responsive) and again only when something it depends on changes. The
+ * reserve is the one the airline will need at its combined costs: measured on the run's last 30 days, not today's, which still
+ * average mostly pre-merger days (review D #15).
  */
-function useCashForecast(sim: SimState | null, reserveUsd: number): CashOutlook | null | "pending" {
-  const key = sim ? `${sim.deals?.integration?.dealId}:${sim.world.day}:${sim.world.routes.map((r) => `${r.id}=${r.weeklyFrequency}`).join(",")}:${sim.world.fleet.length}:${Math.round(sim.world.cash)}` : "";
-  const [path, setPath] = useState(forecastCache?.key === key ? forecastCache.path : null);
+function useCashForecast(sim: SimState | null): CashForecast | null | "pending" {
+  const key = sim ? forecastKey(sim) : "";
+  const [res, setRes] = useState(forecastCache?.key === key ? forecastCache : null);
   useEffect(() => {
     if (!sim) return;
-    if (forecastCache?.key === key) { setPath(forecastCache.path); return; }
-    setPath(null);
-    const t = setTimeout(() => { const p = forwardCash(sim, FORECAST_DAYS); forecastCache = { key, path: p }; setPath(p); }, 40);
+    if (forecastCache?.key === key) { setRes(forecastCache); return; }
+    setRes(null);
+    let s = sim;
+    const path: { day: number; cashUsd: number }[] = [];
+    let t: ReturnType<typeof setTimeout>;
+    const chunk = () => {
+      for (let i = 0; i < 7 && path.length < FORECAST_DAYS; i++) { s = stepDay(s); path.push({ day: s.world.day, cashUsd: s.world.cash }); }
+      if (path.length < FORECAST_DAYS) { t = setTimeout(chunk, 0); return; }
+      forecastCache = { key, path, reserveUsd: playerReserveUsd(s) };
+      setRes(forecastCache);
+    };
+    t = setTimeout(chunk, 40);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   if (!sim) return null;
-  return path ? cashOutlook(path, reserveUsd) : "pending";
+  if (!res) return "pending";
+  const outlook = cashOutlook(res.path, res.reserveUsd);
+  return outlook ? { outlook, reserveUsd: res.reserveUsd } : null;
 }
 
 function ReserveChart({ o, reserveUsd }: { o: CashOutlook; reserveUsd: number }) {
@@ -119,7 +140,9 @@ function IntegrationBody({ v, onClose }: { v: IntegrationView; onClose: () => vo
   const resume = () => { onClose(); if (paused) togglePause(); };
   const showRoute = (id: string) => { onClose(); setView("routes"); select({ kind: "route", id }); };
   const sim = bridge.getSim?.() ?? null;
-  const outlook = useCashForecast(sim, v.reserveUsd);
+  const forecast = useCashForecast(sim);
+  const outlook = forecast && forecast !== "pending" ? forecast.outlook : forecast;
+  const aheadReserve = forecast && forecast !== "pending" ? forecast.reserveUsd : v.reserveUsd;
   const pay = sim ? payments30(sim, v.leaseMonthlyUsd) : { balancesUsd: 0, deliveries: 0, leaseUsd: v.leaseMonthlyUsd };
   const hours = sim ? fleetHoursByTypeBase(sim) : [];
   const review = sim ? integrationReview(sim) : null;
@@ -135,7 +158,7 @@ function IntegrationBody({ v, onClose }: { v: IntegrationView; onClose: () => vo
         <div><dt>Cash today</dt><dd className={v.cashUsd < v.reserveUsd ? "neg" : ""}>{formatMoney(v.cashUsd)}</dd></div>
         <div><dt>Reserve</dt><dd>{formatMoney(v.reserveUsd)}</dd></div>
         <div><dt>Inherited leases</dt><dd>{formatMoney(v.leaseMonthlyUsd)}/mo</dd></div>
-        <div title="If you change nothing: the whole game run forward 30 days, rivals, deliveries, leases and checks included"><dt>Cash in 30 days</dt><dd className={outlook && outlook !== "pending" && outlook.cash30Usd < v.reserveUsd ? "neg" : ""} data-testid="integ-cash30">{outlook === "pending" ? "…" : outlook ? formatMoney(outlook.cash30Usd) : "–"}</dd></div>
+        <div title="If you change nothing: the whole game run forward 30 days, rivals, deliveries, leases and checks included"><dt>Cash in 30 days</dt><dd className={outlook && outlook !== "pending" && outlook.cash30Usd < aheadReserve ? "neg" : ""} data-testid="integ-cash30">{outlook === "pending" ? "…" : outlook ? formatMoney(outlook.cash30Usd) : "–"}</dd></div>
       </dl>
       <p className="hint integ-outlook" data-testid="integ-outlook">
         Due in the next 30 days: {pay.deliveries > 0 ? `${formatMoney(pay.balancesUsd)} in delivery balances (${pay.deliveries} aircraft)` : "no delivery balances"} and {formatMoney(pay.leaseUsd)} of inherited leases.
@@ -282,8 +305,9 @@ function IntegrationBody({ v, onClose }: { v: IntegrationView; onClose: () => vo
         )}
         {outlook && outlook !== "pending" && (
           <div className="integ-reserve" data-testid="integ-reserve">
-            <ReserveChart o={outlook} reserveUsd={v.reserveUsd} />
-            <p className="hint">{outlook.weeksBelow === 0 ? `Above the reserve at every week-end for ${outlook.weekly.length} weeks if nothing changes.` : `${outlook.weeksBelow} of the next ${outlook.weekly.length} week-ends below the reserve if nothing changes.`}</p>
+            <ReserveChart o={outlook} reserveUsd={aheadReserve} />
+            <p className="hint">{outlook.weeksBelow === 0 ? `Above the reserve at every week-end for ${outlook.weekly.length} weeks if nothing changes.` : `${outlook.weeksBelow} of the next ${outlook.weekly.length} week-ends below the reserve if nothing changes.`}
+              {aheadReserve > v.reserveUsd * 1.05 && ` The reserve here is ${formatMoney(aheadReserve)}, three months of the combined airline's costs; today's ${formatMoney(v.reserveUsd)} still averages mostly days before the merger.`}</p>
           </div>
         )}
         {outlook === "pending" && <p className="hint">Running the next 13 weeks forward…</p>}

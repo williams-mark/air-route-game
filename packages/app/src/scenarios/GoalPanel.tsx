@@ -27,7 +27,8 @@ export function GoalPanel({ onClose }: { onClose: () => void }) {
         {c?.endDay != null && daysLeft !== null ? ` The campaign ends ${formatDate(c.endDay)}, ${daysLeft > 120 ? `${(daysLeft / 365.25).toFixed(1)} years` : `${daysLeft} days`} from now.` : " This game has no end date."}
       </p>
       {p && (
-        <section className={`goal-status goal-${p.status}`} data-testid="goal-status">
+        <section className={`goal-status goal-${p.status}`} data-testid="goal-status"
+          title={scenario?.goal.kind === "sustainedRoutes" ? "Route profit, as the Routes table shows it: before fleet and company costs. Checked once a week." : undefined}>
           <span className="goal-badge">{STATUS_TEXT[p.status]}</span>
           <p>{p.standing}{p.detail ? ` ${p.detail}` : ""}</p>
         </section>

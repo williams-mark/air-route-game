@@ -1,3 +1,57 @@
+## claude/nifty-pasteur-xev7d3: the open items from the morning review (14 Dec 2026, evening)
+The owner's order was: 8966731 leftovers; deep dive #22, the goal panel and map/nav style; markets, loyalty and d296682 items; the integration planning screen; then deep dive #31–37. Each batch had the gate, e2e in both looks and a fresh reviewer, and the reviewer's findings were fixed in a follow-up commit.
+
+### Done
+- **Batch A, 8966731 #9, #11–14, N3, N4** (0f6a088, review fixes 9a17a57). Covers the deal preview against closing cash, Apply all, obligations, the takeover scenario, and rival notices that name your route.
+- **Batch B, deep dive #22, #10, #11, #26–30** (33d90a7, fd4037c, review fixes 3e31da3).
+  - The routes table fits beside the inspector at 1280 px.
+  - Game menu > Goal and standing.
+  - Map and nav: rivals are faded, losing routes are dashed, nav signs are grouped.
+  - Review fixes: category labels wrap, dashed routes can be picked in their gaps, and the light map's halo is visible again. The goal rank counts only routes that count. Tied leaders are all named.
+- **Batch C, markets #1, #9, #18, #4; loyalty #14, #2–4; d296682 #3, #9** (1801951, review fixes 74e1de3).
+  - Fuel: the price date, a link to Finance, and authored fuel shocks.
+  - Rival trend against the field median.
+  - Loyalty row in the inspector, Service loyalty step and reach, and the briefing routes split.
+  - Review fixes: the "you carry" share uses one-way passengers, and fuel checks use the live seed. "Not yet" replaces a blank trend.
+- **Batch D, integration planning screen, markets #47–51** (3c2bbf0).
+  - Cash in 30 days and the payments due.
+  - Block hours by type and base, with gauges.
+  - A 13-week reserve chart from a forward run of the real sim (`forwardCash`). It takes about 1 s, so it runs a week per frame and is cached on everything it reads.
+  - Per-row hours freed or needed.
+  - A "first 30 days" review, raised in the dock 30 days after closing.
+- **Batch E, deep dive #31–37, the cheap slices** (7baca72).
+  - Three short scenarios of 1–3 years (#37).
+  - A sustained-routes goal built on a new weekly profit streak, `RouteReport.profitWeeks` (#33).
+  - Expiry notices for takeover commitments, and for decision cards that lapse unanswered (#32, part).
+  - The rest is scoped with a first slice each in `docs/design/features-31-37-scope.md`: #31, #34, #35, #36 and the rest of #32.
+- **Review fixes for B–E** (a fresh reviewer per batch; the commit after 7baca72):
+  - Goal panel: the sustained goal says which routes are building streaks, which are losing and would restart, and whether the goal is still reachable. Its tooltip names the profit basis (route profit before fleet and company costs, checked weekly).
+  - Commitment notices: the 14-day warning is skipped when the commitment is shorter than that, and the end notice says the frequency is free again. A lapsed decision card names the default that holds.
+  - Finance: a fuel link opened on day 0 or with notices pending now lands on the fuel card. The inspector offers the link only for a stored, current route.
+  - Map: thin routes are at least 1.5 px with a lighter casing, so a red losing route at 3/wk keeps its colour in the light look.
+  - Integration plan: the forward run no longer blocks the page. Its cache now sees fares, types, categories, service, amenities, planner and orders. The reserve line uses three months of the combined airline's costs (measured on the run's last 30 days), not today's mostly pre-merger average, and the hint gives both figures.
+  - Noted, not fixed: goal leaders are picked by exact fleet size but shown in bands; rival exit and fare-cut notices still give advice; the profit streak samples one noisy day a week.
+- **HND −$915K first week**: a calibration gap, not a bug (see the morning section). The write-up is item 5 in the owner notes.
+
+### Kept on purpose
+- The Alt+number shortcuts keep their order for muscle memory. Alt+4 (Planner) stays retired.
+- The rival trend column, "Trend vs field", compares each rival's last 13 weeks with the 13 before, relative to the typical airline, so the season cancels out. Rising or falling needs a 10% move in the value estimate. Its header says so.
+- The route creator has no fuel link: it already shows the +20% case, and the link sits in the inspector and on Finance.
+
+### Left for the owner
+- `docs/owner-decisions-2026-12-14.md` gives options and a recommendation for each:
+  - loyalty #15, the balance winner;
+  - Economy service level and free Business superior (#7);
+  - Hard difficulty (#15);
+  - the equity-only grade (#20);
+  - the derived-start calibration behind the HND loss.
+- The sustained-goal targets (8 routes at HNL, 7 at DEN) are first guesses set against a passive run. They need a playtest.
+- Cosmetic: Catering sits alone in its column on Service, and the N badge wraps at narrow widths. The perf e2e check is occasionally slow under load.
+
+### Gate
+- At 3c2bbf0: `pnpm typecheck && pnpm test && pnpm build` exit 0. e2e: hall 68/68, classic 68/68.
+- At 7baca72: gate exit 0. e2e: hall 70/70, classic 70/70.
+
 ## claude/nifty-pasteur-xev7d3: morning review of the five reports (14 Dec 2026)
 One independent reviewer per report re-checked every item against main (b4caab6). The counts are below; the open items that matter are listed under "Left".
 

@@ -662,7 +662,7 @@ for (const theme of themes) {
     await p3.getByTestId("menu-goal").click();
     assert(/8 routes that have each made money 12 weeks running/.test(await p3.getByTestId("goal-target").innerText()), "goal text");
     const st = await p3.getByTestId("goal-status").innerText();
-    assert(/of your routes have made money 12 weeks running; the goal is 8/.test(st) && /on the way/.test(st), "standing: " + st);
+    assert(/made money 12 weeks running; you need 8/.test(st) && /building (a streak|streaks)/.test(st), "standing: " + st);
     await shot(p3, theme, "goal-sustained");
     assert(errs.length === 0, "page errors: " + errs[0]);
     await p3.close();

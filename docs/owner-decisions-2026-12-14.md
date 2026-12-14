@@ -70,7 +70,7 @@ There are five open calls. Each has the evidence, the options and my recommendat
 ## 5. Starts away from LAX lose money from week one (found today)
 
 **Evidence.**
-- Every start keeps the same 8 aircraft and the same fixed company costs, about $1.39M a week.
+- A default New game start (2015, any hub) keeps the same 8 aircraft and the same fixed company costs, about $1.39M a week. Scenario starts differ (HNL 2015 easy has 7 aircraft, MEX 2013 has 4).
 - In the world field every start also pays 15.5% of revenue as indirect cost.
 - LAX's hand-tuned network earns $2.23M a week before those costs. The network `deriveHubRoutes` picks for HND earns $1.09M.
 - So the first week is +$44K at LAX and −$915K at HND.

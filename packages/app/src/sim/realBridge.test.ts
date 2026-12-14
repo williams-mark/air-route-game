@@ -165,7 +165,7 @@ describe("RealSimBridge", () => {
       if (b.getState().speed === 0) b.setSpeed(5);
       b.advance(250);
     }
-    expect(b.getState().notices.some((n) => n.text === `Decision lapsed unanswered after 45 days: ${card.title}.`)).toBe(true);
+    expect(b.getState().notices.some((n) => n.text === `${card.title.replace(/\.$/, "")}: no answer in 45 days, so the card closed. The default holds: keep it as a spare.`)).toBe(true);
   });
 
   // Low-load and rival fare-cut cards were removed by owner request: an overpriced route raises no card and no pause.

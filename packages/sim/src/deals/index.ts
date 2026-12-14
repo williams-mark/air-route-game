@@ -332,28 +332,30 @@ export function closeDueDeal(state: SimState): SimState {
   return mergeRival(state, deal);
 }
 
-/** Lapse unanswered offers; on its monthly review day a qualifying rival may bid. After the rivals step. */
 /** Days before a takeover commitment ends that the player is told (deep dive #32: contracts that expire say so). */
 export const COMMITMENT_WARN_DAYS = 14;
 
 /** Notices for takeover commitments ending in COMMITMENT_WARN_DAYS days and today. Keyed on the exact day, so each is said once. */
 function commitmentNotices(state: SimState): SimState {
-  const floors = state.deals?.integration?.floors;
-  if (!floors) return state;
+  const integ = state.deals?.integration;
+  const floors = integ?.floors;
+  if (!integ || !floors) return state;
   const day = state.world.day;
   const texts: string[] = [];
   for (const [id, f] of Object.entries(floors)) {
     const r = state.world.routes.find((x) => x.id === id);
     if (!r) continue;
     const name = `${r.origin}-${r.destination}`;
-    if (f.untilDay - day === COMMITMENT_WARN_DAYS) texts.push(`The takeover commitment on ${name} (at least ${f.min} round trips a week) ends in ${COMMITMENT_WARN_DAYS} days, on ${dayLabel(f.untilDay)}.`);
-    else if (f.untilDay === day) texts.push(`The takeover commitment on ${name} has ended: its frequency is yours to set again.`);
+    // Not on the closing day itself: a two-week commitment would warn beside the merger notice that set it.
+    if (f.untilDay - day === COMMITMENT_WARN_DAYS && day > integ.day) texts.push(`The takeover commitment on ${name} (at least ${f.min} round trips a week) ends in ${COMMITMENT_WARN_DAYS} days, on ${dayLabel(f.untilDay)}.`);
+    else if (f.untilDay === day) texts.push(`The takeover commitment on ${name} has ended. You can set its frequency freely again.`);
   }
   if (!texts.length) return state;
   const events = texts.map((text) => ({ kind: "notice", day, text }) as SimEvent);
   return { ...state, pendingEvents: [...state.pendingEvents, ...events].slice(-state.params.eventQueueLimit) };
 }
 
+/** Lapse unanswered offers; on its monthly review day a qualifying rival may bid. After the rivals step. */
 export function reviewDeals(input: SimState): SimState {
   const state = commitmentNotices(input);
   const deal = activeDeal(state);

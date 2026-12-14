@@ -275,7 +275,7 @@ export function RouteInspector({ route }: { route: Route }) {
           <div className="ledger-total"><span>Costs</span><span>{"−"}{usd(ev.costs)}</span></div>
           <div className={`ledger-total grand ${ev.profit >= 0 ? "pos" : "neg"}`}><span>Profit</span><span>{usdSigned(ev.profit)}</span></div>
           <FuelCheck fuelWeekly={fuelCostWeekly(ev)} priceUsdPerGallon={ev.fuelUsdPerGallon} day={report ? report.day : wkDay} profit={ev.profit} usd={usd} usdSigned={usdSigned}
-            onOpenFuel={report && !dirty ? openFuel : undefined} />
+            onOpenFuel={report && !dirty && !preliminary ? openFuel : undefined} />
         </section>
 
         <section aria-labelledby="rp-season" className="rp-sec">

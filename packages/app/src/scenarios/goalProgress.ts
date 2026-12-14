@@ -81,20 +81,35 @@ export function goalProgress(sim: SimState, goal: ScenarioGoal, startCashUsd: nu
       };
     }
     case "sustainedRoutes": {
-      // Streaks are weekly checks of each counted route's profit (RouteReport.profitWeeks); a losing week starts it again.
-      const streaks = routeProfitWeeks(sim);
-      const done = streaks.filter((w) => w >= goal.weeks).length;
-      const building = streaks.filter((w) => w > 0 && w < goal.weeks);
-      const losing = routes.filter((r) => r.weeklyProfit < 0).length;
-      const waitNote = pendingAcquired > 0 ? ` (${pendingAcquired} acquired ${pendingAcquired === 1 ? "waits" : "wait"} ${DEAL_PARAMS.acquiredCountWeeks} weeks)` : "";
-      const parts = [
-        building.length ? `${building.length}${done ? " more" : ""} ${building.length === 1 ? "is" : "are"} on the way, the closest at ${building[0]} of ${goal.weeks} weeks` : "",
-        losing ? `${losing} ${losing === 1 ? "route is" : "routes are"} losing money and start${losing === 1 ? "s" : ""} again from zero` : "",
-      ].filter(Boolean);
+      // Streaks are weekly checks of each counted route's profit (RouteReport.profitWeeks); a week at or below zero resets it.
+      // Read from the sim's own reports, so acquired routes still in their wait are left out here as in the goal check.
+      const rows = sim.world.routes.filter((r) => !pendingIds.has(r.id)).map((r) => {
+        const rep = sim.routeReports[r.id];
+        return { name: `${r.origin}-${r.destination}`, weeks: rep?.profitWeeks ?? 0, losing: !!rep && rep.evaluation.profit <= 0 };
+      });
+      const done = rows.filter((r) => r.weeks >= goal.weeks).length;
+      const building = rows.filter((r) => !r.losing && r.weeks < goal.weeks).sort((x, y) => y.weeks - x.weeks);
+      const losing = rows.filter((r) => r.losing);
+      const parts: string[] = [];
+      if (building.length) {
+        const top = building[0]!;
+        parts.push(building.length === 1
+          ? `${top.name} is building a streak, at ${top.weeks} of ${goal.weeks} weeks.`
+          : `${building.length}${done ? " more" : ""} routes are building streaks; the closest, ${top.name}, is at ${top.weeks} of ${goal.weeks} weeks.`);
+      }
+      if (losing.length) {
+        parts.push(losing.length === 1
+          ? `${losing[0]!.name} is losing money; if it still is at the next weekly check, its streak restarts.`
+          : `${losing.length} routes are losing money; any still losing at the next weekly check restarts its streak.`);
+      }
+      if (done < goal.routes && done + building.length < goal.routes) {
+        parts.push(`Even with every streak finished you would have ${done + building.length}: open routes or fix losing ones.`);
+      }
+      if (pendingAcquired > 0) parts.push(`${pendingAcquired} acquired ${pendingAcquired === 1 ? "route joins" : "routes join"} the count after ${DEAL_PARAMS.acquiredCountWeeks} weeks under you.`);
       return {
         status: done >= goal.routes ? "met" : "behind",
-        standing: `${done} of your routes have made money ${goal.weeks} weeks running${waitNote}; the goal is ${goal.routes}.`,
-        ...(parts.length ? { detail: `${parts.join("; ")}.`.replace(/^./, (c) => c.toUpperCase()) } : {}),
+        standing: `${done === 1 ? "1 route has" : `${done} routes have`} made money ${goal.weeks} weeks running; you need ${goal.routes}.`,
+        ...(parts.length ? { detail: parts.join(" ") } : {}),
         pendingAcquired,
       };
     }

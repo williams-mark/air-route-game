@@ -241,6 +241,9 @@ describe("deal engine", () => {
     expect(said(at(floor.untilDay - COMMITMENT_WARN_DAYS))).toEqual([expect.stringContaining(`ends in ${COMMITMENT_WARN_DAYS} days`)]);
     expect(said(at(floor.untilDay))).toEqual([expect.stringContaining("has ended")]);
     expect(said(at(floor.untilDay - 1))).toEqual([]);
+    // A two-week commitment does not warn on the closing day, beside the merger notice that set it.
+    const short: SimState = { ...merged, pendingEvents: [], deals: { ...merged.deals!, integration: { ...merged.deals!.integration!, floors: { [route.id]: { min: floor.min, untilDay: merged.deals!.integration!.day + COMMITMENT_WARN_DAYS } } } } };
+    expect(said(reviewDeals({ ...short, world: { ...short.world, day: short.deals!.integration!.day } }))).toEqual([]);
   });
 
   it("declining sets a cooldown; a rival in cooldown does not bid; an unanswered offer lapses", () => {

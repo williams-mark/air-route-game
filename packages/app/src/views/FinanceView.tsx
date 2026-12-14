@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { takeFuelFocus } from "./financeFocus";
 import { ADVERSE_FUEL_SHOCK, CREDIT_PARAMS, DIVERSITY_PARAMS, dayToDate, daysInMonth, fuelExposure, maintenanceEnabled, valuationBridge, VALUATION_PARAMS, type ValuationPoint } from "@arg/sim";
 import { monthly, type CostKey, type DayRecord, type MonthRecord } from "../sim/finance";
@@ -123,14 +123,14 @@ function CreditPanel() {
 }
 
 /** Fuel: today's quote and its trend, the company's weekly bill, the routes that burn it, and the +20% adverse case. */
-function FuelPanel() {
+function FuelPanel({ focus }: { focus: boolean }) {
   useSimSelector((s) => s.ledger); // re-render as days pass
   const sim = bridge.getSim?.();
   const fx = useMemo(() => (sim ? fuelExposure(sim) : null), [sim]);
   const shown = !!fx && fx.weeklyUsd > 0;
-  // The request is taken on mount whatever happens, so one that finds no Fuel card (day 0) cannot fire on a later visit.
+  // The request is taken by FinanceView on mount whatever it shows, so one that finds no Fuel card cannot fire on a later visit.
   useEffect(() => {
-    if (!takeFuelFocus() || !shown) return;
+    if (!focus || !shown) return;
     // After the panels above have laid out (two frames), so the card lands at the top and stays there.
     requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById("fin-fuel")?.scrollIntoView({ block: "start" })));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -353,6 +353,8 @@ function DepositsPanel() {
 }
 
 export default function FinanceView() {
+  // Taken before the empty state can return early (day 0), so a link followed then leaves nothing pending (review D #8).
+  const [fuelFocus] = useState(takeFuelFocus);
   const ledger = useSimSelector((s) => s.ledger);
   const cash = useSimSelector((s) => s.cash);
   const months = useMemo(() => monthly(ledger), [ledger]);
@@ -381,7 +383,7 @@ export default function FinanceView() {
       </section>
       <CreditPanel />
       <CompanyValuePanel />
-      <FuelPanel />
+      <FuelPanel focus={fuelFocus} />
       <DiversityPanel />
       <DepositsPanel />
       <section className="panel-box" aria-label="Profit by month"><h2>Profit by month</h2><ProfitChart months={months} /></section>
