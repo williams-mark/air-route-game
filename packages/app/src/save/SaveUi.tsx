@@ -171,7 +171,7 @@ export function StartScreen() {
     </Modal>
   );
   return (
-    <Modal label="Start screen" scrimClassName="start" className="start-card" initialFocus="#start-seed" closeOnEscape={false} closeOnBackdrop={false} onClose={() => undefined}>
+    <Modal label="Start screen" scrimClassName="start" className="start-card" closeOnEscape={false} closeOnBackdrop={false} onClose={() => undefined}>
       <>
         <h1>Air Route Game</h1>
         <p className="start-sub">Build an airline anywhere in the world, starting in any year from {minYear} to {presentYear}.</p>

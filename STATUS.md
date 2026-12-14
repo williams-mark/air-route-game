@@ -1,3 +1,11 @@
+## claude/nifty-pasteur-xev7d3: beta build as one HTML file (14 Dec 2026)
+For a few human beta testers, sent as a single file rather than the artifact or the desktop app.
+- `pnpm --filter @arg/app build:single` writes `packages/app/dist-single/index.html` (about 8.9 MB). It now inlines the 125 aircraft side views: in single mode `vite.config.ts` aliases `src/aircraft/imageSource.ts` to `imageSource.single.ts`, an eager `?inline` glob. The normal build still serves `public/aircraft/*.webp` as separate files.
+- Checked from `file://` in Chromium: start, New game, Fleet images (4 of 4 drawn), autosave through Quit to main menu, then a reload and Continue to the same day. No console errors and no network requests; the map is offline already.
+- Fixed while checking: the start screen focused the Seed box, which scrolled the card to its bottom and hid the title and Continue. Focus now starts on the first button.
+- Gate: exit 0 (desktop 25, data 87, sim 622, app 387). e2e: hall 68/68, classic 68/68.
+- Known limits: saves live in that browser's storage for that file path, so moving the file loses them (Export a file first). Safari on file:// is untested. Testers can quote the build stamp in Settings.
+
 ## claude/nifty-pasteur-xev7d3: round 4, playtest of 8966731 (78/100; 13 Dec 2026)
 An outside playtest scored build 8966731 at 78/100 (76 before). Its one High finding was the merger checklist losing schedule changes.
 
