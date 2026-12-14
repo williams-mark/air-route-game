@@ -642,6 +642,32 @@ for (const theme of themes) {
     await p2.close();
   });
 
+  // Deep dive #33 and #37: a short scenario with a sustained-routes goal; the goal panel reads the weekly streaks.
+  await check(theme, "short scenario: Island network runs 2 years and its goal panel counts 12-week profit streaks", async () => {
+    const p3 = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    const errs = [];
+    p3.on("pageerror", (e) => errs.push(e.message));
+    await p3.addInitScript(() => { try { localStorage.clear(); } catch {} });
+    await p3.goto(base + "?theme=" + theme + "&skin=" + SKIN);
+    await p3.getByTestId("open-scenarios").click();
+    const card = p3.getByTestId("scenario-island-network");
+    assert(/2 years/.test(await card.innerText()), "the card should show the campaign length");
+    await card.click();
+    assert(await p3.locator(".scn-start").isVisible(), "Start should be on screen without scrolling");
+    await p3.locator(".scn-start").click();
+    await p3.locator(".topbar .brand").waitFor({ timeout: 15000 });
+    await p3.waitForFunction(() => window.__argTest, null, { timeout: 15000 });
+    await p3.evaluate(() => window.__argTest.stepDays(14));
+    await p3.getByRole("button", { name: "Game", exact: true }).click();
+    await p3.getByTestId("menu-goal").click();
+    assert(/8 routes that have each made money 12 weeks running/.test(await p3.getByTestId("goal-target").innerText()), "goal text");
+    const st = await p3.getByTestId("goal-status").innerText();
+    assert(/of your routes have made money 12 weeks running; the goal is 8/.test(st) && /on the way/.test(st), "standing: " + st);
+    await shot(p3, theme, "goal-sustained");
+    assert(errs.length === 0, "page errors: " + errs[0]);
+    await p3.close();
+  });
+
   // Deep dive on 8d01b88: in Open skies, ORD-BOS at 12/wk in the Narrowbody pool silently cut ATL, DTW and PHL. The creator must
   // name the cuts and "Protect them" must pick a frequency that cuts nothing.
   await check(theme, "route creator names the flights a new route would cut, and Protect them clears it", async () => {

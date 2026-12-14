@@ -146,6 +146,8 @@ export interface CampaignReview {
   acquiredPending: number;
   /** Passengers over seats across all routes, per week; null when no route has seats. */
   averageLoadFactor: number | null;
+  /** Weeks in a row each counted route has made a profit (`RouteReport.profitWeeks`), longest first. */
+  routeProfitWeeks: number[];
   hubs: { id: Id; name: string }[];
   /** Null when the game has no rival field. */
   rivals: RivalComparison | null;
@@ -162,6 +164,19 @@ export function countedRoutes(state: SimState): number {
     const day = acquired[r.id];
     return day === undefined || state.world.day - day >= wait;
   }).length;
+}
+
+/**
+ * Weeks in a row each counted route (see countedRoutes) has made a weekly profit, longest first. A route that came with an
+ * acquired airline is left out until it counts, like the route-count goals.
+ */
+export function routeProfitWeeks(state: SimState): number[] {
+  const acquired = state.deals?.acquiredRoutes ?? {};
+  const wait = DEAL_PARAMS.acquiredCountWeeks * 7;
+  return state.world.routes
+    .filter((r) => acquired[r.id] === undefined || state.world.day - acquired[r.id]! >= wait)
+    .map((r) => state.routeReports[r.id]?.profitWeeks ?? 0)
+    .sort((a, b) => b - a);
 }
 
 const median = (xs: number[]): number => {
@@ -240,6 +255,7 @@ export function campaignReview(state: SimState): CampaignReview | null {
     acquiredRoutes: state.world.routes.filter((r) => state.deals?.acquiredRoutes?.[r.id] !== undefined).length,
     acquiredPending: state.world.routes.length - counted,
     averageLoadFactor: seats > 0 ? pax / seats : null,
+    routeProfitWeeks: routeProfitWeeks(state),
     hubs: ownedHubsOf(state).map((id) => ({ id, name: names.get(id) ?? id })),
     rivals,
   };

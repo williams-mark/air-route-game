@@ -277,16 +277,17 @@ export function stepDay(state: WorldState | SimState): WorldState | SimState {
     const rep = reports[route.id];
     if (!rep) continue;
     const prev = state.routeReports[route.id];
-    let { fareFloor, fareFloorNoticeDay, fullWeeks } = prev ?? {};
+    let { fareFloor, fareFloorNoticeDay, fullWeeks, profitWeeks } = prev ?? {};
     if (day % 7 === 0) {
       fullWeeks = rep.evaluation.loadFactor >= FULL_ROUTE_LOAD_FACTOR ? (fullWeeks ?? 0) + 1 : 0;
+      profitWeeks = rep.evaluation.profit > 0 ? (profitWeeks ?? 0) + 1 : 0;
       fareFloor = live.floorBinding[route.id];
       if (fareFloor && (fareFloorNoticeDay === undefined || day - fareFloorNoticeDay >= FARE_FLOOR_NOTICE_DAYS)) {
         fareFloorNoticeDay = day;
         say(`${route.origin}-${route.destination}: fare floor reached at $${Math.round(fareFloor.floorFare)}. Load factor is ${Math.round(rep.evaluation.loadFactor * 100)}%, below the ${Math.round(fareFloor.target * 100)}% target; fares will not go lower.`);
       }
     }
-    reports[route.id] = { ...rep, ...(fareFloor ? { fareFloor } : {}), ...(fareFloorNoticeDay !== undefined ? { fareFloorNoticeDay } : {}), ...(fullWeeks !== undefined ? { fullWeeks } : {}) };
+    reports[route.id] = { ...rep, ...(fareFloor ? { fareFloor } : {}), ...(fareFloorNoticeDay !== undefined ? { fareFloorNoticeDay } : {}), ...(fullWeeks !== undefined ? { fullWeeks } : {}), ...(profitWeeks !== undefined ? { profitWeeks } : {}) };
   }
   if (Object.keys(live.solvedFares).length > 0) {
     world = { ...world, routes: world.routes.map((r) => (live.solvedFares[r.id] ? { ...r, fares: live.solvedFares[r.id]! } : r)) };

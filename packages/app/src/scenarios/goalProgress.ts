@@ -1,4 +1,4 @@
-import { campaignOf, countedRoutes, dayToDate, DEAL_PARAMS, type SimState } from "@arg/sim";
+import { campaignOf, countedRoutes, dayToDate, DEAL_PARAMS, routeProfitWeeks, type SimState } from "@arg/sim";
 import type { ScenarioGoal } from "./catalog";
 import { fleetBand } from "../rivals/helpers";
 
@@ -77,6 +77,24 @@ export function goalProgress(sim: SimState, goal: ScenarioGoal, startCashUsd: nu
       return {
         status: cash >= target ? "met" : "behind",
         standing: `Cash ${money(cash)} of the ${money(target)} target (${goal.multiple}x the starting ${money(startCashUsd)}).`,
+        pendingAcquired,
+      };
+    }
+    case "sustainedRoutes": {
+      // Streaks are weekly checks of each counted route's profit (RouteReport.profitWeeks); a losing week starts it again.
+      const streaks = routeProfitWeeks(sim);
+      const done = streaks.filter((w) => w >= goal.weeks).length;
+      const building = streaks.filter((w) => w > 0 && w < goal.weeks);
+      const losing = routes.filter((r) => r.weeklyProfit < 0).length;
+      const waitNote = pendingAcquired > 0 ? ` (${pendingAcquired} acquired ${pendingAcquired === 1 ? "waits" : "wait"} ${DEAL_PARAMS.acquiredCountWeeks} weeks)` : "";
+      const parts = [
+        building.length ? `${building.length}${done ? " more" : ""} ${building.length === 1 ? "is" : "are"} on the way, the closest at ${building[0]} of ${goal.weeks} weeks` : "",
+        losing ? `${losing} ${losing === 1 ? "route is" : "routes are"} losing money and start${losing === 1 ? "s" : ""} again from zero` : "",
+      ].filter(Boolean);
+      return {
+        status: done >= goal.routes ? "met" : "behind",
+        standing: `${done} of your routes have made money ${goal.weeks} weeks running${waitNote}; the goal is ${goal.routes}.`,
+        ...(parts.length ? { detail: `${parts.join("; ")}.`.replace(/^./, (c) => c.toUpperCase()) } : {}),
         pendingAcquired,
       };
     }

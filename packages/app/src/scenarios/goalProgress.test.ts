@@ -34,6 +34,19 @@ describe("goal progress during the run", () => {
     if (top >= counted) expect(p.detail).toBe(`${tied.length <= 2 ? tied.map((r) => r.name).join(" and ") : `${tied[0]!.name} and ${tied.length - 1} others`} ${tied.length === 1 ? "flies" : "fly"} ${top}.`);
   });
 
+  it("sustained routes: counts routes whose weekly-profit streak reached the target, and says what is close or broken", () => {
+    const ids = s.world.routes.map((r) => r.id);
+    const weeks = [12, 15, 5, 0];
+    const reports = Object.fromEntries(ids.map((id, i) => [id, { ...s.routeReports[id], profitWeeks: weeks[i] ?? 0 }])) as SimState["routeReports"];
+    const st: SimState = { ...s, routeReports: reports };
+    const routes = ids.map((id, i) => ({ name: id, weeklyProfit: weeks[i] === 0 ? -1 : 1, route: { id } }));
+    const p = goalProgress(st, { kind: "sustainedRoutes", routes: 3, weeks: 12 }, 150e6, routes);
+    expect(p.status).toBe("behind");
+    expect(p.standing).toBe("2 of your routes have made money 12 weeks running; the goal is 3.");
+    expect(p.detail).toBe(`1 more is on the way, the closest at 5 of 12 weeks${ids.length > 3 ? "; 1 route is losing money and starts again from zero" : ""}.`);
+    expect(goalProgress(st, { kind: "sustainedRoutes", routes: 2, weeks: 12 }, 150e6, routes).status).toBe("met");
+  });
+
   it("fleet rank and cash multiple read today's state", () => {
     expect(goalProgress(s, { kind: "fleetRank", rank: 999 }, 150e6, []).status).toBe("met");
     const cash = goalProgress(s, { kind: "cashMultiple", multiple: 2 }, s.world.cash, []);

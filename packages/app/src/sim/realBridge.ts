@@ -14,7 +14,7 @@ import {
 import type {
   CommandResult, Decision, FleetItem, Notice, OfferItem, OrderItem, Severity, SimBridge, SimSnapshot, Speed,
 } from "./bridge";
-import { DecisionEngine, type EngineState, type PendingDecision } from "./decisions";
+import { DECISION_PARAMS, DecisionEngine, type EngineState, type PendingDecision } from "./decisions";
 import { buildRivalsView, type RivalsView } from "../rivals/helpers";
 import { dayRecord, type DayRecord } from "./finance";
 import { useCabinDrafts } from "../cabin/store";
@@ -84,7 +84,7 @@ export function classifyNotice(text: string): Severity {
   if (/Financial distress|Still in distress|Bankruptcy/.test(text)) return "alert";
   if (/Distress over/.test(text)) return "good";
   if (/Cash is below zero/.test(text)) return "warn";
-  if (/under-supplied|forced|no spare aircraft can cover|deferring|Delivery delayed|Offer expiring soon/i.test(text)) return "warn";
+  if (/under-supplied|forced|no spare aircraft can cover|deferring|Delivery delayed|Offer expiring soon|commitment on .* ends in/i.test(text)) return "warn";
   if (/cut .* fares|bankrupt|collapsed|ceased/i.test(text)) return "warn";
   if (/Delivered|back in service|back to its full|Opened|Ordered|is on schedule/i.test(text)) return "good";
   if (/enters [A-D] check|Closed/i.test(text)) return "warn";
@@ -287,7 +287,11 @@ export class RealSimBridge implements SimBridge {
     if (this.sim.pendingEvents.length > 400) this.collect();
     const expired = this.pending.filter((p) => p.expiresDay <= this.sim.world.day);
     if (expired.length) {
-      for (const p of expired) this.engine.resolved(p.id, this.sim.world.day);
+      // A card that lapses unanswered says so (deep dive #32), so it does not just vanish from the dock.
+      for (const p of expired) {
+        this.engine.resolved(p.id, this.sim.world.day);
+        this.say(this.sim.world.day, "info", `Decision lapsed unanswered after ${DECISION_PARAMS.expiryDays} days: ${p.title}.`);
+      }
       this.pending = this.pending.filter((p) => !expired.includes(p));
       }
   }

@@ -158,6 +158,14 @@ describe("RealSimBridge", () => {
     // Deliveries no longer slow or pause the clock (owner request): the player's speed 5 is kept.
     expect(s.notices.some((n) => /Slowed|Paused/.test(n.text))).toBe(false);
     expect(s.speed).toBe(5);
+    // Left unanswered, the card lapses and the feed says so (deep dive #32) instead of it quietly vanishing.
+    const card = s.decisions.find((d) => d.id.startsWith("delivery-"))!;
+    guard = 0;
+    while (b.getState().decisions.some((d) => d.id === card.id) && guard++ < 5000) {
+      if (b.getState().speed === 0) b.setSpeed(5);
+      b.advance(250);
+    }
+    expect(b.getState().notices.some((n) => n.text === `Decision lapsed unanswered after 45 days: ${card.title}.`)).toBe(true);
   });
 
   // Low-load and rival fare-cut cards were removed by owner request: an overpriced route raises no card and no pause.

@@ -55,4 +55,13 @@ describe("goalMet", () => {
     expect(goalMet({ kind: "cashMultiple", multiple: 2 }, review({ finalCashUsd: 200 }), 100)).toBe(true);
     expect(goalMet({ kind: "cashMultiple", multiple: 2 }, review({ finalCashUsd: 199 }), 100)).toBe(false);
   });
+  it("sustained routes needs that many routes at or past the streak", () => {
+    const g = { kind: "sustainedRoutes", routes: 2, weeks: 12 } as const;
+    expect(goalMet(g, review({ routeProfitWeeks: [30, 12, 11] }), 1)).toBe(true);
+    expect(goalMet(g, review({ routeProfitWeeks: [30, 11] }), 1)).toBe(false);
+    expect(goalMet(g, review({}), 1)).toBe(false);
+  });
+  it("short scenarios run one to three years", () => {
+    expect(SCENARIOS.filter((s) => s.campaignYears <= 3).length).toBeGreaterThanOrEqual(3);
+  });
 });

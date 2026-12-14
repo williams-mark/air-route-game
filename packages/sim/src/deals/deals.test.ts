@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { aircraftTypes, airports } from "@arg/data";
 import { applyCommand, makeSave, parseSave, runDays, startingScenario, stepDay, type SimState } from "../index";
 import {
-  DEAL_PARAMS, answerBuyerCounter, answerSellerBid, brandCostsUsd, buyerPriceCapUsd, combinedCashUsd, commitmentCostUsd, counterRisk, forceInboundBid, inboundBid,
-  fitInheritedFrequencies, maxPurchasePriceUsd, MERGE_FIT_SHARE, mergeRival, openingBidUsd, playerReserveUsd, rivalDealValueUsd, type Deal,
+  COMMITMENT_WARN_DAYS, DEAL_PARAMS, answerBuyerCounter, answerSellerBid, brandCostsUsd, buyerPriceCapUsd, combinedCashUsd, commitmentCostUsd, counterRisk, forceInboundBid, inboundBid,
+  fitInheritedFrequencies, maxPurchasePriceUsd, MERGE_FIT_SHARE, mergeRival, openingBidUsd, playerReserveUsd, reviewDeals, rivalDealValueUsd, type Deal,
 } from "./index";
 import { makeRng } from "../rng";
 import { countedRoutes } from "../campaign/campaign";
@@ -235,6 +235,12 @@ describe("deal engine", () => {
     expect(cur.weeklyFrequency).toBeGreaterThanOrEqual(floor.min);
     const after = { ...merged, world: { ...merged.world, day: floor.untilDay } };
     expect(applyCommand(after, { kind: "closeRoute", id: route.id }).result).toMatchObject({ ok: true });
+    // The player hears two weeks ahead and on the day it ends (deep dive #32), once each.
+    const said = (st: SimState) => st.pendingEvents.filter((e) => e.kind === "notice" && e.text.includes(`commitment on ${cur.origin}-${cur.destination}`)).map((e) => (e as { text: string }).text);
+    const at = (d: number) => reviewDeals({ ...merged, pendingEvents: [], world: { ...merged.world, day: d } });
+    expect(said(at(floor.untilDay - COMMITMENT_WARN_DAYS))).toEqual([expect.stringContaining(`ends in ${COMMITMENT_WARN_DAYS} days`)]);
+    expect(said(at(floor.untilDay))).toEqual([expect.stringContaining("has ended")]);
+    expect(said(at(floor.untilDay - 1))).toEqual([]);
   });
 
   it("declining sets a cooldown; a rival in cooldown does not bid; an unanswered offer lapses", () => {

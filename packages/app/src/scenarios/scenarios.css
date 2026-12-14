@@ -3,20 +3,21 @@
 .scn-head { display: flex; align-items: center; gap: .8rem; }
 .scn-head h1 { margin: 0; }
 .scn-back { padding: .35rem .8rem; }
-.scn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: .7rem; }
+.scn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr)); gap: .6rem; }
 .scn-card { display: flex; flex-direction: column; align-items: flex-start; gap: .2rem; padding: 0 0 .7rem; text-align: left; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--text); overflow: hidden; cursor: pointer; }
 .scn-card > strong, .scn-card > .scn-meta { padding: 0 .8rem; }
+.scn-card > .scn-diff { margin-top: -.15rem; }
 .scn-card[aria-checked="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); background: var(--panel-2); }
 .scn-card[aria-checked="true"] .scn-pic { background: var(--panel); }
 .scn-card:hover:not([aria-checked="true"]) { border-color: var(--text-dim); }
-.scn-pic { display: flex; align-items: center; justify-content: center; width: 100%; height: 5.5rem; background: var(--panel-2); margin-bottom: .35rem; }
+.scn-pic { display: flex; align-items: center; justify-content: center; width: 100%; height: 4.2rem; background: var(--panel-2); margin-bottom: .35rem; }
 .scn-pic img { max-width: 88%; max-height: 80%; object-fit: contain; }
 .scn-meta { font-size: .8rem; color: var(--text-dim); }
 .scn-diff { font-weight: 600; }
 .scn-easy { color: var(--pos); }
 .scn-medium { color: var(--accent); }
 .scn-hard { color: var(--neg); }
-.scn-detail { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .8rem 1rem; border-radius: 12px; background: var(--panel-2); }
+.scn-detail { position: sticky; bottom: 0; z-index: 1; box-shadow: 0 -6px 14px -10px rgba(0, 0, 0, .35); display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .8rem 1rem; border-radius: 12px; background: var(--panel-2); }
 .scn-detail p { margin: 0; }
 .scn-airline { margin: 0 0 .15rem; font-size: .78rem; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
 .scn-brief { font-weight: 600; }
