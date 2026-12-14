@@ -1,6 +1,6 @@
 // Playwright e2e smoke suite (plain node runner; uses the pre-installed `playwright`, no new dependencies).
 // Usage: pnpm --filter @arg/app e2e [-- --theme dark|light] [-- --url http://host:port/]   (starts vite itself unless --url is given)
-// --only <text> runs just the checks whose name contains the text.
+// --skin hall|classic picks the look (default hall). --only <text> runs just the checks whose name contains the text.
 // Exit code 0 only if every check passes. Screenshots go to packages/app/screenshots/qa/ (git-ignored).
 import { createRequire } from "node:module";
 import { spawn } from "node:child_process";
@@ -20,7 +20,8 @@ const flag = (n) => { const i = argv.indexOf(`--${n}`); return i >= 0 ? argv[i +
 const themes = flag("theme") ? [flag("theme")] : ["dark", "light"];
 const PORT = 5198;
 const base = flag("url") ?? `http://localhost:${PORT}/`;
-const QUERY = "nostart=1&seed=2015";
+const SKIN = flag("skin") ?? "hall"; // hall (default look) or classic
+const QUERY = `nostart=1&seed=2015&skin=${SKIN}`;
 
 let server = null;
 if (!flag("url")) {
@@ -49,7 +50,7 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /** Parse the top-bar date ("Thu 1 Jan 2015") into days since 2015-01-01. */
 async function simDay(page) {
-  const txt = (await page.locator(".stat", { hasText: "Date" }).locator(".v").innerText()).trim();
+  const txt = (await page.locator(".stat", { hasText: "Date" }).locator(".v").textContent() ?? "").trim(); // textContent: the departure-hall skin draws the date as split-flap tiles
   const m = txt.match(/(\d+) (\w{3}) (\d{4})/);
   assert(m, `unparseable date "${txt}"`);
   return Math.round((Date.UTC(+m[3], MONTHS.indexOf(m[2]), +m[1]) - Date.UTC(2015, 0, 1)) / 86400000);
@@ -94,8 +95,8 @@ for (const theme of themes) {
   });
 
   await check(theme, "every view renders its key text", async () => {
-    const views = [["Routes", "Routes", /routes/i], ["Fleet", "Fleet", /Your aircraft|Fleet/], ["Orders / Offers", "Orders / Offers", /new order/i], ["Finance", "Finance", /Finance/],
-      ["Settings", "Settings", /Theme/], ["Cabin designer", "Cabin designer", /./]];
+    const views = [["Routes", "Routes", /routes/i], ["Fleet", "Fleet", /Your aircraft|Fleet/i], ["Orders / Offers", "Orders / Offers", /new order/i], ["Finance", "Finance", /Finance/i],
+      ["Settings", "Settings", /Theme/i], ["Cabin designer", "Cabin designer", /./]];
     for (const [btn, h1, body] of views) {
       await nav(page, btn);
       await heading(page, h1);
@@ -281,6 +282,9 @@ for (const theme of themes) {
     await page.keyboard.press("Enter");
     await page.waitForTimeout(800);
     await shot(page, theme, "route-sandbox");
+    // New routes default to the category the type's aircraft are in (new games start with size-class categories).
+    const flyWith = await page.locator("#rc-cat option:checked").innerText();
+    assert(flyWith === "Narrowbody", `route creator should default to the Narrowbody category, got "${flyWith}"`);
     await page.getByRole("button", { name: "Open route" }).click();
     await page.waitForTimeout(800);
     await shot(page, theme, "route-opened");
@@ -308,6 +312,28 @@ for (const theme of themes) {
     await page.getByRole("button", { name: /Cancel|Close/ }).first().click({ timeout: 1500 }).catch(() => {});
   });
 
+  await check(theme, "route creator: profit bars agree with the headline (no all-red chart beside a profit)", async () => {
+    await nav(page, "Map");
+    await page.keyboard.press("n");
+    await page.getByRole("combobox", { name: "From" }).fill("lax");
+    await page.keyboard.press("Enter");
+    await page.getByRole("combobox", { name: "To" }).fill("sjc");
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(1200);
+    const head = await page.locator(".rc-profit .big").getAttribute("class");
+    const freq = Number(await page.locator('.rc-chart .mark-current title').textContent().then((t) => t.match(/(\d+)/)?.[1]).catch(() => 0));
+    const tones = await page.locator(".rc-chart rect[data-freq]").evaluateAll((rs) => rs.map((r) => ({ f: Number(r.getAttribute("data-freq")), c: r.getAttribute("class") })));
+    assert(tones.length > 0, "frequency chart has no bars");
+    if (/\bpos\b/.test(head ?? "")) assert(tones.some((t) => /bar-pos/.test(t.c)), `headline is a profit but every bar is red: ${JSON.stringify(tones)}`);
+    const atFreq = tones.find((t) => t.f === freq);
+    if (atFreq && /\b(pos|neg)\b/.test(head ?? "")) {
+      const want = /\bpos\b/.test(head) ? "bar-pos" : "bar-neg";
+      assert(atFreq.c.includes(want), `bar at ${freq}/wk is "${atFreq.c}" but the headline is "${head}"`);
+    }
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: /Cancel|Close/ }).first().click({ timeout: 1500 }).catch(() => {});
+  });
+
   await check(theme, "route creator: hub callout unlocks a hub, moves an idle aircraft there, and Open route enables", async () => {
     const fresh = await newPage(theme);
     const p = fresh.page;
@@ -323,7 +349,24 @@ for (const theme of themes) {
       const unlockBox = p.getByRole("group", { name: "LAS is not a hub" });
       await unlockBox.waitFor({ timeout: 5000 });
       assert(await p.getByRole("button", { name: "Open route" }).isDisabled(), "Open route should be disabled before LAS has aircraft");
-      await unlockBox.getByRole("button", { name: /Unlock hub for \$/ }).click();
+      // Cash in the top bar ("$152.55M"; the hall look draws it with flaps, so wait for them to settle).
+      const cashM = async () => { await p.waitForTimeout(1500); const t = (await p.locator(".stat").filter({ has: p.locator(".k", { hasText: /^Cash$/ }) }).locator(".v").textContent()).replace(/\s/g, ""); return parseFloat(t.replace(/[^0-9.]/g, "")) * (t.includes("B") ? 1000 : t.includes("M") ? 1 : 1e-6); };
+      const unlockBtn = unlockBox.getByRole("button", { name: /Unlock hub for \$/ });
+      const costM = parseFloat((await unlockBtn.innerText()).replace(/[^0-9.]/g, "")) * ((await unlockBtn.innerText()).includes("M") ? 1 : 1e-3);
+      const cash0 = await cashM();
+      await unlockBtn.click();
+      // The base is paid for at once, so the sandbox asks first and says it outlives Cancel.
+      const confirmBox = p.getByRole("alertdialog", { name: "Confirm hub at LAS" });
+      await confirmBox.waitFor({ timeout: 3000 });
+      assert(/stays if you cancel/.test(await confirmBox.innerText()) && /Separate purchase/.test(await confirmBox.innerText()), "the confirm step should say the hub is a separate purchase that stays after Cancel");
+      // Backing out costs nothing.
+      await confirmBox.getByRole("button", { name: "Back" }).click();
+      assert(Math.abs((await cashM()) - cash0) < 0.006, "backing out of the hub purchase changed cash");
+      await unlockBtn.click();
+      await confirmBox.getByRole("button", { name: /^Pay \$/ }).click();
+      // Paying charges the disclosed price once.
+      const paid = cash0 - (await cashM());
+      assert(Math.abs(paid - costM) < 0.011, `hub purchase charged ${paid.toFixed(2)}M, disclosed ${costM}M`);
       // Now a hub with nothing based there: the move control lists idle aircraft.
       const moveBox = p.getByRole("group", { name: "Move aircraft to LAS" });
       await moveBox.waitFor({ timeout: 5000 });
@@ -344,6 +387,9 @@ for (const theme of themes) {
     await nav(page, "Orders / Offers");
     await page.locator(".order-form .ap-toggle").waitFor();
     await page.locator("#ord-qty").fill("2");
+    // Every order goes into a category: there is no "None", and the default is an existing category or a named new one.
+    const catOpts = await page.locator("#ord-cat option").allInnerTexts();
+    assert(!catOpts.some((o) => /^none$/i.test(o)) && catOpts.length > 0, `order category options: ${catOpts.join(", ")}`);
     await page.getByRole("button", { name: "Place order" }).click();
     // A purchase (or any deposit over $10M) now asks for confirmation before it is placed; nothing may be ordered until Confirm.
     const confirmGroup = page.getByRole("group", { name: "Confirm order" });
@@ -405,6 +451,37 @@ for (const theme of themes) {
     await pickType(page.locator(".cabin-picker"), "Airbus", "A350", "A350-900");
     await page.waitForTimeout(300);
     await shot(page, theme, "cabin");
+  });
+
+  await check(theme, "service and loyalty: tier comparison, hub lounge, card review", async () => {
+    await nav(page, "Service & loyalty");
+    await heading(page, "Service & loyalty");
+    const tiers = page.locator("#svc-loyalty .svc-compare tbody tr:last-child button"); // None, Miles, Miles + elite tiers
+    assert((await tiers.count()) === 3, "loyalty comparison should have three tier columns");
+    const cmp = await page.locator("#svc-loyalty .svc-compare").innerText();
+    assert(/Cost, 30 days/.test(cmp) && /Profit, next 30 days/.test(cmp) && /On switching/.test(cmp), `comparison rows missing: ${cmp.slice(0, 160)}`);
+    await tiers.nth(1).click();
+    assert((await tiers.nth(1).getAttribute("aria-pressed")) === "true", "loyalty choice did not stick");
+    const lax = page.locator("#svc-lounges button", { hasText: "LAX" });
+    await lax.click();
+    assert((await lax.getAttribute("aria-pressed")) === "true", "LAX lounge did not open");
+    const review = page.locator("#svc-cards").getByRole("button", { name: "Review" });
+    if (await review.count()) {
+      await review.first().click();
+      const box = await page.locator("#svc-cards .svc-review").innerText();
+      assert(/ends/.test(box) && /repays/.test(box), `card review lacks the term or the early-exit rule: ${box.slice(0, 160)}`);
+      await page.locator("#svc-cards .svc-review").getByRole("button", { name: "Back" }).click();
+    } else {
+      const cards = await page.locator("#svc-cards").innerText();
+      assert(/Banks bid/.test(cards), `card tile shows neither offers nor the wait reason: ${cards.slice(0, 120)}`);
+    }
+    await page.locator(".toast-x").evaluateAll((els) => els.forEach((e) => e.click()));
+    await shot(page, theme, "service");
+    // Undo, so later checks see the starting airline.
+    await lax.click();
+    await tiers.nth(0).click();
+    assert((await tiers.nth(0).getAttribute("aria-pressed")) === "true", "could not close the programme again");
+    await nav(page, "Map");
   });
 
   // Modals (B09): Tab and Shift+Tab stay inside, the page behind is inert, focus returns to the opener.
@@ -529,7 +606,10 @@ for (const theme of themes) {
     await p2.locator("#start-hub").waitFor({ timeout: 30000 });
     assert((await p2.locator("#start-hub option").count()) >= 55, "hub list should offer about 60 airports");
     await p2.locator("#start-airline").fill("Thames Air");
-    await p2.locator("#start-hub").selectOption("LHR");
+    // The home airport is picked on the map: zoom to Europe and click London Heathrow; the list follows.
+    await p2.locator(".start-map").getByRole("button", { name: "Europe" }).click();
+    await p2.locator('.start-map .hub[data-id="LHR"]').click();
+    assert((await p2.locator("#start-hub").inputValue()) === "LHR", "clicking LHR on the map should choose it");
     await p2.getByRole("button", { name: "New game" }).click();
     await p2.locator(".topbar .brand strong", { hasText: "Thames Air" }).waitFor({ timeout: 15000 });
     assert(/LHR/.test(await p2.locator(".brand").innerText()), "hub chip should say LHR");
@@ -539,6 +619,239 @@ for (const theme of themes) {
     assert(/LHR.{1,3}[A-Z]{3}/.test(txt) && !/LAX/.test(txt), `routes should start at LHR: ${txt.slice(0, 200)}`);
     assert(errs.length === 0, `page errors: ${errs[0]}`);
     await p2.close();
+  });
+
+  await check(theme, "scenarios page: pick a scenario, start it at its hub and year", async () => {
+    const p2 = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    const errs = [];
+    p2.on("pageerror", (e) => errs.push(e.message));
+    await p2.addInitScript(() => { try { localStorage.clear(); } catch {} });
+    await p2.goto(`${base}?theme=${theme}`);
+    await p2.getByTestId("open-scenarios").click();
+    await p2.getByRole("heading", { level: 1, name: "Scenarios" }).waitFor({ timeout: 15000 });
+    assert((await p2.locator(".scn-card").count()) >= 6, "scenario cards missing");
+    await p2.getByTestId("scenario-crossroads").click();
+    assert(/Dubai, 2005/.test(await p2.locator(".scn-detail").innerText()), "the chosen scenario's brief should show");
+    await shot(p2, theme, "scenarios");
+    await p2.locator(".scn-start").click();
+    await p2.locator(".topbar .brand").waitFor({ timeout: 15000 });
+    assert(/DXB/.test(await p2.locator(".brand").innerText()), "hub chip should say DXB");
+    assert(/Dunes Air International/.test(await p2.locator(".brand").innerText()), "the scenario airline name should show in the top bar");
+    assert(/2005/.test(await p2.locator(".stat", { hasText: "Date" }).locator(".v").textContent()), "the game should start in 2005");
+    assert(errs.length === 0, `page errors: ${errs[0]}`);
+    await p2.close();
+  });
+
+  // Deep dive on 8d01b88: in Open skies, ORD-BOS at 12/wk in the Narrowbody pool silently cut ATL, DTW and PHL. The creator must
+  // name the cuts and "Protect them" must pick a frequency that cuts nothing.
+  await check(theme, "route creator names the flights a new route would cut, and Protect them clears it", async () => {
+    const p4 = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    const errs = [];
+    p4.on("pageerror", (e) => errs.push(e.message));
+    await p4.addInitScript(() => { try { localStorage.clear(); } catch {} });
+    await p4.goto(base + "?theme=" + theme + "&skin=" + SKIN);
+    await p4.getByTestId("open-scenarios").click();
+    await p4.getByTestId("scenario-deregulation").click();
+    await p4.locator(".scn-start").click();
+    await p4.locator(".topbar .brand").waitFor({ timeout: 15000 });
+    await p4.keyboard.press("n");
+    await p4.getByRole("combobox", { name: "From" }).fill("ord");
+    await p4.keyboard.press("Enter");
+    await p4.getByRole("combobox", { name: "To" }).fill("bos");
+    await p4.keyboard.press("Enter");
+    const freqIn = p4.locator(".rc-freqrow input[type=number]");
+    await freqIn.fill("12");
+    await freqIn.press("Tab");
+    const block = p4.locator(".rc-displace");
+    await block.waitFor({ timeout: 8000 });
+    const txt = await block.innerText();
+    assert(/ATL/.test(txt) && /DTW/.test(txt) && /PHL/.test(txt), "the cuts should name ATL, DTW and PHL: " + txt);
+    await shot(p4, theme, "route-displaced");
+    await block.getByRole("button", { name: "Protect them" }).click();
+    await p4.waitForTimeout(600);
+    assert((await p4.locator(".rc-displace").count()) === 0, "Protect them should leave no cuts");
+    const f = Number(await freqIn.inputValue());
+    assert(f > 0 && f < 12, "protected frequency should be below 12, got " + f);
+    assert(errs.length === 0, "page errors: " + errs[0]);
+    await p4.close();
+  });
+
+  // Markets slice: the route creator prices fuel at today's quote with a +20% case, and Finance shows the fuel card.
+  await check(theme, "fuel: route creator shows the +20% fuel case, Finance shows the fuel card", async () => {
+    const p5 = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    const errs = [];
+    p5.on("pageerror", (e) => errs.push(e.message));
+    await p5.addInitScript(() => { try { localStorage.clear(); } catch {} });
+    await p5.goto(`${base}?${QUERY}&theme=${theme}&paused=1`);
+    await p5.waitForFunction(() => window.__argMap && window.__argMap.loaded(), null, { timeout: 30000 });
+    await p5.keyboard.press("n");
+    await p5.getByRole("combobox", { name: "From" }).fill("lax");
+    await p5.keyboard.press("Enter");
+    await p5.getByRole("combobox", { name: "To" }).fill("sjc");
+    await p5.keyboard.press("Enter");
+    const line = p5.locator(".rc-fuel");
+    await line.waitFor({ timeout: 8000 });
+    const lt = await line.innerText();
+    assert(/\$\d+\.\d\d\/gal/.test(lt) && /\+20% fuel/.test(lt), "creator fuel line: " + lt);
+    await shot(p5, theme, "fuel-creator");
+    await p5.keyboard.press("Escape");
+    await p5.locator("body").click({ position: { x: 5, y: 5 } }).catch(() => {});
+    await p5.keyboard.press("5");
+    await p5.waitForTimeout(2500);
+    await p5.keyboard.press("Space");
+    await nav(p5, "Finance");
+    const card = p5.locator("section[aria-label=Fuel]");
+    await card.waitFor({ timeout: 8000 });
+    const ct = await card.innerText();
+    assert(/\/gal today/.test(ct) && /fuel \+20%/.test(ct), "fuel card text: " + ct.slice(0, 200));
+    assert((await card.locator(".fuel-bars li").count()) > 0, "fuel card should list routes by fuel bill");
+    await card.scrollIntoViewIfNeeded();
+    await shot(p5, theme, "fuel-finance");
+    assert(errs.length === 0, "page errors: " + errs[0]);
+    await p5.close();
+  });
+
+  await check(theme, "takeover: bid in the dock, review, counter risk, accept, closing opens the checklist, Make an offer", async () => {
+    const p7 = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    const errs = [];
+    p7.on("pageerror", (e) => errs.push(e.message));
+    p7.on("console", (m) => { if (m.type() === "error") errs.push(m.text()); });
+    await p7.addInitScript(() => { try { localStorage.clear(); } catch {} });
+    await p7.goto(`${base}?${QUERY}&theme=${theme}&paused=1`);
+    await p7.waitForFunction(() => window.__argMap && window.__argMap.loaded(), null, { timeout: 30000 });
+    let ok = false;
+    for (let i = 0; i < 12 && !ok; i++) { await p7.evaluate(() => window.__argTest.stepDays(30)); ok = await p7.evaluate(() => window.__argTest.forceTakeoverBid()); }
+    assert(ok, "no rival could bid within a year");
+    assert((await p7.locator("button[aria-label=Resume]").count()) > 0, "a bid should pause the clock");
+    await p7.locator("[data-testid=dock-deal]").click();
+    const review = p7.locator(".deal-review");
+    await review.waitFor();
+    assert(/offers \$\d/i.test(await review.locator("h1").innerText()), "review title");
+    await shot(p7, theme, "deal-review");
+    await review.locator(".deal-counter summary").click();
+    // A commitment shows what it costs the buyer before it is sent, from the route's weekly profit today.
+    const commitSel = review.locator(".deal-form select").first();
+    const firstRoute = await commitSel.locator("option").nth(1).getAttribute("value");
+    await commitSel.selectOption(firstRoute);
+    assert(/a week/.test(await p7.locator("[data-testid=deal-commit-cost]").innerText()), "commitment cost line");
+    await commitSel.selectOption("");
+    const price = Number(await p7.inputValue("[data-testid=deal-price]"));
+    await p7.fill("[data-testid=deal-price]", String(Math.round(price * 1.3)));
+    assert(/Risky/.test(await p7.locator("[data-testid=deal-risk]").innerText()), "a 30% higher ask should be flagged risky");
+    await p7.fill("[data-testid=deal-price]", String(price));
+    assert(/Safe/.test(await p7.locator("[data-testid=deal-risk]").innerText()), "the same price should be safe");
+    await p7.click("[data-testid=deal-counter-send]");
+    assert((await review.locator(".deal-counter").count()) === 0, "only one counter");
+    const brand = (await p7.locator("[data-testid=deal-accept-rival]").isEnabled()) ? "rival" : "player";
+    await p7.click(`[data-testid=deal-accept-${brand}]`);
+    assert(/closes/i.test(await review.locator(".deal-kicker").innerText()), "accepted deal shows its closing date");
+    await p7.keyboard.press("Escape");
+    await p7.evaluate(() => window.__argTest.stepDays(31));
+    const integ = p7.locator(".deal-review.integ");
+    await integ.waitFor({ timeout: 5000 });
+    assert(/integrating/i.test(await integ.locator("h1").innerText()), "checklist title");
+    await shot(p7, theme, "deal-integration");
+    // A cut on a shared route is stored and confirmed in its row (it once failed silently behind the modal).
+    const dupRow = integ.locator(".integ-table").first().locator("tbody tr").first();
+    if (await dupRow.locator("input").count()) {
+      const was = Number(await dupRow.locator("input").inputValue());
+      const to = Math.max(1, was - 3);
+      await dupRow.locator("input").fill(String(to));
+      await dupRow.getByRole("button", { name: "Apply" }).click();
+      const msg = integ.locator("[data-testid^=integ-msg-]").first();
+      assert(new RegExp(`Scheduled ${to}/wk`).test(await msg.innerText()), "Apply confirms the stored schedule in the row: " + (await msg.innerText()));
+      assert(Number(await dupRow.locator("input").inputValue()) === to, "the box shows the stored schedule");
+    }
+    for (const item of ["duplicates", "commitments", "leases", "cash"]) await p7.click(`[data-testid=integ-done-${item}]`);
+    await p7.click("[data-testid=integ-resume]");
+    assert((await p7.locator("[data-testid=dock-integration]").count()) === 0, "finished checklist leaves the dock");
+    await p7.keyboard.press("Space");
+    await nav(p7, "Competitors");
+    await p7.getByRole("tab", { name: "Airlines" }).click();
+    await p7.locator("table.data tbody th .row-link").first().click();
+    await p7.click("[data-testid=make-offer]");
+    const offer = p7.locator(".deal-offer");
+    await offer.waitFor();
+    assert(/can pay up to/i.test(await offer.innerText()), "offer dialog text");
+    await shot(p7, theme, "deal-offer");
+    await p7.keyboard.press("Escape");
+    assert(errs.length === 0, "page errors: " + errs[0]);
+    await p7.close();
+  });
+
+  await check(theme, "company value: Finance shows the estimate and its bridge, Competitors shows value bands", async () => {
+    const p6 = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    const errs = [];
+    p6.on("pageerror", (e) => errs.push(e.message));
+    await p6.addInitScript(() => { try { localStorage.clear(); } catch {} });
+    await p6.goto(`${base}?${QUERY}&theme=${theme}&paused=1`);
+    await p6.waitForFunction(() => window.__argMap && window.__argMap.loaded(), null, { timeout: 30000 });
+    await p6.keyboard.press("5");
+    await nav(p6, "Finance");
+    const card = p6.locator("section[aria-label='Company value']");
+    await card.waitFor({ timeout: 8000 });
+    // Two month ends are needed for a bridge (1 Feb and 1 Mar): up to 15 days a second at top speed.
+    await card.locator(".value-bridge li").first().waitFor({ timeout: 20000 });
+    await p6.keyboard.press("Space");
+    const ct = await card.innerText();
+    assert(/Estimated value/i.test(ct) && /on last month/.test(ct) && /A year.s earnings/i.test(ct), "value card text: " + ct.slice(0, 300).replace(/\n/g, " | "));
+    // The formula tiles add up to the headline: operations + aircraft + cash (or less the overdraft) = value.
+    const money = (t) => { const m = t.match(/(-|−)?\$([\d.]+)([KMB])?/); if (!m) return NaN; const k = { K: 1e3, M: 1e6, B: 1e9 }[m[3]] ?? 1; return (m[1] ? -1 : 1) * Number(m[2]) * k; };
+    const tiles = await card.locator(".value-formula li").allInnerTexts();
+    assert(tiles.length === 5, "five formula tiles, got " + tiles.length);
+    const tv = tiles.map((t) => money(t.split("\n").find((l) => /\$/.test(l)) ?? ""));
+    const cashSign = /Overdraft/.test(tiles[3]) ? -1 : 1;
+    assert(Math.abs(tv[1] + tv[2] + cashSign * tv[3] - tv[4]) <= 0.02e6 + Math.abs(tv[4]) * 1e-3, "formula tiles should add up: " + tiles.join(" | ").replace(/\n/g, " "));
+    const rows = await card.locator(".value-bridge li").count();
+    assert(rows >= 4, "bridge should show last month, earnings, cash and now; got " + rows);
+    await card.scrollIntoViewIfNeeded();
+    await shot(p6, theme, "value-finance");
+    await nav(p6, "Competitors");
+    await p6.getByRole("tab", { name: "Airlines" }).click();
+    const head = await p6.locator("table.data thead").first().innerText();
+    assert(/Value \(est\.\)/i.test(head) && /Margin/i.test(head) && /Cash/i.test(head), "airlines table headers: " + head);
+    assert(/You, exact figures/i.test(await p6.locator("[data-testid=rivals-you]").innerText()), "your own row in the airlines table");
+    await shot(p6, theme, "value-airlines");
+    assert(errs.length === 0, "page errors: " + errs[0]);
+    await p6.close();
+  });
+
+  // Playtest brief: at step 9 one click on Finance switches screens, clears the route drawer and advances the tutorial.
+  // Light theme clicks Finance with the drawer open; dark closes the drawer by hand first. Each skin's run covers both.
+  const drawerPath = theme === "light";
+  await check(theme, `tutorial step 9: one Finance click advances ${drawerPath ? "with the route drawer open" : "after closing the drawer"}`, async () => {
+    const p3 = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    const errs = [];
+    p3.on("pageerror", (e) => errs.push(e.message));
+    await p3.addInitScript(() => { try { localStorage.clear(); } catch {} });
+    await p3.goto(base + "?theme=" + theme + "&skin=" + SKIN);
+    const stepNo = async () => Number((/step (\d+) of/.exec((await p3.locator(".tut-step").textContent()) ?? "") ?? [])[1]);
+    const toolbar = (label) => p3.locator('.toolbar button[aria-label="' + label + '"]');
+    await p3.locator(".start-tutorial").click();
+    await p3.locator(".tut-card button.primary", { hasText: "Start" }).click();
+    await toolbar("Fleet").click();
+    await p3.locator(".tut-card button.primary", { hasText: "Accept" }).click();
+    await p3.keyboard.press("5");
+    await p3.waitForFunction(() => /step 5 of/.test(document.querySelector(".tut-step")?.textContent ?? ""), null, { timeout: 60000 });
+    await toolbar("Routes").click();
+    await p3.locator("button.row-link").first().click();
+    await p3.locator('.route-panel button[aria-label="One more flight per week"]').click();
+    await p3.locator(".route-panel button", { hasText: "Apply changes" }).click();
+    await p3.locator(".tut-card button.primary", { hasText: "Accept" }).click();
+    await p3.waitForFunction(() => /step 9 of/.test(document.querySelector(".tut-step")?.textContent ?? ""), null, { timeout: 5000 });
+    assert((await p3.locator(".route-panel").count()) === 1, "the route drawer should be open at step 9");
+    if (!drawerPath) {
+      await p3.locator('.route-panel button[aria-label^="Close"]').first().click();
+      assert((await p3.locator(".route-panel").count()) === 0, "the drawer did not close");
+      assert((await stepNo()) === 9, "closing the drawer should not move the tutorial");
+    }
+    await toolbar("Finance").click();
+    await p3.waitForFunction(() => /step 10 of/.test(document.querySelector(".tut-step")?.textContent ?? ""), null, { timeout: 3000 }).catch(() => {});
+    assert((await p3.evaluate(() => document.documentElement.dataset.view)) === "finance", "one click should open Finance");
+    assert((await p3.locator(".route-panel").count()) === 0, "the route drawer should close");
+    assert((await stepNo()) === 10, "the tutorial should be on step 10, got " + (await stepNo()));
+    assert(errs.length === 0, "page errors: " + errs[0]);
+    await p3.close();
   });
 
   await check(theme, "no console errors or page errors during the whole run", async () => {

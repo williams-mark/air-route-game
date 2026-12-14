@@ -1,8 +1,9 @@
 import { useMemo } from "react";
-import { CREDIT_PARAMS, DIVERSITY_PARAMS, dayToDate, maintenanceEnabled } from "@arg/sim";
+import { ADVERSE_FUEL_SHOCK, CREDIT_PARAMS, DIVERSITY_PARAMS, dayToDate, daysInMonth, fuelExposure, maintenanceEnabled, valuationBridge, VALUATION_PARAMS, type ValuationPoint } from "@arg/sim";
 import { monthly, type CostKey, type DayRecord, type MonthRecord } from "../sim/finance";
-import { formatDate, formatMoney } from "../sim/format";
+import { formatDate, formatMoney, formatMonthYear } from "../sim/format";
 import { bridge, useSimSelector } from "../sim/useSim";
+import { Flap } from "../ui/Flap";
 
 const SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const CHART_MONTHS = 24;
@@ -73,7 +74,8 @@ function CashChart({ ledger }: { ledger: DayRecord[] }) {
 }
 
 const COLS: Array<[string, (m: MonthRecord) => number, CostKey | null]> = [
-  ["Revenue", (m) => m.revenue, null],
+  ["Tickets", (m) => m.revenue - m.income, null],
+  ["Card & Wi-Fi", (m) => m.income, null],
   ["Fuel", (m) => -m.by.fuel, "fuel"],
   ["Crew", (m) => -m.by.crew, "crew"],
   ["Maintenance", (m) => -m.by.maintenance, "maintenance"],
@@ -81,6 +83,7 @@ const COLS: Array<[string, (m: MonthRecord) => number, CostKey | null]> = [
   ["Sales & overhead", (m) => -m.by.sales, "sales"],
   ["Fleet & corporate", (m) => -m.by.fleet, "fleet"],
   ["Fleet types", (m) => -m.by.diversity, "diversity"],
+  ["Service & loyalty", (m) => -m.by.service, "service"],
   ["Interest", (m) => -m.by.interest, "interest"],
   ["Profit", (m) => m.profit, null],
 ];
@@ -114,6 +117,173 @@ function CreditPanel() {
       ) : tone === "warn" ? (
         <p className="credit-status" role="status">More than three quarters of the credit line is drawn.</p>
       ) : null}
+    </section>
+  );
+}
+
+/** Fuel: today's quote and its trend, the company's weekly bill, the routes that burn it, and the +20% adverse case. */
+function FuelPanel() {
+  useSimSelector((s) => s.ledger); // re-render as days pass
+  const sim = bridge.getSim?.();
+  const fx = useMemo(() => (sim ? fuelExposure(sim) : null), [sim]);
+  if (!fx || fx.weeklyUsd <= 0) return null;
+  const W = 300, H = 64, P = 4;
+  const prices = fx.trend.map((t) => t.price);
+  const lo = Math.min(...prices) * 0.97, hi = Math.max(...prices) * 1.03;
+  const x = (i: number) => P + (i / Math.max(1, prices.length - 1)) * (W - 2 * P);
+  const y = (v: number) => P + ((hi - v) / (hi - lo || 1)) * (H - 2 * P);
+  const first = prices[0]!, now = fx.priceUsdPerGallon;
+  const change = first > 0 ? now / first - 1 : 0;
+  const top = fx.routes.slice(0, 5);
+  const max = top[0]?.weeklyUsd ?? 1;
+  const monthly = (w: number) => (w * 52) / 12;
+  const pct = Math.round(ADVERSE_FUEL_SHOCK * 100);
+  return (
+    <section className="panel-box" aria-label="Fuel">
+      <h2>Fuel</h2>
+      <div className="fuel-top">
+        <figure className="fuel-spark">
+          <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Jet fuel at your hub over 26 weeks: ${first.toFixed(2)} to ${now.toFixed(2)} dollars a gallon.`}>
+            <polyline points={prices.map((p, i) => `${x(i).toFixed(1)},${y(p).toFixed(1)}`).join(" ")} fill="none" className="cash-line" strokeWidth="2" strokeLinejoin="round" />
+            <circle cx={x(prices.length - 1)} cy={y(now)} r="3.5" className="fuel-dot" />
+          </svg>
+          <figcaption><b>${now.toFixed(2)}</b>/gal today, <span className={change > 0.005 ? "neg" : change < -0.005 ? "pos" : ""}>{change >= 0 ? "+" : "−"}{Math.abs(change * 100).toFixed(0)}%</span> on 26 weeks ago</figcaption>
+        </figure>
+        <dl className="credit-grid fuel-cases">
+          <div><dt>Fuel bill</dt><dd>{formatMoney(monthly(fx.weeklyUsd))}/mo</dd></div>
+          <div><dt>Bill at fuel +{pct}%</dt><dd className="neg">{formatMoney(monthly(fx.weeklyUsd * (1 + ADVERSE_FUEL_SHOCK)))}/mo</dd></div>
+          <div><dt>Share of route costs</dt><dd>{Math.round(fx.shareOfRouteCosts * 100)}%</dd></div>
+          <div><dt>Profit change, fuel +{pct}%</dt><dd className="neg">{formatMoney(monthly(fx.adverseRouteProfitWeekly - fx.routeProfitWeekly), { sign: true })}/mo</dd></div>
+        </dl>
+      </div>
+      <h3 className="fuel-h">Biggest fuel bills <span className="hint">(a week)</span></h3>
+      <ul className="fuel-bars">
+        {top.map((r) => (
+          <li key={r.routeId}>
+            <span className="name">{r.origin}–{r.destination}</span>
+            <span className="bar" aria-hidden="true"><span style={{ width: `${((r.weeklyUsd / max) * 100).toFixed(1)}%` }} /></span>
+            <span className="v">{formatMoney(r.weeklyUsd)}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="foot-note">Today's price only: no one knows next month's. The +{pct}% case holds passengers, fares and every other cost.</p>
+    </section>
+  );
+}
+
+/** One step of the value bridge: a floating bar from the running total before it to the total after it. */
+interface Step { label: string; from: number; to: number; total?: boolean; tip: string }
+
+/** Steps of the bridge from last month's estimate to this month's. Every non-zero part is shown, so the lines always add up. */
+export function bridgeSteps(prev: ValuationPoint, next: ValuationPoint): Step[] {
+  const b = valuationBridge(prev, next);
+  const parts: [string, number, string, boolean][] = [
+    [`Earnings ×${next.multiple}`, b.operationsUsd, `Change in a year's earnings, times ${next.multiple}`, true],
+    [`Fuel price ×${next.multiple}`, b.fuelUsd, `Change in the fuel price effect, times ${next.multiple}`, false],
+    ["Aircraft", b.fleetUsd, "Aircraft bought, sold, delivered or aged, and deposits paid", false],
+    ["Fleet floor", b.recoveryUsd, "Change in the floor that values a losing airline at what its fleet would fetch", false],
+    ["Cash", b.cashUsd, "Change in cash; an overdraft counts as debt", true],
+  ];
+  const steps: Step[] = [{ label: formatMonthYear(prev.day - 1), from: 0, to: prev.equityUsd, total: true, tip: "Estimate a month ago" }];
+  let run = prev.equityUsd;
+  for (const [label, v, tip, always] of parts) {
+    if (!always && Math.abs(v) < 1000) continue;
+    steps.push({ label, from: run, to: run + v, tip });
+    run += v;
+  }
+  steps.push({ label: formatMonthYear(next.day - 1), from: 0, to: next.equityUsd, total: true, tip: "Estimate now" });
+  return steps;
+}
+
+/** One tile of the value formula: earnings x multiple + owned aircraft + cash = value. The tiles' amounts add up to the value exactly. */
+export interface ValueTerm { op: string; label: string; usd: number; note?: string }
+
+export function valueTerms(v: ValuationPoint): ValueTerm[] {
+  const yearly = v.earningsUsd + v.fuelAdjustmentUsd;
+  const ops = v.operatingValueUsd + v.recoveryTopUpUsd;
+  const fuelNote = Math.abs(v.fuelAdjustmentUsd) >= 1000
+    ? `${formatMoney(v.earningsUsd)} earned, ${formatMoney(v.fuelAdjustmentUsd, { sign: true })} as fuel ${v.fuelAdjustmentUsd < 0 ? "is dearer" : "is cheaper"} than its average`
+    : undefined;
+  return [
+    { op: "", label: "A year's earnings", usd: yearly, ...(fuelNote ? { note: fuelNote } : {}) },
+    { op: `×${v.multiple}`, label: "Operations", usd: ops, ...(v.recoveryTopUpUsd > 0 ? { note: "Raised to what the fleet would fetch" } : {}) },
+    { op: "+", label: "Aircraft you own", usd: v.fleetValueUsd + v.depositsUsd, ...(v.depositsUsd > 0 ? { note: `incl. ${formatMoney(v.depositsUsd)} deposits` } : v.fleetValueUsd === 0 ? { note: "leased aircraft add nothing" } : {}) },
+    v.cashUsd >= 0 ? { op: "+", label: "Cash at month end", usd: v.cashUsd } : { op: "−", label: "Overdraft (debt)", usd: -v.cashUsd },
+    { op: "=", label: "Value", usd: v.equityUsd },
+  ];
+}
+
+/** The first day of the month after `day`: when the next month-end estimate is made. */
+function nextMonthStart(day: number): number {
+  const c = dayToDate(day);
+  return day - (c.dayOfMonth - 1) + daysInMonth(c.year, c.month);
+}
+
+/** Company value: estimated equity value, the formula that makes it, and a waterfall of what moved it since last month. */
+function CompanyValuePanel() {
+  const points = useSimSelector(() => bridge.getSim?.()?.valuations ?? null);
+  const day = useSimSelector((s) => s.day);
+  const pts = points ?? [];
+  const now = pts.at(-1);
+  if (!now) {
+    return (
+      <section className="panel-box" aria-label="Company value">
+        <h2>Company value</h2>
+        <p className="foot-note" style={{ margin: 0 }}>The first estimate comes on {formatDate(nextMonthStart(day))}, from your results so far. It is a year's earnings times {VALUATION_PARAMS.multiple}, plus the aircraft you own and your cash.</p>
+      </section>
+    );
+  }
+  const prev = pts.at(-2);
+  const change = prev ? now.equityUsd - prev.equityUsd : null;
+  // Estimates are made at month end, so one taken before a merger closed leaves out what the merger added.
+  const integ = bridge.getSim?.()?.deals?.integration;
+  const merged = integ && integ.day >= now.day ? integ : null;
+  const early = now.windowDays < VALUATION_PARAMS.minDays;
+  const steps = prev ? bridgeSteps(prev, now) : [];
+  // A merger that closed inside this month moved cash, aircraft and earnings at once; say so above the bridge.
+  const mergedIn = prev ? (bridge.getSim?.()?.deals?.log ?? []).find((r) => r.status === "closed" && r.endDay > prev.day && r.endDay <= now.day) : undefined;
+  const ends = steps.flatMap((st) => [st.from, st.to]);
+  const lo = Math.min(0, ...ends), hi = Math.max(0, ...ends);
+  const pos = (v: number) => ((v - lo) / (hi - lo || 1)) * 100;
+  return (
+    <section className="panel-box" aria-label="Company value">
+      <h2>Company value</h2>
+      <div className="value-hero">
+        <span className="hint">Estimated value, {formatMonthYear(now.day - 1)}</span>
+        <b data-testid="value-headline"><Flap className="lg" text={formatMoney(now.equityUsd)} /></b>
+        {change !== null && <span className={change >= 0 ? "pos" : "neg"}>{formatMoney(change, { sign: true })} on last month</span>}
+        {early && <span className="hint">Early estimate: {now.windowDays} days of results, scaled to a year</span>}
+        {merged && <span className="hint" data-testid="value-premerger">Before the merger with {merged.rivalName} on {formatDate(merged.day)}. The estimate on {formatDate(nextMonthStart(day))} includes it.</span>}
+      </div>
+      <ol className="value-formula" aria-label="How the value is worked out">
+        {valueTerms(now).map((t) => (
+          <li key={t.label} className={t.op === "=" ? "total" : ""} title={t.note}>
+            {t.op && <span className="op" aria-hidden="true">{t.op}</span>}
+            <span className="tile"><span className="lbl">{t.label}</span><b className={t.usd < 0 ? "neg" : ""}>{formatMoney(t.usd)}</b>{t.note && <small>{t.note}</small>}</span>
+          </li>
+        ))}
+      </ol>
+      {steps.length > 0 && (
+        <>
+          <h3 className="fuel-h">What moved it since last month</h3>
+          {mergedIn && <p className="hint value-merger" data-testid="value-merger">Includes the merger with {mergedIn.rivalName} on {formatDate(mergedIn.endDay)}: its cash, aircraft and earnings are inside each line.</p>}
+          <ul className="value-bridge" aria-label="Change in value since last month">
+            {steps.map((st) => {
+              const a = Math.min(st.from, st.to), b = Math.max(st.from, st.to);
+              const d = st.to - st.from;
+              const kind = st.total ? "total" : d >= 0 ? "up" : "down";
+              return (
+                <li key={st.label} title={`${st.tip}: ${st.total ? formatMoney(st.to) : formatMoney(d, { sign: true })}`}>
+                  <span className="name">{st.label}</span>
+                  <span className="track" aria-hidden="true"><span className={kind} style={{ left: `${pos(a).toFixed(2)}%`, width: `${Math.max(0.6, pos(b) - pos(a)).toFixed(2)}%` }} /></span>
+                  <span className={`v ${st.total ? "" : d >= 0 ? "pos" : "neg"}`}>{st.total ? formatMoney(st.to) : formatMoney(d, { sign: true })}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+      <p className="foot-note">Earnings are your last {Math.min(now.windowDays, 365)} days of profit, scaled to a year, with owned aircraft charged as if leased so they are not counted twice. For reference, book equity (cash, aircraft at cost less depreciation, deposits) is {formatMoney(now.bookEquityUsd)}.</p>
     </section>
   );
 }
@@ -175,7 +345,7 @@ export default function FinanceView() {
   const months = useMemo(() => monthly(ledger), [ledger]);
   // Maintenance is suspended (sim MAINTENANCE_ENABLED): hide its column unless an older save has maintenance costs in it.
   // Interest only appears once there has been some.
-  const cols = useMemo(() => COLS.filter(([c]) => (c !== "Maintenance" || maintenanceEnabled() || months.some((m) => m.by.maintenance !== 0)) && (c !== "Interest" || months.some((m) => m.by.interest !== 0)) && (c !== "Fleet types" || months.some((m) => m.by.diversity !== 0))), [months]);
+  const cols = useMemo(() => COLS.filter(([c]) => (c !== "Maintenance" || maintenanceEnabled() || months.some((m) => m.by.maintenance !== 0)) && (c !== "Interest" || months.some((m) => m.by.interest !== 0)) && (c !== "Fleet types" || months.some((m) => m.by.diversity !== 0)) && (c !== "Service & loyalty" || months.some((m) => m.by.service !== 0)) && (c !== "Card & Wi-Fi" || months.some((m) => m.income !== 0))), [months]);
   if (ledger.length === 0) {
     return (
       <div className="page">
@@ -197,6 +367,8 @@ export default function FinanceView() {
         <div className="fin-stat"><span className="k">Margin</span><span className={`v ${ytd.profit >= 0 ? "pos" : "neg"}`}>{ytd.revenue > 0 ? `${((ytd.profit / ytd.revenue) * 100).toFixed(1)}%` : "n/a"}</span></div>
       </section>
       <CreditPanel />
+      <CompanyValuePanel />
+      <FuelPanel />
       <DiversityPanel />
       <DepositsPanel />
       <section className="panel-box" aria-label="Profit by month"><h2>Profit by month</h2><ProfitChart months={months} /></section>
@@ -216,7 +388,7 @@ export default function FinanceView() {
             </tbody>
           </table>
         </div>
-        <p className="foot-note">Fleet and corporate costs are aircraft lease, overhead{maintenanceEnabled() ? " and maintenance checks" : ""}. Route costs are summed from each route's weekly ledger divided by seven.</p>
+        <p className="foot-note">Fleet and corporate costs are aircraft lease, overhead{maintenanceEnabled() ? " and maintenance checks" : ""}. Route costs are summed from each route's weekly ledger divided by seven.{months.some((m) => m.income !== 0 || m.by.service !== 0) ? " Card & Wi-Fi is the banks' payments per cardholder and Wi-Fi sales; card signing payments go straight to cash and are not revenue (Service & loyalty shows them)." : ""}</p>
       </section>
     </div>
   );

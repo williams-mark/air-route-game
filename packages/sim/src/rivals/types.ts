@@ -75,6 +75,11 @@ export interface RivalAirline {
   name: string;
   /** World field: added to the airline's indirect cost share (WorldIntensity.overheadDelta). Absent = 0. */
   overheadDelta?: number;
+  /**
+   * World field: multiplier on the airline's indirect cost share for a base where wages are lower than in the US and Europe
+   * (`wageOverheadScale`). Absent = 1.
+   */
+  overheadScale?: number;
   archetype: Archetype;
   bases: Id[];
   /** Home region and market search area (older saves: derived from the bases). */
@@ -83,7 +88,10 @@ export interface RivalAirline {
   typePrefs?: string[];
   /** Route cap; unset = the archetype's. */
   maxRoutes?: number;
-  status: "active" | "bankrupt";
+  /** "acquired": bought by the player or merged into the player's airline in a deal (deals/merge.ts); it never acts again. */
+  status: "active" | "bankrupt" | "acquired";
+  /** Day of the closing that merged it into the player's airline. */
+  acquiredDay?: Day;
   foundedDay: Day;
   bankruptDay: Day | null;
   cash: number;
@@ -93,6 +101,10 @@ export interface RivalAirline {
   memory: Record<string, RivalMemory>;
   /** Market key -> day before which the airline will not re-enter after leaving. */
   exitedUntil: Record<string, number>;
+  /** World field: market key -> day before which the airline does not react again to the player cutting that market. */
+  reactedUntil?: Record<string, number>;
+  /** Day before which the airline will not hold another fuel-shock review (engine.ts reviewFuelShock). Absent = never held one. */
+  fuelReviewUntil?: number;
   /** Markets where the player's presence is already known (so only new player entries provoke). */
   playerSeen: string[];
   /** Persistent bias of this airline's profit estimates, as a fraction of route revenue (optimistic > 0). */
@@ -123,7 +135,7 @@ export interface RivalAirline {
   lastFleetDay?: Day;
 }
 
-export type RivalNewsKind = "launch" | "enter" | "exit" | "fareCut" | "frequency" | "shrink" | "bankrupt" | "order" | "outstation" | "farePolicy";
+export type RivalNewsKind = "launch" | "enter" | "exit" | "fareCut" | "frequency" | "shrink" | "bankrupt" | "order" | "outstation" | "farePolicy" | "acquired";
 
 /** Structured news for decision cards. `playerMarket` is true when the player flies the same airport pair. */
 export interface RivalNewsItem {
@@ -157,6 +169,8 @@ export interface RivalsState {
   field?: "classic" | "world";
   /** World field: how hard it competes (rivals/config.ts DIFFICULTY). Absent = medium. */
   intensity?: import("./config").WorldIntensity;
+  /** World field: the player's planned weekly frequency by market at the last weekly step, to spot cuts and exits. */
+  playerFreq?: Record<string, number>;
 }
 
 /** Fleet released by a bankrupt airline, for the offers lane (distressed lots). */

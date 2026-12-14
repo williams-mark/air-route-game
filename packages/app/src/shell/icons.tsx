@@ -34,3 +34,12 @@ export const IconRivals = (p: P) => <Svg {...p}><circle cx="9" cy="8" r="3" /><p
 export const IconHubBoard = (p: P) => <Svg {...p}><path d="M3 5h18v14H3z" /><path d="M3 10h18M8 5v14" /><path d="M11 13.500h7M11 16.500h5" /></Svg>;
 export const IconHubs = (p: P) => <Svg {...p}><circle cx="12" cy="12" r="2.500" /><circle cx="5" cy="6" r="1.500" /><circle cx="19" cy="6" r="1.500" /><circle cx="5" cy="18" r="1.500" /><circle cx="19" cy="18" r="1.500" /><path d="M6.200 7l4 3.600M17.800 7l-4 3.600M6.200 17l4-3.600M17.800 17l-4-3.600" /></Svg>;
 export const IconFarePolicy = (p: P) => <Svg {...p}><path d="M4 5h9l7 7-8 8-8-8z" /><circle cx="9" cy="9.500" r="1.200" /><path d="M10 15l4-4" /></Svg>;
+export const IconService = (p: P) => <Svg {...p}><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" /></Svg>;
+export const IconFilter = (p: P) => <Svg {...p}><path d="M4 5h16l-6 7.5V19l-4 1.5v-8L4 5Z" /></Svg>;
+export const IconCrosshair = (p: P) => <Svg {...p}><circle cx="12" cy="12" r="7" /><path d="M12 2v4M12 18v4M2 12h4M18 12h4" /><circle cx="12" cy="12" r="1.2" fill="currentColor" /></Svg>;
+export const IconSwap = (p: P) => <Svg {...p}><path d="M7 4v15M7 19l-3-3M7 19l3-3M17 20V5M17 5l-3 3M17 5l3 3" /></Svg>;
+export const IconClose = (p: P) => <Svg {...p}><path d="M6 6l12 12M18 6 6 18" /></Svg>;
+export const IconClock = (p: P) => <Svg {...p}><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></Svg>;
+export const IconPeople = (p: P) => <Svg {...p}><circle cx="9" cy="8" r="3" /><path d="M3.5 19c0-3.2 2.4-5 5.5-5s5.5 1.8 5.5 5" /><circle cx="17" cy="9" r="2.3" /><path d="M16.5 14.2c2.700-.2 4.500 1.3 4.500 4" /></Svg>;
+export const IconStar = (p: P) => <Svg {...p}><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.5Z" /></Svg>;
+export const IconPlane = (p: P) => <Svg {...p}><path d="M21 15.5 13.5 11V5.5a1.5 1.5 0 0 0-3 0V11L3 15.5V18l7.5-2v3L8.5 20.5V22l3.5-.8 3.5.8v-1.5L13.5 19v-3L21 18v-2.5Z" /></Svg>;

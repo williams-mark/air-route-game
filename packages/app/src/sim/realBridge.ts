@@ -3,11 +3,12 @@ import { shortTypeLabel } from "../aircraft/names";
 // The clock accumulates real time (rAF dt, clamped) into whole simulated days; days are stepped in a batch and the UI gets
 // exactly one snapshot per batch.
 import { formatMoney } from "./format";
-import type { Command, Day, Id, SimEvent } from "@arg/contracts";
+import type { CabinLayout, Command, Day, Id, SimEvent } from "@arg/contracts";
 import { aircraftTypes as dataTypes, airports as rawAirports, terminalsFor } from "@arg/data";
 import {
-  applyCommand, createClock, makeSave, type SaveFile, defaultLayout, drainEvents, layoutSeats, maintenanceEnabled, LIFECYCLE_PARAMS, dayToDate, type CabinCommand, type OfferCommand, type PlannerCommand, startingScenario, stepDay, campaignReview, campaignReviewDue, type CampaignReview, type CampaignCommand, type CategoryRouteCommand,
+  applyCommand, createClock, makeSave, type SaveFile, defaultLayout, drainEvents, layoutSeats, maintenanceEnabled, LIFECYCLE_PARAMS, dayToDate, type CabinCommand, type OfferCommand, type PlannerCommand, startingScenario, stepDay, campaignReview, campaignReviewDue, type CampaignReview, type CampaignCommand, type CategoryRouteCommand, type AmenityCommand,
   validateSimState, type Clock, type SimState, type HubCommand, type FinanceCommand, homeHubOf, creditStatus, isBankrupt, fleetDiversity, holdingOf, playerIndirectUsd,
+  CREDIT_PARAMS, forceInboundBid, type DealCommand,
 } from "@arg/sim";
 
 import type {
@@ -16,6 +17,7 @@ import type {
 import { DecisionEngine, type EngineState, type PendingDecision } from "./decisions";
 import { buildRivalsView, type RivalsView } from "../rivals/helpers";
 import { dayRecord, type DayRecord } from "./finance";
+import { useCabinDrafts } from "../cabin/store";
 import { deregulateIfDue, regulationBlock, tutorialProblem, DEREGULATION_LABEL, type TutorialState } from "../tutorial/script";
 
 /** Data airports with the per-terminal fee tiers attached (packages/data keeps terminals in their own table), so the sim sees real terminals at big hubs. */
@@ -43,6 +45,10 @@ export interface BridgeExtras {
   lowCash: boolean;
   /** Tutorial game mode progress and the regulated era (tutorial/script.ts). Absent outside the tutorial and in older saves. */
   tutorial?: TutorialState;
+  /** Cabin designs saved for new orders, per aircraft type id (cabin/store.ts). Absent in older saves. */
+  orderLayouts?: Record<string, CabinLayout>;
+  /** Scenario this campaign was started from (scenarios/catalog.ts). Absent for free games and in older saves. */
+  scenario?: string;
 }
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -59,10 +65,15 @@ export function validateExtras(x: unknown): string[] {
   if (!isObj(e) || !Array.isArray(e.cooldown) || !Array.isArray(e.status) || typeof e.primed !== "boolean"
     || e.cooldown.some((c) => !Array.isArray(c) || c.length !== 2) || e.status.some((c) => !Array.isArray(c) || c.length !== 2)) out.push("the saved decision engine is damaged");
   if (typeof x.lowCash !== "boolean") out.push("the low-cash flag is invalid");
+  if (x.orderLayouts !== undefined && (!isObj(x.orderLayouts) || Object.values(x.orderLayouts).some((l) => !isObj(l)))) out.push("the saved cabin designs are damaged");
+  if (x.scenario !== undefined && typeof x.scenario !== "string") out.push("the saved scenario is invalid");
   const tut = tutorialProblem(x.tutorial);
   if (tut) out.push(tut);
   return out;
 }
+
+/** Days before bankruptcy at which the game pauses a second time (it also pauses the day distress starts). */
+export const DISTRESS_FINAL_PAUSE_DAYS = 14;
 
 /** Cash at which a bankruptcy warning is raised (once, until cash recovers). */
 export const LOW_CASH_USD = 15_000_000;
@@ -104,6 +115,7 @@ export class RealSimBridge implements SimBridge {
   private ledger: DayRecord[] = [];
   /** Tutorial mode (null outside it). Kept beside the sim like the feed: it is game mode, not simulation. */
   private tutorial: TutorialState | null = null;
+  private scenario: string | null = null;
   private pending: PendingDecision[] = [];
   private engine = new DecisionEngine();
   /** No notice or delivery pauses the clock (the owner removed those pauses). */
@@ -115,20 +127,22 @@ export class RealSimBridge implements SimBridge {
 
   constructor(opts: RealBridgeOptions = {}) {
     this.opts = opts;
-    this.reset(opts.initial ?? startingScenario(dataAirports, dataTypes, opts.seed ?? 2015), opts.startPaused ? 0 : 1, true);
+    this.reset(opts.initial ?? startingScenario(dataAirports, dataTypes, opts.seed ?? 2015, { categories: true }), opts.startPaused ? 0 : 1, true);
   }
 
   /** (Re)initialise all bridge state around `sim`. Used by the constructor, newGame and loadGame. */
   private reset(sim: SimState, speed: Speed, welcome: boolean, extras?: BridgeExtras): void {
     this.sim = sim;
     this.notices = []; this.lastOverdrawnAlert = -Infinity; this.nextNotice = 1; this.ledger = []; this.pending = []; this.engine = new DecisionEngine();
-    this.lowCash = false; this.offersOf = null; this.viewOf = null; this.rivalsOf = null; this.tutorial = null;
+    this.lowCash = false; this.offersOf = null; this.viewOf = null; this.rivalsOf = null; this.tutorial = null; this.scenario = null;
     this.clock = createClock({ startDay: this.sim.world.day, speed: this.frozen() ? 0 : speed, maxDtMs: this.opts.maxDtMs ?? 500 });
     this.sim = { ...this.sim, speed: this.clock.speed };
     if (extras) {
       this.notices = extras.notices; this.nextNotice = extras.nextNotice; this.ledger = extras.ledger; this.pending = extras.pending;
-      this.engine = DecisionEngine.fromJSON(extras.engine); this.lowCash = extras.lowCash; this.tutorial = extras.tutorial ?? null;
+      this.engine = DecisionEngine.fromJSON(extras.engine); this.lowCash = extras.lowCash; this.tutorial = extras.tutorial ?? null; this.scenario = extras.scenario ?? null;
     }
+    // Saved cabin designs belong to the campaign: a new game starts without any, a loaded one gets its own back.
+    useCabinDrafts.setState({ orderLayouts: extras?.orderLayouts ?? {} });
     if (welcome) this.say(0, "info", `Welcome to ${this.sim.airlineName}. Your fleet is waiting at ${this.sim.baseAirport ?? "your base"}.`);
     this.snap = this.build();
     if (this.listeners.size) for (const l of this.listeners) l();
@@ -141,7 +155,7 @@ export class RealSimBridge implements SimBridge {
     const { state } = drainEvents(this.sim); // keep queued events out of the file; they are already shown in the feed
     return makeSave<BridgeExtras>({ ...state, pendingEvents: [], events: [] }, {
       appVersion: APP_VERSION,
-      extras: { notices: this.notices, nextNotice: this.nextNotice, ledger: this.ledger, pending: this.pending, engine: this.engine.toJSON(), lowCash: this.lowCash, ...(this.tutorial ? { tutorial: this.tutorial } : {}) },
+      extras: { notices: this.notices, nextNotice: this.nextNotice, ledger: this.ledger, pending: this.pending, engine: this.engine.toJSON(), lowCash: this.lowCash, ...(this.tutorial ? { tutorial: this.tutorial } : {}), ...(this.scenario ? { scenario: this.scenario } : {}), orderLayouts: useCabinDrafts.getState().orderLayouts },
     });
   }
 
@@ -156,19 +170,21 @@ export class RealSimBridge implements SimBridge {
     // Trial: the sim must be able to step the loaded state (pure, so this leaves `save.state` unchanged).
     stepDay(save.state);
     const keep = this.captureFields();
+    const keepLayouts = useCabinDrafts.getState().orderLayouts;
     try {
       this.reset(save.state, 0, false, extras);
       this.say(this.sim.world.day, "info", "Game loaded. Press Space to resume.");
       this.emit();
     } catch (e) {
       this.restoreFields(keep);
+      useCabinDrafts.setState({ orderLayouts: keepLayouts });
       throw e;
     }
   }
 
   private static readonly FIELDS = [
     "sim", "clock", "snap", "notices", "nextNotice", "ledger", "pending", "engine", "lowCash",
-    "offersOf", "offersCache", "viewOf", "rivalsOf", "rivalsCache", "tutorial",
+    "offersOf", "offersCache", "viewOf", "rivalsOf", "rivalsCache", "tutorial", "scenario",
   ] as const;
   private captureFields(): Record<string, unknown> {
     const self = this as unknown as Record<string, unknown>;
@@ -179,12 +195,12 @@ export class RealSimBridge implements SimBridge {
   }
 
   /** Start a fresh game with `seed`, optionally at another home airport and under another airline name (see sim `startingScenario`). */
-  newGame(seed: number, options: { hub?: string; name?: string; startYear?: number; presentYear?: number; campaignYears?: number | null; startFleet?: ReadonlyArray<readonly [string, number]>; rivalField?: "classic" | "world"; difficulty?: "easy" | "medium" | "hard"; tutorial?: TutorialState } = {}): void {
+  newGame(seed: number, options: { hub?: string; name?: string; startYear?: number; presentYear?: number; campaignYears?: number | null; startFleet?: ReadonlyArray<readonly [string, number]>; rivalField?: "classic" | "world"; difficulty?: "easy" | "medium" | "hard"; pandemic?: boolean; tutorial?: TutorialState; scenario?: string } = {}): void {
     // New games use the generated world field of rival airlines (sim rivals/world; owner design of 20 Nov 2026).
     options = { rivalField: "world", ...options };
-    const { tutorial, ...scenario } = options;
-    this.reset(startingScenario(dataAirports, dataTypes, seed, scenario), 1, true);
-    if (tutorial) { this.tutorial = tutorial; this.snap = this.build(); this.emit(); }
+    const { tutorial, scenario: scenarioId, ...scenario } = options;
+    this.reset(startingScenario(dataAirports, dataTypes, seed, { categories: true, ...scenario }), 1, true);
+    if (tutorial || scenarioId) { this.tutorial = tutorial ?? null; this.scenario = scenarioId ?? null; this.snap = this.build(); this.emit(); }
   }
 
   // --- Tutorial ------------------------------------------------------------
@@ -239,7 +255,17 @@ export class RealSimBridge implements SimBridge {
   private stepOne(): void {
     // A bankrupt airline is frozen: nothing more to simulate (and the sim would hand back its last events again).
     if (this.frozen()) { this.clock.setSpeed(0); return; }
+    const wasInDistress = this.sim.credit?.distressSinceDay != null;
+    const speedBefore = this.sim.speed;
     this.sim = stepDay(this.sim);
+    // The sim pauses itself for a takeover bid and for the closing of a deal (deals/): keep the clock in step.
+    if (speedBefore !== 0 && this.sim.speed === 0) this.clock.setSpeed(0);
+    // Distress is easy to miss at high speed: pause the day it starts and again two weeks before bankruptcy, so there is time to act.
+    const since = this.sim.credit?.distressSinceDay;
+    if (since != null && !this.sim.credit?.bankrupt) {
+      const left = CREDIT_PARAMS.graceDays - (this.sim.world.day - since);
+      if (!wasInDistress || left === DISTRESS_FINAL_PAUSE_DAYS) this.clock.setSpeed(0);
+    }
     if (this.tutorial && !this.tutorial.deregulated) {
       const t = deregulateIfDue(this.tutorial, this.sim.world.day);
       if (t !== this.tutorial) {
@@ -249,7 +275,9 @@ export class RealSimBridge implements SimBridge {
       }
     }
     const snap = this.sim.events.find((e): e is Extract<SimEvent, { kind: "finance" }> => e.kind === "finance");
-    if (snap) this.ledger.push(dayRecord(snap.snapshot, this.sim.routeReports, this.sim.credit?.lastInterestUsd ?? 0, this.sim.diversity?.lastUsd ?? 0, playerIndirectUsd(this.sim, snap.snapshot.revenue)));
+    if (snap) this.ledger.push(dayRecord(snap.snapshot, this.sim.routeReports, this.sim.credit?.lastInterestUsd ?? 0, this.sim.diversity?.lastUsd ?? 0,
+      // The indirect line scales with ticket revenue; card and Wi-Fi income are in snapshot.revenue but not in the sim's base.
+      playerIndirectUsd(this.sim, snap.snapshot.revenue - (this.sim.amenities?.lastRevenueUsd ?? 0)), this.sim.amenities?.lastCostUsd ?? 0, this.sim.amenities?.lastRevenueUsd ?? 0));
     if (this.frozen()) this.clock.setSpeed(0); // the sim has paused itself (bankruptcy or the campaign review); keep the clock in step
     const raised = this.engine.onDay(this.sim, this.pending);
     if (raised.length) this.pending = [...this.pending, ...raised];
@@ -311,13 +339,14 @@ export class RealSimBridge implements SimBridge {
 
   getSim = (): SimState => this.sim;
 
-  dispatch(cmd: Command | OfferCommand | CabinCommand | PlannerCommand | HubCommand | FinanceCommand | CampaignCommand | CategoryRouteCommand): CommandResult | void {
+  dispatch(cmd: Command | OfferCommand | CabinCommand | PlannerCommand | HubCommand | FinanceCommand | CampaignCommand | CategoryRouteCommand | AmenityCommand | DealCommand): CommandResult | void {
     if (cmd.kind === "setSpeed") {
       if (![0, 1, 2, 3, 4, 5].includes(cmd.speed)) return { ok: false, error: { code: "invalid_speed", message: "Speed must be 0 to 5." } };
       this.setSpeed(cmd.speed);
       return { ok: true };
     }
-    const blocked = regulationBlock(this.tutorial, cmd as { kind: string });
+    const cur = cmd.kind === "updateRoute" ? this.sim.world.routes.find((r) => r.id === cmd.id)?.fares : undefined;
+    const blocked = regulationBlock(this.tutorial, cmd as { kind: string }, cur);
     if (blocked) return { ok: false, error: { code: "regulated", message: blocked } };
     const { state, result } = applyCommand(this.sim, cmd);
     this.sim = state;
@@ -337,6 +366,17 @@ export class RealSimBridge implements SimBridge {
       case "dismissOffer": return { ok: true, offerId: result.offerId };
       default: return { ok: true };
     }
+  }
+
+  forceTakeoverBid(): boolean {
+    const next = forceInboundBid(this.sim);
+    if (!next) return false;
+    this.sim = next;
+    this.clock.setSpeed(0);
+    this.syncSpeed();
+    this.collect();
+    this.emit();
+    return true;
   }
 
   decide(decisionId: string, optionId: string): void {
@@ -383,6 +423,7 @@ export class RealSimBridge implements SimBridge {
       review: this.reviewView(),
       diversity: fleetDiversity(sim),
       tutorial: this.tutorial,
+      scenario: this.scenario,
     };
   }
 

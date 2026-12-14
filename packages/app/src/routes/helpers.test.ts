@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { aircraftTypes, airportById } from "@arg/data";
 import { benchmarkFareFor, dayToDate, previewNewRoute, runDays, startingScenario } from "@arg/sim";
 import {
-  bestFrequency, bestType, eligibleTypes, fareHint, FREQ_SWEEP_MAX, frequencySweep, marketFares, midMonthDay, parseFares,
+  barTone, bestFrequency, bestType, eligibleTypes, fareHint, FREQ_SWEEP_MAX, frequencySweep, liveFrequencySweep, marketFares, midMonthDay, parseFares,
   livePreview, liveSeasonal, operatingMix, ownershipReason, profitTier, rivalPresence, seasonalProfit, substitutionText, typeOwnership, suggestAirports, validateRouteDraft, type RouteDraft, type SweepPoint,
   connectingText, describeEffectiveTarget, describeTargetLf, openingFares, fullRouteWarning, fareFloorText, profitBasis, OPENING_FARE_LOAD_FACTOR, formatTargetLf, parseTargetLf, TARGET_LF_MESSAGE,
 } from "./helpers";
@@ -216,7 +216,7 @@ describe("type ownership for the substitution banner", () => {
     expect(ownershipReason("B777-300ER", typeOwnership(fleet, "B777-300ER", "r1"))).toBe("You own no B777-300ER");
   });
   it("never says an owned type is missing: busy and free aircraft are counted", () => {
-    expect(ownershipReason("A330-200", typeOwnership(fleet, "A330-200", "r1"))).toBe("1 of your 3 A330-200 are free, but the scheduler is still substituting");
+    expect(ownershipReason("A330-200", typeOwnership(fleet, "A330-200", "r1"))).toBe("1 of your 3 A330-200 are free, but another type was scheduled");
     const busy = fleet.filter((a) => !(a.typeId === "A330-200" && a.routes.length === 0 && a.status === "active"));
     expect(ownershipReason("A330-200", typeOwnership(busy, "A330-200", "r2"))).toBe("your 2 A330-200 are all flying other routes");
     expect(ownershipReason("A330-200", typeOwnership(busy, "A330-200", "r1"))).toBe("all 2 of your A330-200 already fly this route");
@@ -315,5 +315,50 @@ describe("connectingText (route inspector Connecting line)", () => {
     expect(connectingText(0, 0, true, "backtrack_only")).toMatch(/double back/);
     expect(connectingText(0, 0, false, "available")).toBe("shown after the next daily report");
     expect(connectingText(0, 0, true, "available")).toMatch(/not flying/);
+  });
+});
+
+describe("full-route warning", () => {
+  it("advises capacity, not fares, while the Board sets fares", async () => {
+    const { fullRouteWarning, FULL_ROUTE_WARNING, FULL_ROUTE_WARNING_REGULATED } = await import("./helpers");
+    expect(fullRouteWarning({ fullWeeks: 9 }, false)).toBe(FULL_ROUTE_WARNING);
+    expect(fullRouteWarning({ fullWeeks: 9 }, true)).toBeNull();
+    expect(fullRouteWarning({ fullWeeks: 9 }, false, true)).toBe(FULL_ROUTE_WARNING_REGULATED);
+    expect(FULL_ROUTE_WARNING_REGULATED).not.toMatch(/raise/i);
+    expect(fullRouteWarning({ fullWeeks: 0 }, false, true)).toBeNull();
+  });
+});
+
+describe("frequency bars share the headline's model", () => {
+  // Regression: the creator coloured bars from the standalone sweep (notional fleet, no rivals) while the headline used the live model, so
+  // LAX-SJC on a 737-800 showed red bars at most frequencies next to a headline of about +$200k a week.
+  const sim = runDays(startingScenario(airports, aircraftTypes, 2015), 30);
+  const type = sim.world.fleet.find((a) => a.status === "active")!.typeId;
+  const origin = sim.world.homeHub ?? "LAX";
+  const draft: RouteDraft = { origin, destination: "SJC", weeklyFrequency: 14, fares: { Y: marketFares(500, airportById.get(origin)!, airportById.get("SJC")!).Y }, typeId: type };
+  const sweep = liveFrequencySweep(sim, draft);
+  it("each bar's tone is the sign of the live preview at that frequency", () => {
+    for (const p of sweep) {
+      const pv = previewNewRoute(sim, { ...draft, weeklyFrequency: p.frequency })!;
+      expect(p.profit).toBe(pv.figures.profit);
+      expect(barTone(p)).toBe(!pv.figures.feasible || pv.operatedFraction <= 0 ? "off" : pv.figures.profit >= 0 ? "pos" : "neg");
+    }
+  });
+  it("a profitable headline has a green best bar of the same amount", () => {
+    const head = previewNewRoute(sim, draft)!.figures.profit;
+    expect(head).toBeGreaterThan(0);
+    const best = bestFrequency(sweep)!;
+    expect(barTone(best)).toBe("pos");
+    expect(best.profit).toBeGreaterThanOrEqual(sweep.find((p) => p.frequency === 14)!.profit);
+    expect(sweep.find((p) => p.frequency === 14)!.profit).toBe(head);
+  });
+  it("tones: off when infeasible, pos at zero or more, neg below", () => {
+    expect(barTone({ feasible: false, profit: 5 })).toBe("off");
+    expect(barTone({ feasible: true, profit: 0 })).toBe("pos");
+    expect(barTone({ feasible: true, profit: -1 })).toBe("neg");
+    // Above the hub's free hours a bar is an outline, however green its figure; at or below the cap it keeps its sign.
+    expect(barTone({ feasible: true, profit: 9, frequency: 10 }, 3)).toBe("cap");
+    expect(barTone({ feasible: true, profit: 9, frequency: 3 }, 3)).toBe("pos");
+    expect(barTone({ feasible: false, profit: 9, frequency: 10 }, 3)).toBe("off");
   });
 });

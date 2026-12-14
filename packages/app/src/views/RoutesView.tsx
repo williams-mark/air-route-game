@@ -5,7 +5,7 @@ import { useUi } from "../store";
 import { formatMoney } from "../sim/format";
 import { useCreation, useSwapRequest } from "../routes/store";
 import { useRouteSummaries, type RouteSummary } from "../routes/useRoutes";
-import { profitBasis } from "../routes/helpers";
+import { operatingMix, profitBasis } from "../routes/helpers";
 import { routeCategoryOf, type SimState } from "@arg/sim";
 import { bridge } from "../sim/useSim";
 
@@ -37,9 +37,17 @@ export function sortRoutes(rows: RouteSummary[], key: SortKey, dir: 1 | -1): Rou
   });
 }
 
+/** Ten-lamp load gauge for the departures board (decorative: the percentage beside it carries the value). */
+function Lamps({ value }: { value: number }) {
+  const lit = Math.round(Math.min(1, Math.max(0, value)) * 10);
+  const tone = value >= 0.75 ? "hi" : value >= 0.55 ? "mid" : "lo";
+  return <span className={`lamps ${tone}`} aria-hidden="true">{Array.from({ length: 10 }, (_, i) => <i key={i} className={i < lit ? "on" : ""} />)}</span>;
+}
+
 export default function RoutesView() {
   const rows = useRouteSummaries();
   const sel = useUi((s) => s.selection);
+  const hall = useUi((s) => s.skin === "hall");
   const select = useUi((s) => s.select);
   const begin = useCreation((s) => s.begin);
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "profit", dir: -1 });
@@ -101,15 +109,19 @@ export default function RoutesView() {
                 <td>{(() => {
                   const sim = bridge.getSim?.() ?? null;
                   const inCat = !!sim && !!routeCategoryOf(sim.planner, r.route.id);
+                  // Name the types actually flying when the scheduler uses others: Fleet's per-type "Short" is then covered by them.
+                  const mix = sim ? operatingMix(sim.routeReports?.[r.route.id]?.scheduling ?? null, sim.world.fleet) : [];
+                  const others = mix.filter((m) => m.typeId !== r.route.typeId);
+                  const subs = others.length > 0 ? <span className="hint" data-testid="route-subs" title="Types the schedule actually uses on this route"> · flown by {others.map((m) => shortTypeLabel(m.typeId)).join(", ")}{mix.some((m) => m.typeId === r.route.typeId) ? " too" : ""}</span> : null;
                   return inCat
-                    ? <span title={`Aircraft category; planned with the ${shortTypeLabel(r.route.typeId)}`}>{aircraftLabel(r.route, sim)} <span className="hint">(category)</span></span>
-                    : shortTypeLabel(r.route.typeId);
+                    ? <span title={`Aircraft category; planned with the ${shortTypeLabel(r.route.typeId)}`}>{aircraftLabel(r.route, sim)} <span className="hint">(category)</span>{subs}</span>
+                    : <>{shortTypeLabel(r.route.typeId)}{subs}</>;
                 })()}</td>
                 <td className="num">{r.scheduled !== undefined && r.scheduled < r.route.weeklyFrequency ? <span className="neg" title="Round trips actually flown with the aircraft you have">{r.scheduled} of {r.route.weeklyFrequency}</span> : r.route.weeklyFrequency}</td>
-                <td className="num">{r.feasible ? `${Math.round(r.loadFactor * 100)}%` : "–"}</td>
+                <td className="num">{hall && r.feasible && <Lamps value={r.loadFactor} />}{r.feasible ? `${Math.round(r.loadFactor * 100)}%` : "–"}</td>
                 <td className={`num ${r.margin < 0 ? "neg" : "pos"}`}>{r.feasible ? `${(r.margin * 100).toFixed(0)}%` : "–"}</td>
-                <td className={`num ${r.weeklyProfit < 0 ? "neg" : r.weeklyProfit > 0 ? "pos" : ""}`} title={profitBasis(r.afterOwnership).tip}>
-                  {formatMoney(r.weeklyProfit, { sign: true })}<span className="profit-basis"> {profitBasis(r.afterOwnership).short}</span>
+                <td className={`num ${r.weeklyProfit < 0 ? "neg" : r.weeklyProfit > 0 ? "pos" : ""}`} title={`${r.preliminary ? "Preliminary: today's model estimate, replaced by the first daily report. " : ""}${profitBasis(r.afterOwnership).tip}`}>
+                  {formatMoney(r.weeklyProfit, { sign: true })}<span className="profit-basis"> {r.preliminary ? "prelim., " : ""}{profitBasis(r.afterOwnership).short}</span>
                 </td>
                 <td><button className="row-act" aria-label={`Change aircraft on ${r.name}`} onClick={(e) => { e.stopPropagation(); swapAc(r.route.id); }}>Change aircraft</button></td>
               </tr>

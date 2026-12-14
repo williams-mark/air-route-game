@@ -1,4 +1,4 @@
-.hb { display: flex; flex-direction: column; height: 100%; min-height: 0; padding: .9rem 1.4rem calc(var(--pill-clear, 3rem) + .4rem); max-width: 1200px; margin: 0 auto; gap: .6rem; }
+.hb { display: flex; flex-direction: column; height: 100%; min-height: 0; padding: 1.4rem 1.6rem calc(var(--pill-clear, 3rem) + .4rem); max-width: 1200px; margin: 0 auto; gap: .6rem; }
 .hb-head { display: flex; align-items: baseline; gap: 1rem; flex-wrap: wrap; }
 .hb-head h1 { margin: 0; font-size: 1.3rem; }
 .hb-pick { display: flex; align-items: center; gap: .5rem; color: var(--text-dim); font-size: .9rem; }

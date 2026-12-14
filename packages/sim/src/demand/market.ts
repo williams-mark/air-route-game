@@ -2,7 +2,10 @@ import type { Airport, Day } from "@arg/contracts";
 import { distanceKm } from "../geo";
 import { monthPosition } from "../time/calendar";
 import { airportEpoch, airportOpen } from "../world/closures";
-import { fareLevel, leisureTag, surfaceAlternative, US_GROUND_KM, type LeisureClass, type SurfaceAlternative } from "../world/regions";
+import { fareLevel, leisureTag, regionGroupOf, surfaceAlternative, US_GROUND_KM, type LeisureClass, type RegionGroup, type SurfaceAlternative } from "../world/regions";
+
+/** Region groups whose domestic markets the income curve was calibrated on (no `domesticIncomeFloor`). */
+const RICH_GROUPS: ReadonlySet<RegionGroup> = new Set(["us", "northAmerica", "europe"]);
 import { catchmentOf, DEFAULT_METROS, type Metro } from "./metros";
 
 export const SEGMENTS = ["business", "leisure", "vfr", "budget"] as const;
@@ -51,6 +54,16 @@ export interface MarketParams {
    * Europe's busiest domestic air markets per head) and Iceland. ESTIMATES; absent = none.
    */
   domesticBoost?: Readonly<Record<string, number>>;
+  /**
+   * Lowest income factor for a domestic pair outside the US, Canada and Europe. ESTIMATE: the national-mean income curve made the
+   * big domestic trunks of middle-income countries 10-25x smaller than the US and European ones (model 600-1,800 one-way weekly
+   * passengers on Sao Paulo-Rio, Delhi-Mumbai, Johannesburg-Cape Town and Bogota-Medellin, against recalled 2015 traffic of very
+   * roughly 1.5-6.5 million passengers a year), so rivals found nothing to fly in Latin America, Africa or South Asia (owner, 12 Dec
+   * 2026). Those trunks are carried by an urban middle class far above the national mean, at low-cost fares. 0.5 raises them 3-23x;
+   * they stay 2-4x below the ratio the model holds for LAX-SFO and MAD-BCN, on purpose, until sourced city-pair data replaces the
+   * recall. Absent = no floor.
+   */
+  domesticIncomeFloor?: number;
   /** Multi-airport metro catchments (null/undefined: every airport counts its whole metro population). */
   metros?: readonly Metro[] | null;
   /** Compound annual growth of the whole market from day 0 (2015); 0 disables. Pandemic shocks are not modelled. */
@@ -73,6 +86,7 @@ export const DEFAULT_MARKET_PARAMS: MarketParams = {
   islandHopBoost: 4,
   islandHopMaxKm: 700,
   domesticBoost: { NO: 2.5, IS: 2 },
+  domesticIncomeFloor: 0.5,
   metros: DEFAULT_METROS,
   growthPerYear: 0.025,
 };
@@ -163,7 +177,9 @@ function computeBaseWeekly(a: Airport, b: Airport, p: MarketParams, day: Day | u
   const cb = catchmentOf(b.id, b.metroPopulation, p.metros, dTrue, undefined, day);
   const pop = ((ca.population / 1e6) * (cb.population / 1e6)) ** p.popExponent;
   const incomeRef = a.country !== "US" && b.country !== "US" ? (p.europeIncomeRefUsd ?? p.incomeRefUsd) : p.incomeRefUsd;
-  const income = (Math.sqrt(a.gdpPerCapita * b.gdpPerCapita) / incomeRef) ** p.incomeExponent;
+  const curve = (Math.sqrt(a.gdpPerCapita * b.gdpPerCapita) / incomeRef) ** p.incomeExponent;
+  const floored = p.domesticIncomeFloor !== undefined && a.country === b.country && !RICH_GROUPS.has(regionGroupOf(a.country));
+  const income = floored ? Math.max(curve, p.domesticIncomeFloor!) : curve;
   const tourism = 1 + p.tourismBoost * pairTourism(a, b) ** p.tourismPower;
   const dist = (d / 1000) ** -p.distExponent;
   return p.scale * pop * income * tourism * dist * ground * island * ca.share * cb.share;
@@ -297,6 +313,11 @@ export function pairMarket(a: Airport, b: Airport, p: MarketParams = DEFAULT_MAR
 }
 
 /** Potential one-way weekly passengers on `day`, split by segment with seasonality applied. Zero when either airport is closed that day. */
+/** Base weekly demand on a day, before seasonality: the dated catchment with the long-run growth applied (as `marketOnDay`). */
+export function datedBaseWeekly(a: Airport, b: Airport, day: Day, p: MarketParams = DEFAULT_MARKET_PARAMS): number {
+  return pairMarket(a, b, p, day).baseWeekly * (1 + (p.growthPerYear ?? 0)) ** (day / 365.25);
+}
+
 export function marketOnDay(a: Airport, b: Airport, day: Day, p: MarketParams = DEFAULT_MARKET_PARAMS): DayMarket {
   const base = pairMarket(a, b, p, day);
   const growth = (1 + (p.growthPerYear ?? 0)) ** (day / 365.25);

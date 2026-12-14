@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { freshStart } from "../shell/freshStart";
 import { aircraftTypes, airports } from "@arg/data";
 import { DIFFICULTY, earliestStartYear, hubCandidates, startFleetError, startYearError, STARTING_AIRLINE } from "@arg/sim";
 import { StartFleet, prunePicks, type FleetPick } from "./StartFleet";
 import { countryName } from "../routes/geoNames";
 import { hubsByContinent, START_HUB_COUNT } from "./startHubs";
-import { presetForAirport } from "../map/presets";
+import { StartHubMap } from "./StartHubMap";
+import { ScenariosPage } from "../scenarios/ScenariosPage";
+import { goalText, type Scenario } from "../scenarios/catalog";
 import { bridge } from "../sim/useSim";
 import { formatDate, formatMoney } from "../sim/format";
 import { useUi } from "../store";
@@ -58,7 +61,7 @@ function FileButtons({ onResult, importOnly }: { onResult: (o: Outcome) => void;
   const input = useRef<HTMLInputElement>(null);
   return (
     <div className="save-files">
-      {!importOnly && <button onClick={() => onResult(exportToFile(bridge))}>Export to file</button>}
+      {!importOnly && <button onClick={() => { void exportToFile(bridge).then(onResult); }}>Export to file</button>}
       <button onClick={() => input.current?.click()}>Import from file</button>
       <input ref={input} type="file" accept=".json,application/json" hidden aria-label="Import save file" onChange={async (e) => {
         const f = e.target.files?.[0]; e.target.value = "";
@@ -113,12 +116,14 @@ export function SaveDialog() {
   );
 }
 
-/** Ctrl+S: save to the last manual slot used (default slot 1). */
+/** Ctrl+S: save to the last manual slot used. With none chosen yet, open the save dialog so the player picks one. */
 export async function quickSave(): Promise<void> {
-  let slot: SlotId = "1";
+  let slot: SlotId | null = null;
   try { const s = localStorage.getItem("arg-lastslot") as SlotId | null; if (s && MANUAL_SLOTS.includes(s)) slot = s; } catch { /* ignore */ }
+  if (slot === null) { useUi.getState().setSaveDialog("save"); return; }
   const o = await saveToSlot(bridge, slot);
-  useToasts.getState().push(o.ok ? "good" : "alert", o.ok ? `Quick saved to ${slotName(slot)}.` : o.message);
+  const day = bridge.getState().day;
+  useToasts.getState().push(o.ok ? "good" : "alert", o.ok ? `Saved to ${slotName(slot)} · ${formatDate(day)}` : o.message);
 }
 
 export function StartScreen() {
@@ -150,13 +155,25 @@ export function StartScreen() {
   const [showLoad, setShowLoad] = useState(false);
   const latest = metas ? latestSlot(metas) : null;
 
-  const begin = (o: Outcome) => { setMsg(o); if (o.ok) { setStart(false); setDialog(null); push("good", o.message); } };
+  const begin = (o: Outcome) => { setMsg(o); if (o.ok) { freshStart(); setStart(false); setDialog(null); push("good", o.message); } };
   const parsed = parseSeed(seed);
   const [slotBusy, setSlotBusy] = useState(false);
+  const [scenarios, setScenarios] = useState(false);
+  const startScenario = (sc: Scenario) => {
+    bridge.newGame?.(sc.seed, { hub: sc.hub, name: sc.airline, startYear: sc.year, presentYear, campaignYears: sc.campaignYears, difficulty: sc.difficulty, scenario: sc.id, ...(sc.pandemic ? { pandemic: true } : {}) });
+    bridge.setSpeed(0);
+    begin({ ok: true, message: `${sc.airline}: ${goalText(sc.goal)} Paused: press Space to start.` });
+    useUi.setState({ briefing: true });
+  };
+  if (scenarios) return (
+    <Modal label="Scenarios" scrimClassName="start" className="start-card scenarios-open" initialFocus='.scn-card[aria-checked="true"]' closeOnEscape={false} closeOnBackdrop={false} onClose={() => undefined}>
+      <ScenariosPage onBack={() => setScenarios(false)} onStart={startScenario} />
+    </Modal>
+  );
   return (
-    <Modal label="Start screen" scrimClassName="start" className="start-card" initialFocus="#start-seed" closeOnEscape={false} closeOnBackdrop={false} onClose={() => undefined}>
+    <Modal label="Start screen" scrimClassName="start" className="start-card" closeOnEscape={false} closeOnBackdrop={false} onClose={() => undefined}>
       <>
-        <h1>Air Route Game</h1>
+        <h1>Air.io</h1>
         <p className="start-sub">Build an airline anywhere in the world, starting in any year from {minYear} to {presentYear}.</p>
         {latest ? (
           <button className="start-primary" disabled={slotBusy} onClick={async () => { setSlotBusy(true); begin(await loadFromSlot(bridge, latest.slot)); setSlotBusy(false); }}>
@@ -175,9 +192,14 @@ export function StartScreen() {
             <span>Learn the game step by step. The government awards your routes until the Airline Deregulation Act; then the skies open.</span>
           </button>
         )}
-        <form className="start-new" onSubmit={(e) => { e.preventDefault(); if (parsed === null) { setMsg({ ok: false, message: "Seed must be a whole number from 0 to 999999999." }); return; } if (yearErr) { setMsg({ ok: false, message: yearErr }); return; } if (fleetErr) { setMsg({ ok: false, message: fleetErr }); return; } bridge.newGame?.(parsed, { hub, name: airline, startYear: yearNum, presentYear, campaignYears: campaign === "endless" ? null : Number(campaign), difficulty, ...(fleetMode === "custom" ? { startFleet: shownPicks } : {}) }); bridge.setSpeed(0); const home = airports.find((x) => x.id === hub); if (home && hub !== "LAX") useUi.getState().flyTo(presetForAirport(home)); begin({ ok: true, message: `New game (${difficulty}), seed ${parsed}, ${yearNum}, ${airline.trim() || STARTING_AIRLINE} at ${hub}. Paused: press Space to start.` }); }}>
+        <button type="button" className="start-scenarios" data-testid="open-scenarios" onClick={() => setScenarios(true)}>
+          <strong>Scenarios</strong>
+          <span>Six starts from 1970 to 2018, each with a goal.</span>
+        </button>
+        <form className="start-new" onSubmit={(e) => { e.preventDefault(); if (parsed === null) { setMsg({ ok: false, message: "Seed must be a whole number from 0 to 999999999." }); return; } if (yearErr) { setMsg({ ok: false, message: yearErr }); return; } if (fleetErr) { setMsg({ ok: false, message: fleetErr }); return; } bridge.newGame?.(parsed, { hub, name: airline, startYear: yearNum, presentYear, campaignYears: campaign === "endless" ? null : Number(campaign), difficulty, ...(fleetMode === "custom" ? { startFleet: shownPicks } : {}) }); bridge.setSpeed(0); begin({ ok: true, message: `New game (${difficulty}), seed ${parsed}, ${yearNum}, ${airline.trim() || STARTING_AIRLINE} at ${hub}. Paused: press Space to start.` }); useUi.setState({ briefing: true }); }}>
           <label htmlFor="start-airline">Airline name</label>
           <input id="start-airline" className="wide" maxLength={40} value={airline} placeholder={STARTING_AIRLINE} onChange={(e) => setAirline(e.target.value)} />
+          <StartHubMap hubs={hubs} value={hub} onChange={setHub} />
           <label htmlFor="start-hub">Home airport</label>
           <select id="start-hub" value={hub} onChange={(e) => setHub(e.target.value)}>
             {hubGroups.map((g) => (
@@ -190,7 +212,7 @@ export function StartScreen() {
           </select>
           <label htmlFor="start-year">Start year</label>
           <input id="start-year" inputMode="numeric" value={yearText} onChange={(e) => setYearText(e.target.value)} aria-invalid={yearErr !== null} aria-describedby="start-year-hint" />
-          <p id="start-year-hint" className="start-hint">{yearErr ?? `${minYear} to ${presentYear}. Older starts use the aircraft that were in production that year.`}</p>
+          <p id="start-year-hint" className="start-hint">{yearErr ?? `${minYear} to ${presentYear}. Older starts use that year's aircraft on today's airport map: a city's newer airport stands in for the one it replaced (Denver International for Stapleton before 1995).`}</p>
           <label htmlFor="start-campaign">Campaign length</label>
           <select id="start-campaign" value={campaign} onChange={(e) => setCampaign(e.target.value)} aria-describedby="start-campaign-hint">
             <option value="10">10 years</option>

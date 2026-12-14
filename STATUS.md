@@ -1,3 +1,379 @@
+## claude/nifty-pasteur-xev7d3: renamed to Air.io (14 Dec 2026)
+- Every name a player sees now reads Air.io: page title, start screen, save-file refusal, export file names (`airio-…json`), desktop product and exe name (`Air.io.exe`, Steam docs and upload script to match).
+- Kept on purpose, so existing saves still load: the save format tag `air-route-game-save`, the IndexedDB name `air-route-game`, the desktop saves folder (`app.setName("Air Route Game")`), package names and the repo name.
+- Gate: exit 0 (desktop 25, data 87, sim 622, app 387).
+
+## claude/nifty-pasteur-xev7d3: beta build as one HTML file (14 Dec 2026)
+For a few human beta testers, sent as a single file rather than the artifact or the desktop app.
+- `pnpm --filter @arg/app build:single` writes `packages/app/dist-single/index.html` (about 8.9 MB). It now inlines the 125 aircraft side views: in single mode `vite.config.ts` aliases `src/aircraft/imageSource.ts` to `imageSource.single.ts`, an eager `?inline` glob. The normal build still serves `public/aircraft/*.webp` as separate files.
+- Checked from `file://` in Chromium: start, New game, Fleet images (4 of 4 drawn), autosave through Quit to main menu, then a reload and Continue to the same day. No console errors and no network requests; the map is offline already.
+- Fixed while checking: the start screen focused the Seed box, which scrolled the card to its bottom and hid the title and Continue. Focus now starts on the first button.
+- Gate: exit 0 (desktop 25, data 87, sim 622, app 387). e2e: hall 68/68, classic 68/68.
+- Known limits: saves live in that browser's storage for that file path, so moving the file loses them (Export a file first). Safari on file:// is untested. Testers can quote the build stamp in Settings.
+
+## claude/nifty-pasteur-xev7d3: round 4, playtest of 8966731 (78/100; 13 Dec 2026)
+An outside playtest scored build 8966731 at 78/100 (76 before). Its one High finding was the merger checklist losing schedule changes.
+
+### Found and fixed
+- **High: integration changes vanished.** Root cause in `validateRoute` (sim `commands.ts`): a merged shared route is flown partly by inherited aircraft, so it needs more hours than its own type has. Every edit was then refused for block hours, even a cut. The checklist's draft box kept showing the typed value, and the refusal toast sat behind the modal.
+  - An edit that keeps the pair and type and does not raise frequency now skips the feasibility, slot, hours and outstation checks; it can only free capacity. Tested in `commands.test.ts`. Probed: 1979 and 1982 ORD purchases went from 1 refused route to 0.
+  - The checklist row shows the result ("Scheduled 14/wk from tomorrow" or the refusal) and clears the draft only once stored. The takeover e2e applies a cut and checks both.
+- **Medium: a finished checklist reopened on Continue.** It now opens by itself only while unfinished; the dock still reaches it.
+
+### Gate
+- `pnpm typecheck && pnpm test && pnpm build`: exit 0 (desktop 25, data 87, sim 622, app 387). e2e: hall 68/68, classic 68/68.
+
+### Left from this playtest
+- **Deal funding lines:** buyer cash, funding gap, target cash used, and the post-close reserve, shown separately on the offer and the review.
+- **Value bridge:** a "deal cash and one-time changes" line in the first combined month.
+- **Empty value card** on a migrated save until the first monthly snapshot: show a dated estimate or when the first one comes.
+- **Integration as a planning screen:** one draft across all overlaps, network before and after, lease bill.
+- **Inbound bid not verified** in that playtest; a short acquisition scenario would test it.
+- **Rival notices** that open the route's before-and-after capacity and fares.
+
+## claude/nifty-pasteur-xev7d3: night push, M&A and value made clear, charts, departure-board style (13 Dec 2026)
+The owner's priorities, in order: M&A and valuations fully working and clear; the all-red bar charts; the departure-hall style. Each round: cold review subagents, then fixes, then review again.
+
+### Round 1: what the reviewers found
+- **M&A (11 items):**
+  - unclear who buys whom and where the money goes;
+  - cash at closing didn't move with the transition budget;
+  - the merge delivered 29 aircraft and 20 routes against a promised 22 and 18, and some routes flew 0 of 8;
+  - a lowball ended talks without warning;
+  - the board asked more than the player could pay;
+  - Accept was disabled with no reason given;
+  - commitment fields were vague;
+  - Apply gave no feedback;
+  - rival sizes contradicted each other;
+  - Finance didn't refresh after the merger.
+- **Value (10 items):**
+  - swings of about 8% a month;
+  - no formula, and jargon;
+  - book equity read as a fourth addend;
+  - a hidden fuel line, so the bridge didn't sum;
+  - an empty card at day 30;
+  - no "you" row in Rivals;
+  - a cash band too wide;
+  - the time pill covered figures.
+- **Charts:**
+  - bars went red beside a profitable headline;
+  - bars were green above the hub's hour cap;
+  - a 3/wk headline showed the 10/wk figure;
+  - bars turned red while updating.
+- **Style (10 items):**
+  - the Game menu sat behind the toolbar;
+  - the time pill covered page bottoms;
+  - amber borders in dark mode;
+  - shadows and mixed radii;
+  - the deal dialog overflowed;
+  - a faint disabled Accept;
+  - and four smaller items, listed under "Left".
+
+### Round 1: what was fixed (commits on this branch)
+- **Charts, root cause:** the bars came from a standalone sweep (notional fleet, no rivals) while the headline came from the live model. They now use the headline's live model at sparse frequencies, so the tones are the same basis. A unit test checks that every bar equals the live preview, and an e2e check covers it. Audit:
+  - MonthBars uses the same tone helper.
+  - The other charts (Finance, Planner, Service, the value bridge, fuel) already shared their headline's basis.
+- **Charts, hours cap:** the headline is priced at the most the origin's free block hours allow. Bars above the cap are dashed outlines, the suggestion stays within the cap, and the list of cuts still comes from the frequency asked for.
+- **Merge:**
+  - The inherited schedule is fitted to the inherited aircraft (`MERGE_FIT_SHARE` = 0.95, ASSUMPTION). Trimmed routes are listed in the checklist.
+  - The rival is frozen between Accept and closing, so it can't grow.
+  - Default-field test: no inherited route under 97% of schedule.
+- **Deals:**
+  - A "who" line and a cash-at-closing waterfall.
+  - "Transition budget" is now "Rebrand allowance".
+  - A disabled Accept says what is needed.
+  - An offer-risk line on Make an offer.
+  - A Schedules section with a profit delta per shared route.
+  - A toast after a lease return.
+- **Commitments have a real cost:** the buyer takes weeks × the route's weekly loss at the committed frequency off its top price. A route that earns costs nothing. The counter form previews the cost, the reply cites it, and the checklist shows the route's weekly profit or loss.
+- **Company value:**
+  - The card is a formula of tiles that sums to the headline: a year's earnings ×6, plus owned aircraft, plus cash or less the overdraft. Tested, and checked in e2e.
+  - Labels are plain; book equity is a footnote; the bridge shows every non-zero line.
+  - The empty card names the date of the first estimate.
+  - The card says when its estimate predates a merger.
+- **Rivals:**
+  - Your own row, in exact figures.
+  - The cash band split in four; "Loss 0–10%".
+- **Outbound deals:** "You can pay" sits beside the price, with a warning when the ask is above it.
+- **Style:**
+  - A shared `Signage` strip on the deal and integration headers.
+  - Split-flap figures for the company value and the deal price.
+  - The Hub Board's departures table is drawn as a departure board, stacked below 1500px so no column is cut.
+  - Fixes: the Game menu drops over the toolbar; amber borders and amber estimate text are gone; hall buttons and panels are flat with one radius; the deal dialog scrolls; a disabled Accept is legible; pages leave room below the last panel for the time pill.
+
+### Decisions taken (reversible defaults)
+- **Integration funds dropped.** A transition budget paid in as cash would turn the price into a cash lever with no counterweight. The allowance stays a cap: cash moves only by the chosen brand's actual cost.
+- **Open question for the owner:** on an inbound deal the price goes to the player's shareholders and leaves the game, so a higher price never helps the player in game terms. The waterfall now shows this plainly. A fix (for example, the price scoring toward the campaign) is a design call.
+- **Value swings early in a campaign** come from annualising a short window (the card says "Early estimate: N days of results, scaled to a year"). The valuation was left unsmoothed: smoothing would hide real moves.
+- **Clock: route ramp-up accepted as design** (a new route's demand ramps over its first weeks). Not built yet. Deliveries never slow or pause the clock.
+- **Historical airlines stay fictional.**
+
+### Round 2: what the reviewers found
+Three fresh reviewers played cold (M&A, value and charts, style), and checked the round-1 fixes.
+- **M&A (9 items):**
+  - buying a rival: Accept was blocked by an own-cash rule while the waterfall counted the target's cash;
+  - "You can pay up to $100M" was refused at $100M (rounding);
+  - after a merger, Fleet shows the B777 short while Routes shows the full frequency;
+  - the rebrand allowance showed "$5M" for $4.5M, so "needs $4.25M more" looked wrong;
+  - closing cash differed from the waterfall with no breakdown (a month of earnings in between);
+  - wording on who buys whom;
+  - after the merger the company value has no merger line and the rival bands are stale;
+  - little feedback after Apply;
+  - an internal offer id in notices.
+  - Round 1, verified: promised against delivered aircraft and routes, warnings, commitment wording.
+- **Value and charts (7 items):**
+  - "Best" could star a loss;
+  - the bars move when the frequency changes, because the suggested fare follows the selected frequency and every bar uses it;
+  - the hours messages contradict each other at the cap;
+  - "Owned aircraft $0" beside "You own 3 B737-800" (they are leased);
+  - the fuel bridge line ($11M) against the tile note ($287K);
+  - rival values jump 60% in four months;
+  - the time pill covered values mid-page.
+  - Round 1, verified: formula, bridge sums, the "you" row, dashed bars over the cap, headline equals bar in 8 of 8 tries.
+- **Style (10 items):**
+  - yellow on black in dark (load bars, badges, the map's "Marginal");
+  - the time pill over mid-page content;
+  - flap tiles vanished in dark;
+  - the disabled Accept was pale;
+  - native selects and checkboxes;
+  - the inspector clips "Change aircraft type";
+  - the Hub Board's empty band and DEP-only rows;
+  - page widths vary;
+  - the Rivals underline bleeds;
+  - map labels collide.
+
+### Round 2: what was fixed
+- **Deals:**
+  - Accepting a purchase checks cash at closing (yours plus the target's, less price and rebrand) against the reserve: the waterfall's last line. The closing day uses the same sum. Tested.
+  - "You can pay" uses the same sum. The offer hint rounds down, so the figure it names can be offered.
+  - Allowance figures are exact. The waterfall says "at today's balances". The closing notice breaks down the new cash.
+  - Plain wording on who buys whom.
+- **Charts:** "Best" only marks a frequency that makes money. A line under the bars names the fares they use, or says no frequency makes money.
+- **Style:**
+  - Dark warnings, the map's "Marginal" and the middle lamp are orange, not yellow.
+  - Dark flap tiles are a step brighter with an edge.
+  - Every page stops above a reserved band, so the time pill never covers a figure.
+  - A disabled Accept reads at full strength with a dashed edge.
+  - The deal's value and premium are flap figures.
+- **Wording:**
+  - Company value: "Aircraft you own", with "leased aircraft add nothing" when that is $0.
+  - The inspector says "In your fleet", and gives one reason for a substitute.
+  - Offer notices no longer show internal ids.
+
+### Round 3: what the reviewers found
+Three fresh cold reviewers (M&A, value plus charts, style) played the round-2 build and checked its fixes.
+- **M&A:**
+  - On a purchase, "Send counter" seemed to do nothing. The counter used an own-cash rule the offer didn't, and the refusal toast sat behind the dialog.
+  - Make an offer capped the price at your own cash, below what targets accept.
+  - Apply on LAX–HNL failed silently: the merged route kept your type and left the inherited 767s idle.
+  - Unclear wording: "keeps at least $167M of its own cash", "you keep running the airline until then", "They must keep flying".
+  - Minor: the closing notice's cash figures had no owners; the rebrand showed as "$8.8M"; a typed 101.5 came back as "$102M".
+- **Value and charts:**
+  - The creator's chart could be pushed below the footer and could not be scrolled to.
+  - The caption said "No frequency makes money" when only the hours cap stood in the way.
+  - The value tiles and the bridge sum correctly; round-2 fixes held.
+- **Style:**
+  - Native selects, checkboxes and disclosure triangles.
+  - Pages at different widths.
+  - The open nav tab was outlined while the others were solid, which reads backwards.
+  - The Rivals underline included the leading comma.
+
+### Round 3: what was fixed
+- **One purchase limit** (`maxPurchasePriceUsd`): your cash plus the target's cash at closing, less the cheapest name change and your reserve. The offer, the counter and Accept all use it; Make an offer caps at it. Tested at the limit and one dollar over.
+- **Refusals show inside the deal dialog**, not only as a toast.
+- **Merger scheduling:** a shared route keeps the rival's types as fallbacks, and inherited types join a matching size category. Tested: shared routes fly at least 97% after the merge (14 of 31 before the fix).
+- **Routes** names the substitutes ("flown by …"); Fleet's Short cell explains them.
+- **The value bridge** adds a merger hint and labels "Earnings ×N" and "Fuel price ×N".
+- **Per-bar fares:** with an untouched fare, each bar is priced at its own suggested fare, swept one frequency per task so the panel never blocks.
+- **Wording:**
+  - the closing notice says "your $A and {rival}'s $B";
+  - the allowance shows to the cent;
+  - inputs keep two decimals;
+  - "must keep $X in cash after paying";
+  - "run the airline as usual until closing day";
+  - "Route they must keep".
+- **The creator panel scrolls**; the caption blames the hours cap when only capped bars make money.
+- **Hall look:**
+  - drawn selects, lamp checkboxes and radios, sign-coloured disclosure arrows;
+  - the open tab is the lit sign;
+  - Fares, Hub Board, Hubs and the other pages share one width (1200px) and padding;
+  - the Rivals underline skips the comma.
+
+### Decisions taken in round 3
+- **The purchase limit counts the target's real cash** even before its books are open. This is a small reveal, accepted so the offer, the counter and Accept agree.
+
+### Left (after round 3)
+- **The hours messages at the cap** in the route creator still disagree ("13/15 h" next to "Cuts LAX–HNL"; "short · Nothing to move").
+- **Company value after a merger:** the bridge now hints at the merger, but the rival bands are not yet refreshed at closing.
+- **Fuel:** the bridge line ("Fuel price ×N") and the tile's note still use different bases.
+- **Rival values swing too fast;** check how short windows are annualised for rivals.
+- **Apply on a shared route** needs a visible confirmation in the row.
+- **With a per-bar fare at 1/wk** the suggested fare can jump (about $42); check the fare solver at very low frequency.
+- **The value card is empty before 1 Feb,** and its foot-note is hidden in the hall look.
+- **Aircraft naming** differs across Routes, the Board and the inspector.
+- **Style:**
+  - the inspector's width and text;
+  - the Hub Board's empty band and departure-only rows;
+  - map label collisions; notifications open by default on the Map;
+  - the Settings click-sound toggle state;
+  - First and Exit share a colour in the cabin legend.
+- Amenities and route ramp-up are not started (priorities 1–3 first).
+
+### Gate
+- `pnpm typecheck && pnpm test && pnpm build`: exit 0 (desktop 25, data 87, sim 621, app 387; build OK).
+- e2e after the round-3 fixes: hall 68/68, classic 68/68.
+- Screenshots read: Settings, Hubs, Fares and Fleet in light and dark, checking the new selects, checkboxes, nav and page edges.
+
+## claude/nifty-pasteur-xev7d3: cash takeovers, the M&A pilot (markets proposal, slice 2, 13 Dec 2026)
+- One deal engine (sim `deals/`) serves both directions. In an inbound deal a rival bids for the player; in an outbound deal "Make an offer" in Competitors bids for a rival. Both close through the same merge: combined cash = buyer cash − price + target cash − transition.
+  - Tests: the proposal's $124M reconciliation; $215M comes back at $204M with the own-cash reason; inbound and outbound give the same airline.
+- Rules (all game-design values ASSUMPTION, in `DEAL_PARAMS`):
+  - Reply within 28 days; closing 30 days after acceptance; one counter (price, transition budget, one route commitment of up to 26 weeks).
+  - A 1-year cooldown per rival after a decline, lapse or failure.
+  - Rival bids: never in the first year, at most one every 540 days, and only from a larger rival with a stated motive.
+  - The buyer keeps a reserve of max($25M, 3 months of costs).
+- The counter's risk chip is checked by a 2000-case property test: it never says "safe" when the answer would end the talks.
+- Closing is idempotent across save/reload (tested on the eve and after). The acquired rival becomes status "acquired" and never acts again.
+- Merge: the rival hub joins the player's hubs and its outstations stay outstations; routes are flipped to start at a base; aircraft (as leases) are spread over bases by block-hour need; orders move as lease orders; shared routes keep one route with summed frequency.
+- App:
+  - Deal review: figures, what the rival brings, two brand cards (repaint cost, cash at closing), counter with the risk chip, decline.
+  - Integration checklist opens when a deal closes, with the clock paused: shared routes with Apply, commitments, inherited leases with "return one idle", cash against reserve.
+  - Dock rows for Takeover and Integration.
+- Campaign rule: an acquired route counts toward route goals (route rank) only after 12 weeks under the player (`countedRoutes`). The review shows built and acquired routes.
+- Fix: the departure-hall look placed the expanded notification dock off screen; its free area now accounts for a top toolbar.
+- Probe (5 years, Medium, world field):
+  - 2015 LAX: 2 bids (Nimbus, $356M vs $295M value; $353M vs $303M).
+  - 1979 ORD: 1 bid (Umber Skies, $106M vs $95M).
+  - 2015 ORD: 2 bids (Hazel Wings).
+  - Invariants were clean after forced merges in all three.
+  - A Medium start cannot afford even the smallest rival in its first months.
+- Deviations from the plan:
+  - Inherited aircraft join categories by type; there is no "Acquired from X" category.
+  - Pending rival routes are dropped.
+  - The transition budget only caps the brand cost.
+  - A commitment only protects the existing schedule; no displacement cost is modelled.
+  - During a deal the rival's books (exact cash) are open.
+  - The checklist's Apply has no profit preview; the route name links to the route inspector, which has one.
+  - After a merge a few routes stay under-supplied (2015 LAX probe: 4 of 18 short by 1-7 trips). The usual warnings flag them.
+- Gate: desktop 25, data 87, sim 616, app 380; build OK; e2e 66/66 in both looks (new check: takeover). Artifact republished.
+
+## claude/nifty-pasteur-xev7d3: fuel market and company value (markets proposal, slice 1, 13 Dec 2026)
+- Fuel history: before 2015 the price was a flat $1.99. It now follows sourced annual US jet fuel prices from 1972 to 2014, converted to 2015 dollars (fares carry no inflation term), plus the West Coast premium.
+  - Sources, in sim finance/fuel.ts: NASA TM X-73,109; BTS airline cost; EIA refiner sales to end users (MER 9.7, NTS 3-8/3-11); BLS CPI-U annual averages.
+  - 1965-71 is held at the 1972 real price (ASSUMPTION).
+  - Effect: fuel is cheaper in real terms in the early 1970s and peaks around 1980 at $2.80 in 2015 money. Recheck task #19 (early-era economics) against this.
+- Seeded wobble on the sourced path (`fuelIndexFactor`): weekly AR(1), about ±8%, plus a rare shock (+15-30%, about one every 6 years), unwinding slowly. ASSUMPTION, labelled.
+  - Mean 0.99-1.01 over 40 years, range 0.83-1.37. Deterministic per world seed.
+  - The player, rivals, previews and planner all price from the same seeded quote.
+  - The plan's scenario `fuelShocks` hook was dropped: no scenario needs it yet.
+- Fuel exposure: Finance has a Fuel card with today's quote, a 26-week trend, the bill at base and at +20%, share of route costs, and the biggest fuel bills. The route creator and inspector show "FUEL $X/wk at $Y/gal · +20% fuel: $Z/wk". No future price appears anywhere.
+- Rival fuel review: when the 4-week average price is at least 15% above the 26-week average, every active rival brings its monthly review forward once (91-day cooldown, no dividend), and cuts read "as fuel climbs".
+  - Shocks land in 1973, 1979-80, 2008 and 2021-22 for every seed.
+  - A shock day produces about 280 world news items, against 12-60 in a normal week. The Competitors list filters to nearby markets, so this was left as is.
+  - Test: rivals/fuelShock.test.ts.
+- Company value (sim finance/valuation.ts): an estimate on the 1st of each month, stored in `state.valuations` (36 kept; absent in older saves).
+  - Earnings: trailing year with overdraft interest added back, and owned aircraft charged their lease-equivalent.
+  - Fuel adjustment: half of today's price gap to the trailing average (ASSUMPTION).
+  - Value: 6x earnings (ASSUMPTION), plus fleet at resale value, deposits and cash. Debt counts once, as negative cash. A weak airline is floored at its fleet less 10% disposal costs.
+  - The bridge (operations, fuel, fleet, floor, cash) sums exactly. No share price.
+  - Tests: the proposal's worked example ($200M, -$40M from fuel), owned vs leased within 25% of the price paid, save/reload, bands that contain the model figure.
+- UI: Finance has a "Company value" card with the parts and a waterfall of the month's change. Competitors > Airlines has value range, margin band and cash band columns.
+  - Rival figures are estimates "now", not dated filings.
+  - The copy no longer says rival finances are hidden.
+  - Airline type moved under the name, and Outstations shows only when some airline has one.
+- Probe, 2015 LAX: the player is worth $240-350M in year one on $150M cash. World-field rivals with 30-45 aircraft are worth $0.6-2.3B at 2015 margins of 5-15%. Healthy, or rich: check against a 1979 start once task #19 lands.
+- Next from the proposal: an M&A pilot priced on this valuation (one engine for both directions), the inbox and goal panel, then hedging.
+- Gate: desktop 25, data 87, sim 602, app 376; build OK; e2e 64/64 in both looks (new checks: fuel, company value). Artifact republished.
+
+## claude/nifty-pasteur-xev7d3: deep dive on 8d01b88, batch 1 fixes and rival decision cycle (12 Dec 2026)
+- Capacity forecast (the Chicago bug): category and hub pools counted members' hours on non-category routes only from flown reports, so on day zero of Open skies the Narrowbody pool showed 66.5 h free and ORD-BOS at 12/wk silently cut ATL 3>0, DTW 3>1, PHL 3>2. Pools now count each route's planned share (sim `plannedShareHours`); the flown figure stays separate. 12/wk Boston is now capped at 7/wk. Test: planner/chicago.test.ts.
+- Displacement: route previews list the routes a change cuts (`displaced`). The creator and inspector show "Cuts ORD-ATL 3>0 · ..." with the company effect and a "Protect them" action (`protectedFrequency`: highest frequency that cuts nothing); the button reads "Open and cut flights" / "Apply and cut flights". New e2e check on the Open skies case.
+- Labels: Fleet columns "Planned / available h/wk" and "Unplanned h/wk" with a flown figure; a negative free value reads "short N" on Fleet, Hub Board and the creator gauge. Continue on the start screen keeps its accent fill in the hall look (was 1.13:1; now about 5.3:1 light, 9:1 dark, both looks). Loyalty comparison: "Operating, next 30 days" and "Card cash, illustrative" groups, signing and per-cardholder payments split. Inspector chart no longer dates 1 Jan 1979 as 1978. Rivals list: "Not flying yet" / "Starting, aircraft due Mon YYYY" instead of "Operating" for airlines with no routes.
+- Idle rival field, root causes (not economics): (1) the rival step counted weeks from 2015 (`day / 7`), so before 2015 every `week > 0` guard failed and no airline in a 1970 or 1979 start ever made a decision, and no startups appeared; weeks now count from the field's origin. (2) `sizingDemand` used undated 2015 demand, so 1979 rivals planned their maximum frequency and flew at 38% load; it now uses the dated base with growth, and entries and seeding also try a middle frequency. Open skies medium: 7 of 50 airlines flying at start -> 30, 45 of 49 by 1982 (432 routes, about 2015's growth rate); hard 13 -> 56, then 62 of 65. The few still idle are legacy carriers on thin 1979 markets (India, West Africa, inland South America): that is task #19 and needs sourced era fares. Test: rivals/earlyField.test.ts (mutation-checked).
+- Reactive reviews: a player cut of 25% or more in a market, or an exit, brings forward one rival review within the week (incumbent adds about half the removed seats or orders aircraft; else an airline based at either end considers entry). News names the cause and always reaches the player. 91-day cooldown per airline and market (`reactedUntil`), separate from price-war memory. Save/reload mid-run continues identically. Test: rivals/reactive.test.ts.
+- Not done, on purpose: ranking entries by profit per block hour. Rivals lease or order aircraft freely, so their scarce resources are cash and entry slots; ranking by hours would favour tiny routes. A future-entrant field was not needed once the decision cycle ran: the idle few show as "Not flying yet".
+- Balance note: the 2015 passive-start means are unchanged (easy 10.3 -> 11.8%, medium 4.7 -> 5.9%, hard -0.4 -> -0.3%), but one hard seed's cash fell to 0.80x; hard's per-seed floor is now 0.75x.
+- Deferred features from the brief: goal panel, inbox, layout pass, fuel index, company value, M&A, planning session, fleet succession, expansion shortlist, commercial strategies, short scenarios.
+- Gate: desktop 25, data 87, sim 580, app 376; build OK; e2e 60/60 in both looks.
+
+## claude/nifty-pasteur-xev7d3: loyalty readable (playtest brief on e9955db, 12 Dec 2026)
+- Loyalty comparison on the Service page: None / Miles / Miles + elite tiers as columns, on today's fleet, fares and rivals at full effect (sim `previewAmenities`, the same cost lines the daily step books). Rows: cost over 30 days, passengers a week, an example route, profit over the next 30 days, card money in year one (sim `cardYearEstimate`: all three deals at a typical bid, signing included), and what a switch does. A tier switch never moves cash. Closing is blocked while a deal runs.
+- Co-brand cards: each offer shows its term end and low/base/high totals (sim `cardDealForecast`, market x 0.7/1/1.3). "Review" opens the terms with the early-exit rule before Sign. A running deal keeps its signed terms on screen (bank, signing date, payment, rate, end). "End deal" confirms and shows the repayment.
+- Exploit closed: ending a deal repays the unserved share of the signing payment (`earlyExitRepayment`). Ten sign/end loops used to mint $21M.
+- 30-day ledger (sim `AmenityState.ledger`, `ledgerTotals`): costs by line, card payments, Wi-Fi sales, signing payments and repayments, cardholders with the change. The game counts cardholders only; programme members are not modelled, and the page says so.
+- Finance: a "Service & loyalty" cost column (these costs used to sit in "Fleet & corporate"). Revenue splits into "Tickets" and "Card & Wi-Fi". Signing payments are cash, not revenue. The indirect-cost line now scales with ticket revenue only (card income was inflating it).
+- Tests: sim loyalty.test.ts (11: clawback loops, pro-rata, ledger reconciles to lastCostUsd, forecast closed form, preview = model difference, a full agreement from signing through save/load, downgrade, expiry and renewal); app helpers (preview cost matches the next day's booked cost to 1%), finance; e2e "service and loyalty" now drives the comparison and the review step.
+- Balance finding (not changed): on a 4-route, 8-aircraft start, Miles alone costs $2.6M over 180 days and elite $4.3M. With all three cards it is ahead only on the signing money (+$1.7M at LAX, -$0.3M at LHR). The flat $6-10K/day programme cost does not scale with airline size; scaling it with fleet or passengers is the obvious fix and needs an owner call.
+- P1 fleet hours: hub and category hour pools now count hours the type's aircraft actually flew (sim `flownBlockHours`, `hubFlownHours`), including hours on routes outside the pool, so a substituted ATR shows under the ATR. The hub board labels both figures: "X flown · Y committed / Z h, F free".
+- P1 forecasts: the first-week briefing now splits its result into "Routes +$X · company costs -$Y", which sum to the company figure. Its weakest route uses the same report the inspector shows (`routeReports` or the live model's prelim figure), labelled "a week at today's rate".
+- P2: in the regulated era a full route advises frequency or a bigger aircraft, not a fare rise. Sandbox: the pill reads "Route draft"; a hub or outstation is labelled "separate purchase" before the click and in the confirmation. The e2e test checks that Back leaves cash unchanged and that paying charges exactly the disclosed sum.
+- P2 tutorial step 9: could not reproduce on this build. One Finance click opens Finance, closes the drawer and advances to step 10 in both looks, at 1440x900, 1280x720, 1024x768 and 1024x640, with the clock paused or running, on a replay, and after Continue. `setView` has cleared the drawer since fd44836, which is older than e9955db. New e2e test "tutorial step 9" covers the drawer-open path (light) and the closed-by-hand path (dark), and it fails if `setView` stops clearing the drawer. If a tester sees it again, the exact click path is needed.
+- Gate: desktop 25, data 87, sim 570, app 375; build OK; e2e 58/58 in both looks.
+
+## claude/nifty-pasteur-xev7d3: owner batch of 12 Dec (categories, map start, amenities, scenarios, rivals, fonts)
+- Fonts: one type system (hub-board fonts) in both looks, form controls and map labels.
+- Rivals: airlines on every continent in every start year (South America and Africa were empty).
+- Categories by default: new games start with size-class categories; every order goes into a category (no "None"; "+ New category"); the route creator's "Fly with" defaults to the type's category.
+- Start screen: pick the home airport on a world map with continent zoom; the nearest dot to the click wins (London dots overlap). The list stays for keyboard use.
+- Scenarios: each has a fictional airline name and a realistic brief.
+- Service & loyalty page (Alt+[): catering, IFE, Wi-Fi, hub lounges, loyalty programme, co-brand cards with fictional banks. See docs/design/policies-clock-scenarios.md, "Owner answers". Amenity quality feeds the demand model; costs and card income go into daily finance.
+- Known gaps: rivals have no amenities; Offers-panel purchases of an uncovered type are not forced into a category; starting routes stay on their own type; the Categories panel still has a block-text hint.
+- Gate: desktop 25, data 87, sim 558, app 371; build OK; e2e 56/56 in both skins. Artifact republished.
+
+## claude/nifty-pasteur-xev7d3: Scenarios page and design note (12 Dec 2026)
+- docs/design/policies-clock-scenarios.md: amenities (catering, IFE, Wi-Fi, lounges) as company policy; ways to cool the clock (route ramp-up recommended; auto-slow on events conflicts with the owner's earlier "never slow for deliveries" request); a Scenarios page and history-inspired airlines (needs a decision on real names and a sourced data lane). Open questions for the owner at the end.
+- Scenarios page (start screen, Scenarios): six starts from 1970 to 2018 (scenarios/catalog.ts), picture cards, and the chosen one's brief and goal. The goal is checked and shown at the campaign review. The scenario id is kept in saves (bridge extras). No new data: every start is an existing year, hub and difficulty.
+- Tests: catalog (each start valid, picture in service that year, starts and runs a week), goal checks, save round trip; e2e "scenarios page" in both themes.
+- Text audit (4-5 sentence rule), measured in the browser on the hall skin: Orders 0 sentences (confirm step is one line: deposit, not refundable), Offers 0, Competitors 4, Cabin designer 2-4. No change needed; explanatory notes stay behind the (i) toggle.
+- Gate: desktop 25, data 87, sim 537, app 361; e2e 54/54 in both skins.
+
+## claude/nifty-pasteur-xev7d3: playtest follow-ups, part 2 (12 Dec 2026)
+- One profit basis: before the first daily report, the routes list, inspector and editor all show the live model's estimate, marked "prelim."; the editor's "now" figure and its delta come from the same two numbers. The editor's frequency chart is shape-only once a live preview exists.
+- Distress: the game pauses the day distress starts and again 14 days before bankruptcy.
+- New game: a fresh start clears selection and dialogs and fits the map to the new network; a "Your first week" briefing card (revenue, costs, profit, weakest route) follows. The start-year hint says the airport map is modern (older airports that shared a code, such as Stapleton DEN, show as today's).
+- Map shows one competitor at a time (the biggest by default), with "All competitors" in the picker.
+- Leases now always confirm, with the monthly bill, when it starts, and the last 30 days' earnings beside it.
+- Cabin editor shows profit per flight exactly, with a delta against the standard layout. Hub move dialog says a terminal changes fees only.
+- Sim, demand (choice.ts): recapture passes now weigh the outside option, and the no-travel option's fare term uses the same distance-scaled fare sensitivity as itineraries. Both bugs let an 85% fare policy walk long-haul economy to 5-7x the market (HND-SFO). Starting economies move under 10% (LAX -10% from Hawaii).
+- Sim, fare policy: the automatic controller no longer raises economy above 3x the benchmark fare (FARE_SOLVER_PARAMS.ceilingBenchmarkMultiple).
+- Sim, starting routes: the least-losing fallback for thin hubs compares every slot and avoids near-empty choices (GRU no longer puts a 777 on a 500 km hop).
+- Known: on Hard, rivals that cut a big market (HND-SFO) do not re-enter it, so a fare policy still earns well above passive play there (2-year probe, policy vs passive: Hard HND 174-442M vs 41-80M; Medium within about 1.5x). Rival re-entry into high-yield markets is the next sim item.
+- Gate: desktop 25, data 87, sim 537, app 351; e2e 52/52 in both skins.
+
+## claude/nifty-pasteur-xev7d3: rendered aircraft side views (12 Dec 2026)
+- 125 photoreal white-tail side views from the owner's zip replace the generated SVGs: `packages/app/public/aircraft/<typeId>.webp` (trimmed to the alpha box, 800 px wide, WebP q88, ~3 MB total). `aircraft/images.ts` points at `.webp`; the test checks every type has a valid WebP under 120 KB. Source note in `packages/data/SOURCES.md`.
+- `scripts/sideviews/render.mjs` now refuses to run without `--out`, so it cannot overwrite the renders.
+- Images fill their frame (not to common scale); tiles use object-fit contain. Soft drop shadow in `aircraft/picker.css`, both themes.
+- Possible re-render nits for the image author: Concorde (no nose droop/delta read), 747-8 (hump looks flat), Trident (reads as a 727).
+- Checks: typecheck, test (25/87/533/342), build pass; e2e 52/52 in hall and classic. Fleet and picker screenshots reviewed in light and dark.
+- Playtest report (`d296682` build, 64/100) triaged in chat; see "Playtest follow-ups" when started.
+
+## claude/nifty-pasteur-xev7d3: blue light look, route creator rebuilt, Orders as graphics, flat buttons (12 Dec 2026)
+- Owner feedback: no yellow with black; light mode with the classic blue; still far too much text, never a text block, show information as graphics; Orders and the route creator singled out; the route creator redone; buttons looked dated (glossy).
+- Hall skin now uses the classic blue palette from `theme.css` (no own palette); signs are blue, flap tiles navy, the Routes board and time controls follow the theme. Default theme is light for new players (`store.ts`, `index.html`); a saved choice still wins.
+- Route creator (`routes/RouteCreator.tsx`, new `routes/creatorParts.tsx`, sandbox block in `routes/routes.css`), both skins: market strip (route arc with distance, passengers/wk, segment bar, rival tags), plan column (aircraft, frequency with a Best star, block-hours gauge, hub callout, clickable profit-by-frequency chart), result column (profit, load and share rings, status chips, colour-coded fare boxes with market fills, Options for target load and category). Explanations moved to tooltips. Airport field Filter/Pick on map are icon buttons (same accessible names). Hub callout trimmed to one line plus buttons ($10M/$50M).
+- Orders (`views/OrdersView.tsx`, `shell.css`): financing cards are split bars (20/80, 10% + monthly ticks); the eight-line quote is one price line and a cash bar (deposit now, at delivery, already owed, room left) with a legend; details in tooltips.
+- Buttons (`ui/buttons.css`): no gloss; solid face, hairline shadow, lift on hover, scale(.97) on press. Hall signs flat too.
+- Checks: typecheck, test (25/87/533/342), build pass; e2e 52/52 in hall and classic, both themes. Screenshots reviewed: creator at 1440x900 and 1280x720 (light, dark, classic), Orders light.
+- Next: Competitors and Cabin designer text pass.
+
+## claude/nifty-pasteur-xev7d3: departure-hall look (concept C), the new default (12 Dec 2026)
+- Owner decision: concept C (Departure hall) is the general theming; keep the classic look alive. Settings > Look switches "Departure hall" / "Classic" (store `skin`, key `arg-skin`, URL `?skin=hall|classic`; `document.documentElement.dataset.skin`). Hall is the default.
+- All hall styling is in `app/src/skins/hall.css`, every rule scoped to `:root[data-skin="hall"]`; the classic sheets are unchanged. Small hall-only markup: split-flap readouts (`ui/Flap.tsx`) for date, cash and 30-day profit in the top bar; HOLD / ON TIME status in the time pill; ten-lamp load gauge on Routes; aircraft drawing in each Fleet type row; one-word sign labels (`views.ts` `short`).
+- Layout in hall: the left rail becomes a band of yellow wayfinding signs under the top bar (current view black with yellow text; Settings at the far right; icon-only below 900 px). Routes is a dark departures board. Signs, flap tiles, the board and the time pill stay dark/yellow in both themes; the hall around them follows light or dark.
+- Text budget (lane 3 rule) in hall: page intros, setting descriptions, footnotes, the categories explainer, Hubs/Fare policy/Hub board intros and achievement descriptions are hidden; the (i) button in the top bar shows them (`explain`, not persisted). Warnings, statuses, empty states and decisions always show. Not yet audited view by view against the 4-5 sentence limit: Orders financing cards, Competitors notes, Cabin designer.
+- Fonts bundled (offline, Steam): @fontsource Inter 400/600/700/800 and JetBrains Mono 600/700, latin subset, OFL-1.1.
+- e2e: `--skin hall|classic` (default hall); date read via textContent (flap tiles), view-text checks case-insensitive (hall headings are uppercase). 52/52 in both skins, both themes. typecheck, test, build pass.
+- Aircraft drawings: the owner has another model redoing all 125; it will arrive as a zip to unpack into `app/public/aircraft/<id>.svg` (same ids, side view, nose left, transparent, common scale). An unfinished 737 nose/cockpit/nacelle pass from this session was set aside uncommitted. Do not run `pnpm sideviews` once the new art lands: it overwrites those files.
+
+## claude/nifty-pasteur-xev7d3: button depth, press animation, click sound (lane 1 of the UI overhaul; 12 Dec 2026)
+- Owner decisions (12 Dec 2026): no Thingiverse or other third-party 3D models (licences, print meshes, Steam port); the side-view drawings stay the aircraft art. UI overhaul runs as three lanes: 1 buttons and sound (this), 2 drawings in Fleet and Routes plus airline tail colours, 3 text reduction.
+- Lane 3 rule from the owner: at most 4 to 5 sentences of text on screen in total at any time, outside the tutorial (which may be text heavy). Part of the game is the player exploring features. Labels and numbers are not sentences.
+- `app/src/ui/buttons.css` (imported last): raised buttons get a sheen, lit top edge, shaded base and short drop shadow, and sink 1 px with an inset shadow when pressed; toggled-on buttons (aria-pressed, .on) sit pressed in; flat buttons (segment cells, speed cells, toolbar, tabs, row and link buttons; one explicit list) get no depth and a tint when pressed. Raised rules use `:where()` (no specificity) so component rules still win; global and primary button fills moved from `background` to `background-color` so the sheen survives. Dark theme depth relies on light (lit edge) more than shadow. Reduced motion: no movement.
+- `app/src/ui/clickSound.ts`: click synthesized with Web Audio (no audio asset or licence), on pointerdown and Enter/Space on buttons and role=button/switch/tab/option; toggles pitch up when switching on and down when off; 45 ms throttle; skipped while the tab is hidden; `data-sound="off"` silences a subtree. Settings: "Click sound" switch and volume (store `soundOn`, `soundVolume`, keys `arg-sound`, `arg-volume`; default on, 60). Offline render: 25 ms, peak about -18 dBFS at 60 and -12 dBFS at 100, no clipping. Tests: `ui/clickSound.test.ts` (3).
+- Checked in Chromium (Playwright), dark and light, 1440x900: every view (Planner is flagged off) has no transparent button with a shadow; press transform and inset shadow present; one click per press; mute silences and persists; no console errors. typecheck, test (987) and build pass; e2e 52/52.
+- UI concepts for comparison (owner request): design canvas "Air Route Game: UI concepts" (claude.ai artifact, private to the owner): A Flight deck, B Ops desk, C Departure hall.
+
 ## lane/aircraft-sideviews (original side-view drawings replace the tile photos; 25 Nov 2026)
 - Every aircraft type (125) now has an original white-tail side-view drawing in `app/public/aircraft/<id>.svg`, generated by `pnpm --filter @arg/app sideviews` from family specs in `app/scripts/sideviews/fleet/*.mjs` (builder `jet.mjs`, primitives `lib.mjs`). Shading is contour-following (SVG blur filters), with smooth Catmull-Rom outlines, wing undersides, gear bays, flap-track fairings, winglet styles (blended, split, sharklet, fence, canted, raked, A350), trijet tail engines (S-duct and straight-through), high-wing props/pods, Caravelle triangular windows, A350 window mask and 747 hump.
 - The 120 Wikimedia photos, `images.json` and the Settings photo credits are removed; `aircraft/images.ts` now serves the drawings listed in `aircraft/drawings.json` (written by the generator). Tiles use `img.ap-drawing` (object-fit: contain); the old `SideView` silhouette remains the fallback for a type without a drawing. e2e selector updated (e2e not run).

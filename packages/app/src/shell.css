@@ -15,7 +15,7 @@ button:focus-visible, [role="option"]:focus-visible { outline-offset: 1px; }
 .skip { position: absolute; left: -999px; }
 
 /* Top bar */
-.topbar { grid-column: 1 / -1; grid-row: 1; display: flex; align-items: center; gap: 1.25rem; padding: 0 .9rem; background: var(--panel); border-bottom: 1px solid var(--line); z-index: 30; min-width: 0; }
+.topbar { grid-column: 1 / -1; grid-row: 1; display: flex; align-items: center; gap: 1.25rem; padding: 0 .9rem; background: var(--panel); border-bottom: 1px solid var(--line); z-index: 35; min-width: 0; } /* above the toolbar (30) so the Game menu drops over it */
 .brand { display: flex; align-items: center; gap: .6rem; white-space: nowrap; font-size: .95rem; min-width: 0; flex: 0 1 auto; }
 .brand-name { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .brand .chip { flex: none; }
@@ -33,7 +33,7 @@ button:focus-visible, [role="option"]:focus-visible { outline-offset: 1px; }
 .speed > button:hover { background: var(--line); }
 .speed > button[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
 .icon-btn { width: 2rem; height: 2rem; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
-.pill-btn { display: inline-flex; align-items: center; gap: .35rem; height: 2rem; border-radius: 999px; font-weight: 650; border-color: var(--sev-warn); color: var(--text); }
+.pill-btn { display: inline-flex; align-items: center; gap: .35rem; height: 2rem; border-radius: 999px; font-weight: 650; border-color: var(--line); color: var(--text); }
 
 /* Toolbar */
 .toolbar { grid-column: 1; grid-row: 3; display: flex; flex-direction: column; gap: .25rem; padding: .5rem .35rem; background: var(--panel); border-right: 1px solid var(--line); z-index: 30; }
@@ -42,8 +42,12 @@ button:focus-visible, [role="option"]:focus-visible { outline-offset: 1px; }
 .tool-btn[aria-current="page"] { background: var(--panel-2); color: var(--accent); border-color: var(--line); box-shadow: inset 3px 0 0 var(--accent); }
 
 /* Views */
-.view { position: absolute; inset: 0; z-index: 10; overflow: auto; background: var(--bg); }
-.page { padding: 1.4rem 1.6rem calc(var(--pill-clear) + 1rem); max-width: 1100px; margin: 0 auto; }
+/* A page stops above a reserved band for the floating time pill, so the pill never covers a figure mid-scroll; the band (the view's own
+ * offset shadow, in the page colour) hides the map behind it. */
+.view { --pill-clear: .6rem; position: absolute; inset: 0 0 var(--pill-band) 0; z-index: 10; overflow: auto; background: var(--bg); border-bottom: 1px solid var(--line); box-shadow: 0 var(--pill-band) 0 var(--bg); }
+.view::after { content: ""; display: block; height: 1rem; }
+:root { --pill-band: 4.6rem; }
+.page { padding: 1.4rem 1.6rem calc(var(--pill-clear) + 1rem); max-width: 1200px; margin: 0 auto; }
 .page.narrow { max-width: 760px; }
 .page-head h1 { margin: 0 0 .2rem; font-size: 1.4rem; }
 .page-head p { margin: 0 0 1.1rem; color: var(--text-dim); font-size: .88rem; }
@@ -233,7 +237,7 @@ kbd { font: inherit; font-size: .74rem; padding: .08rem .4rem; border: 1px solid
 .gameover-card p { margin: 0; color: var(--text-dim); font-size: .9rem; line-height: 1.4; }
 .gameover-card dl.mini { font-size: .9rem; row-gap: .35rem; }
 .gameover-actions { display: flex; gap: .6rem; flex-wrap: wrap; margin-top: .3rem; }
-.gameover-actions .primary { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+.gameover-actions .primary { background-color: var(--accent); color: var(--bg); border-color: var(--accent); }
 
 /* Credit line (Finance view) */
 .credit-bar { height: .7rem; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); overflow: hidden; margin: .5rem 0 .2rem; }
@@ -259,7 +263,7 @@ kbd { font: inherit; font-size: .74rem; padding: .08rem .4rem; border: 1px solid
 .dispose-dialog .dialog-foot { display: flex; gap: .6rem; justify-content: space-between; align-items: center; padding: .8rem 1rem; border-top: 1px solid var(--line); flex-wrap: wrap; }
 .dispose-totals { margin: 0; }
 .fleet-dispose { display: flex; gap: .4rem; }
-.order-confirm { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; padding: .6rem .8rem; border: 1px solid var(--sev-warn); border-radius: 10px; background: var(--panel-2); }
+.order-confirm { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; padding: .6rem .8rem; border: 1px solid var(--accent); border-radius: 10px; background: var(--panel-2); }
 .order-confirm p { margin: 0; flex: 1 1 18rem; font-size: .9rem; }
 .credits { margin-top: 1rem; padding: .7rem 1rem; font-size: .82rem; } .credits summary { cursor: pointer; } .credits ul { margin: .4rem 0 0; padding-left: 1.1rem; max-height: 18rem; overflow: auto; color: var(--text-dim); } .credits a { color: var(--accent); }
 
@@ -290,3 +294,94 @@ kbd { font: inherit; font-size: .74rem; padding: .08rem .4rem; border: 1px solid
 .cat-chip input { margin: 0; }
 .fleet-hub-filter label + select + label { margin-left: .8rem; }
 .cat-new input { width: 100%; min-width: 0; box-sizing: border-box; }
+
+/* Orders: financing as split bars, the quote as one cash bar. Colours from theme.css variables only. */
+.fin-split { display: flex; gap: 2px; height: 1.15rem; border-radius: 4px; overflow: hidden; margin: .15rem 0; }
+.fin-split i { display: flex; align-items: center; justify-content: center; font-style: normal; font-size: .66rem; font-weight: 700; color: var(--text-dim); background: var(--line); white-space: nowrap; overflow: hidden; }
+.fin-split i.now { background: var(--accent); color: var(--panel); }
+.fin-split i.monthly { gap: 3px; padding: 0 4px; background: none; }
+.fin-split i.monthly u { flex: 1; height: 70%; background: var(--line); border-radius: 1px; }
+.fin-card .fin-amt b { font-size: 1.05rem; }
+.order-quote { grid-column: 1 / -1; max-width: 44rem; display: grid; gap: .45rem; }
+.oq-price { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+.oq-tag { font-size: .78rem; font-weight: 600; padding: .1rem .5rem; border: 1px solid var(--line); border-radius: 999px; color: var(--text-dim); }
+.oq-tag.pos { color: var(--pos); border-color: currentColor; }
+.oq-arrow { color: var(--text-dim); }
+.oq-net b { font-size: 1.2rem; }
+.oq-net { color: var(--text-dim); font-size: .82rem; }
+.oq-bar { display: flex; gap: 2px; height: .8rem; border-radius: 999px; overflow: hidden; background: var(--line); }
+.oq-bar span, .oq-legend i { background: var(--line); }
+.oq-bar .now, .oq-legend i.now { background: var(--accent); }
+.oq-bar .later, .oq-legend i.later { background: color-mix(in srgb, var(--accent) 45%, var(--panel)); }
+.oq-bar .owed, .oq-legend i.owed { background: var(--text-dim); }
+.oq-bar .left, .oq-legend i.left { background: color-mix(in srgb, var(--pos) 55%, var(--panel)); }
+.oq-bar .neg, .oq-legend i.neg { background: var(--neg); }
+.oq-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .2rem 1.1rem; font-size: .76rem; color: var(--text-dim); }
+.oq-legend i { display: inline-block; width: .6rem; height: .6rem; border-radius: 2px; margin-right: .35rem; }
+.oq-legend b { color: var(--text); font-variant-numeric: tabular-nums; margin-left: .2rem; }
+.oq-legend b.neg { color: var(--neg); }
+.order-form .cabin-head-row { display: flex; gap: .4rem; align-items: center; flex-wrap: nowrap; }
+.order-form .cabin-head-row select { flex: 1; min-width: 0; }
+.order-form .cabin-head-row button { flex: none; width: 2.2rem; padding: .35rem 0; }
+
+/* First-run briefing (shell/BriefingCard.tsx): bottom centre of the map like the tutorial coach card, theme colours only. */
+.briefing {
+  position: absolute; z-index: 45; left: 50%; bottom: 5rem; transform: translateX(-50%);
+  width: min(26rem, calc(100% - 2rem)); background: var(--panel); color: var(--text);
+  border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: 10px; box-shadow: var(--shadow);
+  padding: .75rem 1rem .85rem; display: flex; flex-direction: column; gap: .45rem; font-size: .88rem;
+}
+.briefing h2 { margin: 0; font-size: 1.05rem; }
+.briefing p { margin: 0; line-height: 1.4; }
+.briefing .hint { color: var(--text-dim); font-size: .82rem; }
+.briefing-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; margin: 0; }
+.briefing-tiles > div { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: .35rem .55rem; }
+.briefing-tiles dt { font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: var(--text-dim); }
+.briefing-tiles dd { margin: .1rem 0 0; font-size: 1.05rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.briefing .pos { color: var(--pos); }
+.briefing .neg { color: var(--neg); }
+.briefing-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+@media (max-width: 720px) { .briefing { bottom: 4.8rem; } }
+
+/* Finance: fuel card */
+.fuel-top { display: grid; grid-template-columns: minmax(14rem, 1fr) 2fr; gap: 1.2rem; align-items: center; }
+@media (max-width: 760px) { .fuel-top { grid-template-columns: 1fr; } }
+.fuel-spark { margin: 0; }
+.fuel-spark .chart { max-height: 72px; }
+.fuel-spark figcaption { font-size: .85rem; color: var(--text-dim); margin-top: .25rem; }
+.fuel-spark figcaption b { color: var(--text); font-variant-numeric: tabular-nums; }
+.chart .fuel-dot { fill: var(--accent); }
+.fuel-cases { margin: 0; }
+.fuel-h { font-size: .8rem; text-transform: uppercase; letter-spacing: .07em; color: var(--text-dim); margin: 1rem 0 .4rem; }
+.fuel-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: .3rem; font-size: .85rem; }
+.fuel-bars li { display: grid; grid-template-columns: 6.5rem 1fr 6rem; gap: .6rem; align-items: center; }
+.fuel-bars .name { font-variant-numeric: tabular-nums; }
+.fuel-bars .bar { height: .6rem; border-radius: 999px; background: var(--panel-2); overflow: hidden; }
+.fuel-bars .bar > span { display: block; height: 100%; background: var(--accent); }
+.fuel-bars .v { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Company value (FinanceView CompanyValuePanel): headline figure, parts, and the month's bridge as a waterfall. */
+.value-top { display: grid; grid-template-columns: minmax(12rem, 1fr) 2fr; gap: 1rem; align-items: start; }
+.value-hero { display: grid; gap: .15rem; }
+.value-hero b { font-size: 1.6rem; font-variant-numeric: tabular-nums; }
+.value-bridge { list-style: none; margin: 0; padding: 0; display: grid; gap: .3rem; font-size: .85rem; }
+.value-bridge li { display: grid; grid-template-columns: 6.5rem 1fr 6.5rem; gap: .6rem; align-items: center; }
+.value-bridge .track { position: relative; height: .75rem; background: var(--panel-2); border-radius: 4px; }
+.value-bridge .track > span { position: absolute; top: 0; bottom: 0; border-radius: 4px; }
+.value-bridge .track > .total { background: var(--text-dim); }
+.value-bridge .track > .up { background: var(--pos); }
+.value-bridge .track > .down { background: var(--neg); }
+.value-bridge .v { text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 720px) { .value-top { grid-template-columns: 1fr; } }
+/* The value formula as a strip of tiles: earnings x multiple + aircraft + cash = value. */
+.value-formula { list-style: none; margin: .7rem 0 .4rem; padding: 0; display: flex; flex-wrap: wrap; align-items: stretch; gap: .35rem; }
+.value-formula li { display: flex; align-items: center; gap: .35rem; }
+.value-formula .op { font-size: 1rem; color: var(--text-dim); min-width: 1rem; text-align: center; white-space: nowrap; }
+.value-formula .tile { display: grid; gap: .1rem; min-width: 8.5rem; max-width: 13rem; padding: .4rem .6rem; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); }
+.value-formula .lbl { font-size: .74rem; color: var(--text-dim); }
+.value-formula b { font-size: 1rem; font-variant-numeric: tabular-nums; }
+.value-formula small { font-size: .72rem; color: var(--text-dim); line-height: 1.25; }
+.value-formula .total .tile { border-color: var(--accent); }
+.rv-value-note { margin: 0; padding: .55rem .75rem .2rem; font-size: .8rem; }
+.rv-type { display: block; font-size: .78rem; font-weight: 400; }
+.data tr.rv-you > * { background: var(--panel-2); } .data tr.rv-you > th { box-shadow: inset 3px 0 0 var(--accent); }

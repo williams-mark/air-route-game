@@ -12,7 +12,7 @@ import { FARE_POLICY_LIMITS } from "./route/farePolicy";
 import { baseSlotFeeUsd, playerSlotsAt, rivalSlotsAt, backgroundSlots, routeSlots, terminalsOf, weeklySlotsTotal } from "./route/congestion";
 import { defaultLayout, validateLayout } from "./fleet/layout";
 import { initialMeta } from "./fleet/maintenance";
-import { FINANCING_PARAMS } from "./fleet/lifecycle";
+import { deliveryBalanceUsd, FINANCING_PARAMS } from "./fleet/lifecycle";
 import { deliveredCollateralUsd, depositRefusal, isBankrupt, orderFundingRefusal, type ScheduledBalance } from "./finance/credit";
 import { typeCanServe } from "./fleet/scheduler";
 import { disposalQuote, withoutAircraft } from "./fleet/disposal";
@@ -26,7 +26,9 @@ import { applyRefit, type CabinCommand, type RefitResult } from "./cabin/refit";
 import { DEFAULT_SERVICE_LEVEL, SERVICE_LEVEL_NAME, SERVICE_LEVELS } from "./cabin/experience";
 import { CLASS_NAME } from "./cabin/rules";
 import { applyPlannerCommand, type PlannerOk } from "./planner/commands";
+import { applyAmenityCommand, type AmenityCommand, type AmenityResult } from "./amenities/amenities";
 import type { PlannerCommand } from "./planner/types";
+import { acceptDeal, counterDeal, declineDeal, proposeDeal, routeFloor, setIntegrationItem, type Deal, type DealBrand, type DealCommitment, type DealOutcome } from "./deals";
 import { continueEndless } from "./campaign/campaign";
 
 // ---------------------------------------------------------------------------
@@ -100,7 +102,11 @@ export type CommandErrorCode =
   | "unknown_category"
   | "invalid_category"
   | "already_outstation"
-  | "outstation_full";
+  | "outstation_full"
+  | "invalid_amenity"
+  | "deal_refused"
+  | "no_deal"
+  | "route_committed";
 
 export interface CommandError {
   ok: false;
@@ -159,12 +165,27 @@ export type CampaignCommand = { kind: "continueEndless" };
 /** Open a route flown by an aircraft category (planner/categories.ts) instead of one type. `route.typeId` is the planning type. */
 export type CategoryRouteCommand = { kind: "openCategoryRoute"; route: Omit<Route, "id">; categoryId: Id };
 
-export type AnyCommand = Command | OfferCommand | CabinCommand | PlannerCommand | HubCommand | FinanceCommand | CampaignCommand | CategoryRouteCommand;
+/**
+ * Takeover talks (deals/). Sim-owned like the planner commands, so contracts stay unchanged. Inbound offers come from rivals in
+ * stepDay; `proposeDeal` opens talks to buy a rival. `counterDeal` is allowed once per deal.
+ */
+export type DealCommand =
+  | { kind: "proposeDeal"; rivalId: Id; priceUsd: number }
+  | { kind: "counterDeal"; priceUsd: number; transitionUsd?: number; commitment?: DealCommitment }
+  | { kind: "acceptDeal"; brand: DealBrand }
+  | { kind: "declineDeal" }
+  /** Tick an item of the integration checklist after closing. */
+  | { kind: "setIntegrationItem"; item: string; done: boolean };
+
+export type AnyCommand = Command | OfferCommand | CabinCommand | PlannerCommand | HubCommand | FinanceCommand | CampaignCommand | CategoryRouteCommand | AmenityCommand | DealCommand;
 type OfferOk = Exclude<OfferResult, CommandError>;
 type FullResultMap = CommandResultMap & { acceptOffer: Extract<OfferOk, { kind: "acceptOffer" }>; dismissOffer: Extract<OfferOk, { kind: "dismissOffer" }>; refitAircraft: Extract<RefitResult, { ok: true }> }
   & { [K in PlannerCommand["kind"]]: Extract<PlannerOk, { kind: K }> }
   & { continueEndless: { ok: true; kind: "continueEndless" } }
-  & { openCategoryRoute: { ok: true; kind: "openCategoryRoute"; routeId: Id; route: Route; categoryId: Id; warnings: string[] } };
+  & { [K in Exclude<DealCommand["kind"], "setIntegrationItem">]: { ok: true; kind: K; deal: Deal; reply: string } }
+  & { setIntegrationItem: { ok: true; kind: "setIntegrationItem" } }
+  & { openCategoryRoute: { ok: true; kind: "openCategoryRoute"; routeId: Id; route: Route; categoryId: Id; warnings: string[] } }
+  & { [K in AmenityCommand["kind"]]: Extract<AmenityResult, { ok: true }> & { kind: K } };
 export type CommandResult<K extends AnyCommand["kind"] = AnyCommand["kind"]> = FullResultMap[K] | CommandError;
 export type ResultOf<C extends AnyCommand> = CommandResult<C["kind"]>;
 
@@ -233,7 +254,12 @@ export function routeFeasibilityError(a: Airport, b: Airport, type: AircraftType
   return null;
 }
 
-function validateRoute(state: SimState, spec: RouteSpec, selfId: Id | null, checkFleet: boolean, categoryId?: Id): Validated | CommandError {
+/**
+ * `unchanged` marks an edit to an existing route that keeps its pair and type and does not raise its frequency. Such an edit
+ * can only free capacity, so the feasibility, slot, block-hour and outstation checks are skipped: a route that is over its own
+ * type's hours (a merged route flown partly by inherited aircraft) must still accept a cut or a fare change.
+ */
+function validateRoute(state: SimState, spec: RouteSpec, selfId: Id | null, checkFleet: boolean, categoryId?: Id, unchanged = false): Validated | CommandError {
   const a = state.airports.find((x) => x.id === spec.origin);
   const b = state.airports.find((x) => x.id === spec.destination);
   if (!a) return fail("unknown_airport", `Unknown origin airport "${spec.origin}".`);
@@ -256,9 +282,10 @@ function validateRoute(state: SimState, spec: RouteSpec, selfId: Id | null, chec
   );
   if (dup) return fail("duplicate_route", `${a.id}-${b.id} is already flown (${dup.id}); update that route instead.`);
 
+  const dist = distanceKm(a, b);
+  if (unchanged) return { a, b, type, dist, warnings: [] };
   const blocked = routeFeasibilityError(a, b, type, state.world.day);
   if (blocked) return fail(blocked.code, blocked.message);
-  const dist = distanceKm(a, b);
   // Slots a week at both ends (not checked while the notional fleet can fly unowned types; same rule as block hours).
   if (!state.params.notionalFleet) {
     const need = routeSlots(spec);
@@ -461,7 +488,7 @@ function doCancelOrder(state: SimState, orderId: Id): { state: SimState; result:
   const keep = order.aircraftIds.filter((id) => !waiting.has(id));
   const perAircraftDeposit = order.depositUsd / order.count;
   const forfeited = perAircraftDeposit * gone.length;
-  const relieved = order.financing === "purchase" ? order.unitPriceUsd * (1 - FINANCING_PARAMS.purchaseDownFraction) * gone.length : 0;
+  const relieved = order.financing === "purchase" ? deliveryBalanceUsd(order) * gone.length : 0;
   const dropped = new Set(gone);
   const fleetMeta = { ...state.fleetMeta };
   for (const id of gone) delete fleetMeta[id];
@@ -543,6 +570,11 @@ export function applyCommand<C extends AnyCommand>(state: SimState, cmd: C): { s
   return out as { state: SimState; result: ResultOf<C> };
 }
 
+function dealResult(kind: Exclude<DealCommand["kind"], "setIntegrationItem">, out: { state: SimState; outcome: DealOutcome }): { state: SimState; result: CommandResult } {
+  if (!out.outcome.ok) return { state: out.state, result: fail(out.outcome.code, out.outcome.message) };
+  return { state: out.state, result: { ok: true, kind, deal: out.outcome.deal, reply: out.outcome.reply } as CommandResult };
+}
+
 function apply(state: SimState, cmd: AnyCommand): { state: SimState; result: CommandResult } {
   // A bankrupt airline accepts no commands: the game is over (start a new game or load a save).
   if (isBankrupt(state)) return { state, result: fail("bankrupt", "The airline is bankrupt. Load a save or start a new game.") };
@@ -601,10 +633,14 @@ function apply(state: SimState, cmd: AnyCommand): { state: SimState; result: Com
         return { state, result: fail("invalid_target_load_factor", `Target load factor must be between ${Math.round(min * 100)}% and ${Math.round(max * 100)}%.`) };
       }
       const merged: Route = { ...cur, ...(patch as Partial<Route>), id: cur.id };
+      const floor = routeFloor(state, cur.id);
+      if (floor && (merged.weeklyFrequency < floor.min || merged.origin !== cur.origin || merged.destination !== cur.destination)) {
+        return { state, result: fail("route_committed", `${cur.origin}-${cur.destination} is committed at ${floor.min} or more round trips a week until ${dayLabel(floor.untilDay)} under the takeover agreement.`) };
+      }
       if (target === null) delete merged.targetLoadFactor;
       else if (target !== undefined) merged.targetLoadFactor = target;
       const pairOrTypeChanged = merged.origin !== cur.origin || merged.destination !== cur.destination || merged.typeId !== cur.typeId;
-      const v = validateRoute(state, merged, cur.id, pairOrTypeChanged);
+      const v = validateRoute(state, merged, cur.id, pairOrTypeChanged, undefined, !pairOrTypeChanged && merged.weeklyFrequency <= cur.weeklyFrequency);
       if ("ok" in v) return { state, result: v };
       const next = pushEvents(
         { ...state, world: { ...state.world, routes: state.world.routes.map((r) => (r.id === cur.id ? merged : r)) } },
@@ -615,6 +651,8 @@ function apply(state: SimState, cmd: AnyCommand): { state: SimState; result: Com
     case "closeRoute": {
       const cur = state.world.routes.find((r) => r.id === cmd.id);
       if (!cur) return { state, result: fail("unknown_route", `No route with id "${cmd.id}".`) };
+      const floor = routeFloor(state, cur.id);
+      if (floor) return { state, result: fail("route_committed", `${cur.origin}-${cur.destination} is committed at ${floor.min} or more round trips a week until ${dayLabel(floor.untilDay)} under the takeover agreement.`) };
       const { [cur.id]: _gone, ...reports } = state.routeReports;
       const next = pushEvents(
         { ...state, world: { ...state.world, routes: state.world.routes.filter((r) => r.id !== cur.id) }, routeReports: reports },
@@ -672,6 +710,29 @@ function apply(state: SimState, cmd: AnyCommand): { state: SimState; result: Com
     }
     case "cancelOrder":
       return doCancelOrder(state, cmd.orderId);
+    case "setIfe":
+    case "setWifi":
+    case "setLounge":
+    case "setLoyalty":
+    case "signCardDeal":
+    case "endCardDeal": {
+      const r = applyAmenityCommand(state, cmd);
+      if (!r.result.ok) return { state, result: fail(r.result.error, r.result.message) };
+      return { state: r.notice ? pushEvents(r.state, [notice(r.state, r.notice)]) : r.state, result: r.result as CommandResult };
+    }
+    case "proposeDeal":
+      return dealResult("proposeDeal", proposeDeal(state, cmd.rivalId, cmd.priceUsd));
+    case "counterDeal":
+      return dealResult("counterDeal", counterDeal(state, cmd));
+    case "acceptDeal":
+      return dealResult("acceptDeal", acceptDeal(state, cmd.brand));
+    case "declineDeal":
+      return dealResult("declineDeal", declineDeal(state));
+    case "setIntegrationItem": {
+      const next = setIntegrationItem(state, cmd.item, cmd.done);
+      if (!next) return { state, result: fail("no_deal", "There is no integration checklist.") };
+      return { state: next, result: { ok: true, kind: "setIntegrationItem" } };
+    }
     case "continueEndless":
       return { state: continueEndless(state), result: { ok: true, kind: "continueEndless" } };
     case "sellAircraft":

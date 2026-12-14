@@ -30,6 +30,12 @@ describe("tutorial script", () => {
     expect(regulationBlock(t, { kind: "openRoute", route: { origin: "LAX", destination: "PHX" } })).toBeNull();
     expect(regulationBlock(t, { kind: "openRoute", route: { origin: "PHX", destination: "LAX" } })).toBeNull();
     expect(regulationBlock(t, { kind: "updateRoute" })).toBeNull();
+    expect(regulationBlock(t, { kind: "updateRoute", patch: { fares: { economy: 108 } } }, { economy: 108 })).toBeNull();
+    expect(regulationBlock(t, { kind: "updateRoute", patch: { fares: { economy: 250 } } }, { economy: 108 })).toMatch(/Fares are regulated/);
+    expect(regulationBlock(t, { kind: "setFarePolicy" })).toMatch(/Fares are regulated/);
+    expect(regulationBlock(t, { kind: "updateRoute", patch: { targetLoadFactor: 0.8 } })).toMatch(/Fares are regulated/);
+    expect(regulationBlock(t, { kind: "updateRoute", patch: { targetLoadFactor: null } })).toBeNull();
+    expect(regulationBlock({ ...t, deregulated: true }, { kind: "setFarePolicy" })).toBeNull();
     expect(regulationBlock(null, { kind: "openRoute", route: { origin: "LAX", destination: "SFO" } })).toBeNull();
     expect(regulationBlock({ ...t, deregulated: true }, { kind: "openRoute", route: { origin: "LAX", destination: "SFO" } })).toBeNull();
     expect(regulationBlock(finishTutorial(t), { kind: "openRoute", route: { origin: "LAX", destination: "SFO" } })).toBeNull();

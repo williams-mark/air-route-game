@@ -17,6 +17,8 @@ import { startCampaign } from "./campaign/campaign";
 import { competitorItinerariesFor, createRivals, DIFFICULTY, type Difficulty } from "./rivals";
 import { simulateRouteWeek } from "./route/routeModel";
 import type { SimState } from "./state";
+import { startCategories } from "./planner/categories";
+import { EMPTY_PLANNER } from "./planner/types";
 
 /** Placeholder airline for the 2015 campaign. */
 export const STARTING_AIRLINE = "Skybridge Pacific";
@@ -65,6 +67,8 @@ export interface ScenarioOptions {
   campaignYears?: number | null;
   /** Scripted 2020-2023 pandemic demand shock (demand/pandemic.ts). Default: on only for games starting in 1990 or earlier (`pandemicEnabled`); true or false forces it. Stored in `SimState.params.pandemic`. */
   pandemic?: boolean;
+  /** Put the starting fleet in size-class categories (planner/categories startCategories) so new routes default to one. The app's new games do. */
+  categories?: boolean;
   /**
    * The player's own starting fleet (type id, count): brand-new aircraft, owned outright and delivered on day one, worth at most
    * `START_FLEET_BUDGET_USD` at list price. The game then starts with no routes. Absent = the standard fleet and routes.
@@ -216,9 +220,10 @@ export function deriveHubRoutes(airports: Airport[], aircraftTypes: AircraftType
   const used = new Set<string>();
   const usedTypeLoad = new Map<string, number>();
 
-  const trySlot = (slot: { typeId: string; minKm: number; maxKm: number }, allowLoss = false): boolean => {
+  type Slot = { typeId: string; minKm: number; maxKm: number };
+  const bestFor = (slot: Slot, allowLoss: boolean): { route: Route; score: number } | null => {
     const type = typeById.get(slot.typeId);
-    if (!type) return false;
+    if (!type) return null;
     const owned = startFleetCount.get(slot.typeId) ?? 0;
     const state = { ...base, world: { ...base.world, routes: chosen.map((r) => ({ ...r, fares: { ...r.fares } })) }, counters: { ...base.counters, route: chosen.length } };
     let best: { route: Route; score: number } | null = null;
@@ -239,18 +244,27 @@ export function deriveHubRoutes(airports: Airport[], aircraftTypes: AircraftType
         const need = pv.figures.aircraftEquivalent;
         if (need + (usedTypeLoad.get(slot.typeId) ?? 0) > owned) continue;
         // Profit per week, with a mild preference for routes that use the aircraft well and fill them.
-        const score = pv.figures.profit > 0 || !allowLoss ? pv.figures.profit * (pv.figures.loadFactor >= 0.55 ? 1 : 0.5) : pv.figures.profit;
+        // A losing fallback prefers a sensible aircraft for the market (not a near-empty widebody on a short hop) over a smaller loss.
+        const score = pv.figures.profit > 0 || !allowLoss ? pv.figures.profit * (pv.figures.loadFactor >= 0.55 ? 1 : 0.5)
+          : pv.figures.profit - (pv.figures.loadFactor < 0.45 ? 1e9 : 0);
         if ((pv.figures.profit > 0 || allowLoss) && (!best || score > best.score)) best = { route: { id: "", ...draft }, score };
       }
       if (best && seen >= 8) break; // enough of the demand-ranked list looked at
     }
-    if (!best) return false;
+    return best;
+  };
+  const commit = (slot: Slot, best: { route: Route }): void => {
+    const state = { ...base, world: { ...base.world, routes: chosen.map((r) => ({ ...r, fares: { ...r.fares } })) }, counters: { ...base.counters, route: chosen.length } };
     const r = { ...best.route, id: `route-${chosen.length + 1}` };
     const pv = previewNewRoute(state, r)!;
     usedTypeLoad.set(slot.typeId, (usedTypeLoad.get(slot.typeId) ?? 0) + pv.figures.aircraftEquivalent);
     used.add(r.destination);
     chosen.push(r);
-    return true;
+  };
+  const trySlot = (slot: Slot): boolean => {
+    const best = bestFor(slot, false);
+    if (best) commit(slot, best);
+    return !!best;
   };
 
   for (const slot of slots) trySlot(slot);
@@ -261,11 +275,18 @@ export function deriveHubRoutes(airports: Airport[], aircraftTypes: AircraftType
       trySlot({ typeId: slot.typeId, ...widen });
     }
   }
-  // Thin hubs (Johannesburg, Brasilia...): still short of three routes, accept the least-losing feasible ones rather than a stub network.
+  // Thin hubs (Johannesburg, Brasilia...): still short of three routes, accept the least-losing feasible ones rather than a stub network,
+  // compared across every slot so the first slot's type does not take a market another type suits far better.
   for (const widen of [{ minKm: 100, maxKm: 4000 }, { minKm: 100, maxKm: 12000 }]) {
-    for (const slot of slots) {
-      if (chosen.length >= 3) break;
-      trySlot({ typeId: slot.typeId, ...widen }, true);
+    while (chosen.length < 3) {
+      let pick: { slot: Slot; best: { route: Route; score: number } } | null = null;
+      for (const slot of slots) {
+        const w = { typeId: slot.typeId, ...widen };
+        const best = bestFor(w, true);
+        if (best && (!pick || best.score > pick.best.score)) pick = { slot: w, best };
+      }
+      if (!pick) break;
+      commit(pick.slot, pick.best);
     }
   }
   return chosen;
@@ -310,6 +331,14 @@ function withDifficulty(sim: SimState, difficulty: Difficulty | undefined): SimS
 }
 
 export function startingScenario(airports: Airport[], aircraftTypes: AircraftType[], seed = 2015, options: ScenarioOptions = {}): SimState {
+  // New games in the app start with the fleet in size-class categories, so new routes default to a category (owner request, Dec 2026).
+  const sim = buildStart(airports, aircraftTypes, seed, options);
+  if (!options.categories) return sim;
+  const cats = startCategories(sim.world.fleet, new Map(aircraftTypes.map((t) => [t.id, t])));
+  return { ...sim, planner: { ...(sim.planner ?? EMPTY_PLANNER), ...cats } };
+}
+
+function buildStart(airports: Airport[], aircraftTypes: AircraftType[], seed: number, options: ScenarioOptions): SimState {
   const typeById = new Map(aircraftTypes.map((t) => [t.id, t]));
   const apById = new Map(airports.map((a) => [a.id, a]));
   const hubId = options.hub ?? DEFAULT_HUB;

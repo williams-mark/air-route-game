@@ -49,6 +49,7 @@ export function CategoriesPanel({ sim, hub = "all", categories, members, ownedTy
       <summary><strong>Aircraft categories</strong> <span className="hint">({categories.length}) · assign routes to a group of aircraft instead of one type</span></summary>
       <p className="hint">A route assigned to a category can be flown by any of its aircraft based at either end. Each month the scheduler ranks the category's routes by demand per departure and gives the busiest routes the largest aircraft first; routes only trade places when the lower one has clearly more demand (over 12%) and the swap earns more. Aircraft of an automatic type join by themselves; use the selection bar in the table below to place single aircraft (for example a sub-fleet with its own cabin).</p>
       {categories.length > 0 && (
+        <div className="table-wrap">
         <table className="data cat-table">
           <thead><tr><th scope="col">Category</th><th scope="col">Aircraft{at ? ` at ${at}` : ""}</th><th scope="col">Automatic types</th><th scope="col">Block h / wk{at ? ` at ${at}` : ""} (used / available)</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>
@@ -79,6 +80,7 @@ export function CategoriesPanel({ sim, hub = "all", categories, members, ownedTy
             })}
           </tbody>
         </table>
+        </div>
       )}
       <form className="cat-new" onSubmit={(e) => { e.preventDefault(); if (run({ kind: "createCategory", name, autoTypeIds: types }, `Category "${name.trim()}" created.`)) { setName(""); setTypes([]); } }}>
         <label htmlFor="cat-name">New category</label>

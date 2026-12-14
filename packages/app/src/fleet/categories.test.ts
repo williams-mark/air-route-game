@@ -28,3 +28,32 @@ describe("fleet categories helpers", () => {
     expect([...categoryCounts(fleet, cats, "ORD", "ORD")]).toEqual([["nb", 1]]);
   });
 });
+
+describe("category defaults (orders and routes go into a category)", async () => {
+  const { aircraftTypes, airports } = await import("@arg/data");
+  const { applyCommand, startingScenario } = await import("@arg/sim");
+  const { adoptTypeCommand, defaultCategoryFor, suggestCategoryName } = await import("./categories");
+  const t = (id: string) => aircraftTypes.find((x) => x.id === id)!;
+  const start = startingScenario(airports, aircraftTypes, 7, { categories: true, startFleet: [["A320", 2]] });
+
+  it("defaults a type to the category its aircraft are in, else one named after its size class", () => {
+    expect(defaultCategoryFor(start, t("A320"))?.name).toBe("Narrowbody");
+    expect(defaultCategoryFor(start, t("A321"))?.name).toBe("Narrowbody"); // same class, not yet listed
+    expect(defaultCategoryFor(start, t("B787-9"))).toBeUndefined();
+    expect(defaultCategoryFor(null, t("A320"))).toBeUndefined();
+  });
+
+  it("suggests a free name", () => {
+    expect(suggestCategoryName(start, t("B787-9"), "787-9")).toBe("Widebody");
+    expect(suggestCategoryName(start, t("A321"), "A321")).toBe("Narrowbody A321");
+  });
+
+  it("an existing category adopts a type nobody claims, and leaves a claimed one alone", () => {
+    const cat = Object.values(start.planner!.categories!)[0]!;
+    expect(adoptTypeCommand(start, cat.id, "A320")).toBeNull();
+    const cmd = adoptTypeCommand(start, cat.id, "A321");
+    expect(cmd).toEqual({ kind: "updateCategory", categoryId: cat.id, autoTypeIds: ["A320", "A321"] });
+    const next = applyCommand(start, cmd!).state;
+    expect(adoptTypeCommand(next, cat.id, "A321")).toBeNull();
+  });
+});

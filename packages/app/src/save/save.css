@@ -15,7 +15,7 @@
 .start-card h1 { margin: 0; font-size: 1.7rem; letter-spacing: -.01em; }
 .start-sub { margin: 0; color: var(--text-dim); }
 .start-none, .start-hint { margin: 0; font-size: .82rem; color: var(--text-dim); }
-.start-primary { display: flex; flex-direction: column; align-items: flex-start; gap: .15rem; text-align: left; padding: .8rem 1rem; background: var(--accent); color: var(--bg); border-color: var(--accent); border-radius: 10px; }
+.start-primary { display: flex; flex-direction: column; align-items: flex-start; gap: .15rem; text-align: left; padding: .8rem 1rem; background-color: var(--accent); color: var(--bg); border-color: var(--accent); border-radius: 10px; }
 .start-primary span { font-size: .8rem; opacity: .85; }
 .start-new { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .5rem .7rem; }
 .start-new label { font-size: .85rem; color: var(--text-dim); }
@@ -44,3 +44,21 @@
 .sf-bar { height: .45rem; border-radius: 4px; background: var(--panel); border: 1px solid var(--line); overflow: hidden; }
 .sf-bar > i { display: block; height: 100%; background: var(--accent); }
 .start-hint.bad { color: var(--sev-alert); }
+
+/* Start screen: home airport on a world map. Colours from theme.css variables only (light and dark). */
+.start-map { grid-column: 1 / -1; display: flex; flex-direction: column; gap: .35rem; }
+.start-map svg { display: block; width: 100%; height: auto; aspect-ratio: 360 / 141; border: 1px solid var(--line); border-radius: 10px; background: var(--map-water); }
+.start-map .sea { fill: var(--map-water); }
+.start-map .land { fill: var(--map-land-focus); stroke: var(--map-land-border); stroke-linejoin: round; }
+.start-map .hub { cursor: pointer; }
+.start-map .hub circle { fill: var(--airport-fill); stroke: var(--airport-stroke); }
+.start-map .hub .hit { fill: transparent; stroke: none; }
+.start-map .hub.hover circle:not(.hit) { fill: var(--airport-hub); }
+.start-map .hub.on circle { fill: var(--airport-hub); stroke: var(--airport-stroke); }
+.start-map .hub.on .ring { fill: none; stroke: var(--airport-hub); opacity: .6; }
+.start-map-zoom { display: flex; flex-wrap: wrap; gap: .3rem; }
+.start-map-zoom button { padding: .2rem .55rem; font-size: .76rem; border-radius: 999px; }
+.start-map-zoom button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--panel); }
+.start-map-pick { margin: 0; font-size: .82rem; min-height: 1.3em; color: var(--text-dim); }
+.start-map-pick b { color: var(--accent); }
+.start-map-pick b { font-family: var(--font-mono); color: var(--accent); margin-right: .3rem; }

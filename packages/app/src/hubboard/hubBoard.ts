@@ -94,7 +94,8 @@ export function summarizeBoard(routes: readonly Route[], reports: Reports, hub: 
   };
 }
 
-export interface HubTypeHours { typeId: string; used: number; available: number; free: number; usedShare: number }
+/** `used` is committed hours (planned routes of the type plus its category flying); `flown` is what yesterday's schedule flew. */
+export interface HubTypeHours { typeId: string; used: number; available: number; free: number; usedShare: number; flown: number }
 
 /** Types to list for a hub: those of aircraft based there (active) plus those of routes leaving it. Sorted by id. */
 export function hubTypeIds(fleet: readonly Pick<FleetItem, "typeId" | "status" | "hub">[], routes: readonly Route[], hub: string, home?: string): string[] {
@@ -105,10 +106,10 @@ export function hubTypeIds(fleet: readonly Pick<FleetItem, "typeId" | "status" |
 }
 
 /** Block-hour rows per type; `usedShare` is used / available (0 with nothing used; capped at 2 for drawing, also when nothing is available). */
-export function buildHourRows(typeIds: readonly string[], hoursFor: (typeId: string) => { available: number; used: number; free: number }): HubTypeHours[] {
+export function buildHourRows(typeIds: readonly string[], hoursFor: (typeId: string) => { available: number; used: number; free: number; flown?: number }): HubTypeHours[] {
   return typeIds.map((typeId) => {
     const h = hoursFor(typeId);
-    return { typeId, used: h.used, available: h.available, free: h.free, usedShare: h.available > 0 ? Math.min(2, h.used / h.available) : h.used > 0 ? 2 : 0 };
+    return { typeId, used: h.used, available: h.available, free: h.free, flown: h.flown ?? 0, usedShare: h.available > 0 ? Math.min(2, h.used / h.available) : h.used > 0 ? 2 : 0 };
   });
 }
 

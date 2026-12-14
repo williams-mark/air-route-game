@@ -6,6 +6,7 @@ import { OUTSTATION_PARAMS } from "../fleet/hubs";
 import { startingScenario, stepDay } from "../index";
 import { competitorItinerariesFor, createRivals, marketKey, topAirportsByDemand, WORLD_FIELD } from "./index";
 import type { RivalAirline } from "./types";
+import { regionGroupOf } from "../world/regions";
 
 const A = new Map(airports.map((a) => [a.id, a]));
 const T = new Map(aircraftTypes.map((t) => [t.id, t]));
@@ -19,13 +20,23 @@ describe("generated world field: set-up", () => {
   const field = s.rivals!;
   const top = new Set(topAirportsByDemand(A, WORLD_FIELD.topAirports, 0).map((a) => a.id));
 
-  it("has 50 airlines, each with its hub at a different airport of the top 100 by model demand", () => {
+  it("has 50 airlines, each hub at a different airport: a top-100 airport by model demand or a reserved regional hub", () => {
     expect(field.field).toBe("world");
     expect(field.airlines).toHaveLength(WORLD_FIELD.airlines);
     const hubs = field.airlines.map((a) => a.bases[0]!);
     expect(new Set(hubs).size).toBe(WORLD_FIELD.airlines);
-    for (const h of hubs) expect(top.has(h), h).toBe(true);
+    const outside = hubs.filter((h) => !top.has(h));
+    expect(outside.length).toBeLessThanOrEqual(Object.values(WORLD_FIELD.regionHubs).reduce((t, n) => t + n, 0));
     expect(top.size).toBe(WORLD_FIELD.topAirports);
+  });
+
+  it("puts airlines on every inhabited continent, Latin America, Africa and South Asia included (owner, 12 Dec 2026)", () => {
+    for (const [group, n] of Object.entries(WORLD_FIELD.regionHubs)) {
+      const based = field.airlines.filter((a) => regionGroupOf(A.get(a.bases[0]!)!.country) === group).length;
+      expect(based, group).toBeGreaterThanOrEqual(n);
+    }
+    const flown = new Set(field.airlines.flatMap((a) => a.routes.flatMap((r) => [r.origin, r.destination])).map((id) => regionGroupOf(A.get(id)!.country)));
+    for (const g of ["latinAmerica", "africa", "southAsia", "southeastAsia", "middleEast", "oceania"]) expect(flown.has(g as never), g).toBe(true);
   });
 
   it("spreads the decision weeks evenly over the 8-week cycle", () => {
@@ -117,3 +128,13 @@ describe("generated world field: two years of decisions", () => {
     }
   });
 }, 900_000);
+
+describe("campaigns that start before 2015 (days are negative)", () => {
+  // Before 12 Dec 2026 a market with no exit record compared its "left until" day with 0, which is still ahead of a 2005 start, so every
+  // market looked recently abandoned: 50 airlines flew 3 routes between them in the Dubai 2005 scenario.
+  it("the 2005 field flies a real network on day one", () => {
+    const s = startingScenario(airports, aircraftTypes, 2005, { rivalField: "world", hub: "DXB", startYear: 2005 });
+    const routes = s.rivals!.airlines.reduce((t, a) => t + a.routes.length, 0);
+    expect(routes).toBeGreaterThan(150);
+  }, 120_000);
+});

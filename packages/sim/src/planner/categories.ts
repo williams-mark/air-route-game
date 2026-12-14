@@ -3,11 +3,12 @@
 // ends. Once a month the routes of each category are ranked by load factor, and the scheduler gives the highest-ranked routes
 // first pick, largest aircraft (by seats) first, so bigger aircraft drift to the fullest routes.
 // Pure; all state lives in `SimState.planner` (optional fields, so old saves load unchanged).
-import type { Aircraft, Day, Id } from "@arg/contracts";
+import type { Aircraft, AircraftType, Day, Id } from "@arg/contracts";
 import { layoutSeats } from "../fleet/layout";
 import { distanceKm } from "../geo";
 import { blockHours } from "../finance/ledger";
 import { DEFAULT_HOME_HUB, hubOfAircraft, weeklyCapacityHours } from "../fleet/scheduler";
+import { plannedShareHours } from "../fleet/hubs";
 import type { SimState } from "../state";
 import type { PlannerState } from "./types";
 
@@ -41,6 +42,43 @@ export function categoryOfAircraft(pl: PlannerState | undefined, fleet: readonly
   return out;
 }
 
+/** The category whose automatic types include `typeId` (first by id, as categoryOfAircraft picks it), if any. */
+export function categoryCovering(pl: PlannerState | undefined, typeId: Id): AircraftCategory | undefined {
+  return Object.values(pl?.categories ?? {}).sort((a, b) => (a.id < b.id ? -1 : 1)).find((c) => c.autoTypeIds.includes(typeId));
+}
+
+/** Seats at or under which a single-aisle type counts as regional (CRJ/E-Jet/ATR/Dash 8 sizes; the A220-100 and 737-600 sit just above). */
+export const REGIONAL_MAX_SEATS = 110;
+
+/** Size class a new category is named after: Regional, Narrowbody or Widebody. */
+export function sizeClassName(type: Pick<AircraftType, "widebody" | "maxSeats">): string {
+  return type.widebody ? "Widebody" : type.maxSeats <= REGIONAL_MAX_SEATS ? "Regional" : "Narrowbody";
+}
+
+/**
+ * Starting categories: one per size class present in the fleet, each listing the fleet's types of that class as automatic types,
+ * so every starting aircraft is in a category and new routes can be flown by a category from day one. Ids follow the class order
+ * (Regional, Narrowbody, Widebody). Membership alone does not change scheduling: only routes assigned to a category do.
+ */
+export function startCategories(fleet: readonly Pick<Aircraft, "typeId">[], types: ReadonlyMap<Id, Pick<AircraftType, "widebody" | "maxSeats">>): Pick<PlannerState, "categories" | "categorySeq"> {
+  const byClass = new Map<string, Id[]>();
+  for (const name of ["Regional", "Narrowbody", "Widebody"]) byClass.set(name, []);
+  for (const ac of fleet) {
+    const t = types.get(ac.typeId);
+    if (!t) continue;
+    const ids = byClass.get(sizeClassName(t))!;
+    if (!ids.includes(ac.typeId)) ids.push(ac.typeId);
+  }
+  const categories: Record<Id, AircraftCategory> = {};
+  let seq = 0;
+  for (const [name, ids] of byClass) {
+    if (ids.length === 0) continue;
+    seq++;
+    categories[`cat-${seq}`] = { id: `cat-${seq}`, name, autoTypeIds: ids };
+  }
+  return { categories, categorySeq: seq };
+}
+
 /** Aircraft ids of each category. */
 export function categoryMembers(pl: PlannerState | undefined, fleet: readonly Pick<Aircraft, "id" | "typeId">[]): Map<Id, Id[]> {
   const out = new Map<Id, Id[]>();
@@ -60,7 +98,8 @@ export const seatsOf = (ac: Pick<Aircraft, "layout">): number => layoutSeats(ac.
 
 /**
  * Block hours of one category at a hub (or summed over all hubs): weekly hours of its active aircraft based there, and the
- * hours its categorised routes from that hub need (planned with each route's own aircraft type). `excludeRouteId` leaves a
+ * hours its categorised routes from that hub need (planned with each route's own aircraft type) plus what its aircraft flew
+ * yesterday on other routes (type routes or another category's), which plan against other pools. `excludeRouteId` leaves a
  * route out of `used` (for editing it).
  */
 export function categoryBlockHours(state: SimState, categoryId: Id, hubId?: Id, excludeRouteId?: Id): { available: number; used: number; free: number } {
@@ -83,5 +122,8 @@ export function categoryBlockHours(state: SimState, categoryId: Id, hubId?: Id, 
     const t = types.get(r.typeId), a = airports.get(r.origin), b = airports.get(r.destination);
     if (t && a && b) used += r.weeklyFrequency * 2 * blockHours(distanceKm(a, b), t);
   }
+  // Members also fly routes outside the category (their own type's routes, other pools): their planned share of those hours is taken.
+  used += plannedShareHours(state, (ac) => members.has(ac.id) && (hubId === undefined || hubOfAircraft(ac, home) === hubId),
+    (r) => r.id !== excludeRouteId && routeCategoryOf(pl, r.id) !== categoryId);
   return { available, used, free: available - used };
 }

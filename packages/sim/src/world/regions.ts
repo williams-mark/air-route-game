@@ -148,15 +148,20 @@ export interface RegionTier {
  * - oceania: fees above US (1.1), handling 1.05, crew 0.9, fuel premium for remoteness (1.05), fares just under US.
  * "us" (territories) has US factors but one extra remote-island fuel add. Europe keeps the pre-globe constants above.
  */
+/*
+ * 12 Dec 2026: the lowest fare levels of Latin America, Africa, South Asia and Southeast Asia rose by 0.05-0.1 (to 0.6, 0.6, 0.5, 0.6).
+ * At the old floors the big domestic trunks priced below recalled 2015 fares (Rio-Sao Paulo about $48 against roughly $60; Delhi-Mumbai
+ * about 0.4 of the US benchmark against roughly 0.5), and no airline based there covered its aircraft. ESTIMATES.
+ */
 export const TIERS: Readonly<Record<Exclude<RegionGroup, "europe">, RegionTier>> = {
   us: { fuel: 1, airport: 1, handling: 1, labour: 1, fareBase: 1, fareRange: [1, 1] },
   northAmerica: { fuel: 1, airport: 1, handling: 1, labour: 0.9, fareBase: 0.95, fareRange: [0.8, 1.1] },
-  latinAmerica: { fuel: 1.02, airport: 0.9, handling: 0.7, labour: 0.45, fareBase: 0.75, fareRange: [0.5, 0.95] },
+  latinAmerica: { fuel: 1.02, airport: 0.9, handling: 0.7, labour: 0.45, fareBase: 0.75, fareRange: [0.6, 0.95] },
   middleEast: { fuel: 0.88, airport: 0.9, handling: 0.8, labour: 0.6, fareBase: 0.85, fareRange: [0.6, 1.15] },
-  africa: { fuel: 1.12, airport: 1, handling: 0.8, labour: 0.4, fareBase: 0.8, fareRange: [0.55, 1] },
-  southAsia: { fuel: 1.15, airport: 0.8, handling: 0.6, labour: 0.3, fareBase: 0.6, fareRange: [0.4, 0.8] },
+  africa: { fuel: 1.12, airport: 1, handling: 0.8, labour: 0.4, fareBase: 0.8, fareRange: [0.6, 1] },
+  southAsia: { fuel: 1.15, airport: 0.8, handling: 0.6, labour: 0.3, fareBase: 0.6, fareRange: [0.5, 0.8] },
   eastAsia: { fuel: 1, airport: 1.25, handling: 1, labour: 0.6, fareBase: 0.85, fareRange: [0.6, 1.2] },
-  southeastAsia: { fuel: 0.98, airport: 0.9, handling: 0.7, labour: 0.4, fareBase: 0.7, fareRange: [0.5, 0.95] },
+  southeastAsia: { fuel: 0.98, airport: 0.9, handling: 0.7, labour: 0.4, fareBase: 0.7, fareRange: [0.6, 0.95] },
   oceania: { fuel: 1.05, airport: 1.1, handling: 1.05, labour: 0.9, fareBase: 0.9, fareRange: [0.75, 1.15] },
 };
 /** Country overrides of the group fuel multiplier (ESTIMATES): Gulf producers and Singapore's refining hub are cheap, island and landlocked markets dear. */

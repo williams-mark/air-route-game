@@ -1,11 +1,12 @@
 import type { Aircraft, AircraftType, Airport, Day, Id, Route, SimEvent } from "@arg/contracts";
 import { canFlyRoute } from "@arg/data";
 import { airportEpoch, airportOpen, closureOf } from "../world/closures";
-import { isEurope } from "../world/regions";
+import { isEurope, regionGroupOf, TIERS, type RegionGroup } from "../world/regions";
 import { runChoice, type Itinerary } from "../demand/choice";
 import { benchmarkFareFor, outsideFor } from "../demand/fares";
-import { baseWeeklyDemand, marketOnDay, segmentMap } from "../demand/market";
+import { baseWeeklyDemand, datedBaseWeekly, marketOnDay, segmentMap } from "../demand/market";
 import { aircraftEquivalentFor, blockHours, evaluateRoute, isRangeFeasible, monthlyOwnershipUsd, type CabinInput } from "../finance/ledger";
+import { marketJetAPriceUsdPerGallon } from "../finance/fuel";
 import { OUTSTATION_PARAMS } from "../fleet/hubs";
 import { defaultLayout } from "../fleet/layout";
 import { distanceKm, simRunwayM } from "../geo";
@@ -63,7 +64,10 @@ export function sizingDemand(ctx: RivalCtx, a: Airport, b: Airport): number {
   const dist = distanceKm(a, b);
   const m = marketOnDay(a, b, ctx.day);
   const share = carriedShare(a, b, dist, m.bySegment, benchmarkFareFor(a, b, dist), ROUTE_CHOICE_PARAMS);
-  return baseWeeklyDemand(a, b) * Math.min(1, share / 0.8);
+  // Dated demand: the undated base is the 2015 market, so in a 1979 start every rival sized its routes on demand about 2.5 times
+  // the real one, entered at its maximum frequency, flew at 38% load and found nothing that paid (probe, 12 Dec 2026: 43 of 50
+  // Open skies airlines never flew).
+  return datedBaseWeekly(a, b, ctx.day) * Math.min(1, share / 0.8);
 }
 
 export const marketKey = (a: string, b: string) => (a < b ? `${a}-${b}` : `${b}-${a}`);
@@ -89,6 +93,13 @@ export interface RivalCtx {
   world?: boolean;
   /** World field intensity (difficulty); absent = medium. */
   intensity?: WorldIntensity;
+  /** World seed for the fuel market wobble (finance/fuel.ts): rivals pay the same price as the player. Absent = sourced path. */
+  fuelSeed?: number;
+  /**
+   * Airlines under an accepted deal waiting to close: they keep flying and pricing but make no network or fleet decisions, so what
+   * closes is what the player agreed to (a cold review saw 22 aircraft and 18 routes in the deal, 29 and 20 at closing).
+   */
+  frozen?: ReadonlySet<string>;
 }
 
 /** Stricter of the data package's feasibility (`canFlyRoute`) and the ledger's own range/runway test. */
@@ -197,7 +208,7 @@ export function evaluateMarket(ctx: RivalCtx, a: Airport, b: Airport, entries: E
     const spec = ARCHETYPES[air.archetype];
     const pax = choice.itineraries[i]!.passengers;
     const ev = evaluateRoute({
-      origin: a, destination: b, aircraft: t, day: ctx.day, weeklyFrequency: rt.frequency,
+      origin: a, destination: b, aircraft: t, day: ctx.day, fuelSeed: ctx.fuelSeed, weeklyFrequency: rt.frequency,
       cabins: cabinsOf(spec, rt.seatsPerFlight, rt.fare), weeklyPassengers: 2 * pax, ownership: "excluded",
     });
     out.set(rt, {
@@ -385,6 +396,14 @@ function planEntry(ctx: RivalCtx, air: RivalAirline, all: Map<string, Entry[]>, 
   return { t, freq, wanted, fare };
 }
 
+/**
+ * Frequencies an entry is tried at: the planned one, a middle one and the archetype's minimum. Two were not enough: GRU-MAD in 1979
+ * loses money at the planned 7/wk and pays at 6 (probe, 12 Dec 2026).
+ */
+function entryFrequencies(planned: number, min: number): number[] {
+  return [...new Set([planned, Math.max(min, Math.round(planned * 0.6)), min])].filter((f) => f <= planned);
+}
+
 function estimateEntry(ctx: RivalCtx, air: RivalAirline, all: Map<string, Entry[]>, a: Airport, b: Airport, t: AircraftType, freq: number, fare: number) {
   const spec = ARCHETYPES[air.archetype];
   const cand = makeRoute(ctx, air, a, b, t, freq, fare);
@@ -448,7 +467,8 @@ export function candidatePairs(ctx: RivalCtx, air: RivalAirline, limit = 14): { 
     if (!a || !airportOpen(a.id, ctx.day)) continue;
     for (const { b, demand } of baseCandidates(ctx, air, a)) {
       const k = marketKey(a.id, b.id);
-      if (have.has(k) || seen.has(k) || (air.exitedUntil[k] ?? 0) > ctx.day) continue;
+      // No entry means never left: compare with -Infinity, not day 0, which is still ahead in a campaign that starts before 2015.
+      if (have.has(k) || seen.has(k) || (air.exitedUntil[k] ?? -Infinity) > ctx.day) continue;
       seen.add(k);
       out.push({ a, b, demand });
     }
@@ -457,17 +477,20 @@ export function candidatePairs(ctx: RivalCtx, air: RivalAirline, limit = 14): { 
 }
 
 /** Quarterly route entries: evaluate candidate markets with a noisy profit estimate and enter the best ones. */
-function considerEntries(ctx: RivalCtx, air: RivalAirline, rivals: RivalsState, sink: Sink, maxNew: number, relaxed: boolean) {
+function considerEntries(
+  ctx: RivalCtx, air: RivalAirline, rivals: RivalsState, sink: Sink, maxNew: number, relaxed: boolean,
+  only?: { a: Airport; b: Airport }[], why = "",
+): number {
   const spec = ARCHETYPES[air.archetype];
   const maxRoutes = air.maxRoutes ?? spec.maxRoutes;
-  if (air.routes.length >= maxRoutes) return;
+  if (air.routes.length >= maxRoutes) return 0;
   const all = marketIndex(rivals);
   const scored: { a: Airport; b: Airport; plan: NonNullable<ReturnType<typeof planEntry>>; est: number; margin: number }[] = [];
-  for (const c of candidatePairs(ctx, air)) {
+  for (const c of only ?? candidatePairs(ctx, air)) {
     const plan = planEntry(ctx, air, all, c.a, c.b);
     if (!plan) continue;
     let best: { est: number; margin: number; freq: number } | null = null;
-    const freqs = plan.freq > spec.minFrequency ? [plan.freq, spec.minFrequency] : [plan.freq];
+    const freqs = entryFrequencies(plan.freq, spec.minFrequency);
     for (const f of freqs) {
       const e = estimateEntry(ctx, air, all, c.a, c.b, plan.t, f, plan.fare);
       if (e && (!best || e.est > best.est)) best = { est: e.est, margin: e.estMargin, freq: f };
@@ -487,26 +510,27 @@ function considerEntries(ctx: RivalCtx, air: RivalAirline, rivals: RivalsState, 
       if ((air.pending?.length ?? 0) >= WORLD_FIELD.maxPending) { air.nextRoute--; continue; }
       (air.pending ??= []).push(route);
       if (!canAffordGrowth(air, ctx)) { air.pending.pop(); air.nextRoute--; continue; }
-      if (openPendingIfFlyable(ctx, air, route, rivals, sink)) { entered++; continue; }
+      if (openPendingIfFlyable(ctx, air, route, rivals, sink, why)) { entered++; continue; }
       const toOrder = (shortfall(air, ctx).get(route.typeId) ?? 0) - onOrder(air, route.typeId);
-      if (toOrder > 0) placeOrder(ctx, sink, air, route.typeId, toOrder, ` for ${route.origin}-${route.destination}`);
+      if (toOrder > 0) placeOrder(ctx, sink, air, route.typeId, toOrder, ` for ${route.origin}-${route.destination}${why}`);
       entered++;
       continue;
     }
     air.routes.push(route);
     if (!relaxed && !canAffordGrowth(air, ctx)) { air.routes.pop(); air.nextRoute--; continue; }
     for (const [typeId, n] of shortfall(air, ctx)) acquire(air, ctx, typeId, n);
-    openRoute(ctx, air, route, rivals, sink);
+    openRoute(ctx, air, route, rivals, sink, why);
     entered++;
   }
+  return entered;
 }
 
 /** Common bookkeeping when a route opens: memory, news and incumbents' reaction. */
-function openRoute(ctx: RivalCtx, air: RivalAirline, route: RivalRoute, rivals: RivalsState, sink: Sink) {
+function openRoute(ctx: RivalCtx, air: RivalAirline, route: RivalRoute, rivals: RivalsState, sink: Sink, why = "") {
   const key = marketKey(route.origin, route.destination);
   air.memory[key] ??= quietMemory(ctx, "self");
   const typeName = ctx.types.get(route.typeId)?.name ?? route.typeId;
-  emit(ctx, sink, air, "enter", `${air.name} launches ${route.origin}-${route.destination}, ${route.frequency}/wk with ${typeName}.`, {
+  emit(ctx, sink, air, "enter", `${air.name} launches ${route.origin}-${route.destination}, ${route.frequency}/wk with ${typeName}${why}.`, {
     origin: route.origin, destination: route.destination, frequency: route.frequency, typeId: route.typeId,
   });
   for (const other of rivals.airlines) {
@@ -571,6 +595,7 @@ export function createRivals(
 ): RivalsState {
   if (field === "world") return createWorldRivals(airports, types, seed, playerRoutes, day, world);
   const ctx = makeContext(new Map(airports.map((a) => [a.id, a])), new Map(types.map((t) => [t.id, t])), day, makeRng(mixSeed(seed, 0x21fa15)), playerRoutes);
+  ctx.fuelSeed = seed;
   const state: RivalsState = { airlines: [], news: [], launchedEntrants: [], nextAirline: 0, originDay: day };
   for (const spec of STARTING_RIVALS) {
     const air = newAirline(ctx, spec.id, spec.name, spec.archetype, spec.bases, spec.cash, spec);
@@ -602,14 +627,20 @@ export function createRivals(
  */
 function seedNetwork(ctx: RivalCtx, state: RivalsState, air: RivalAirline, count: number) {
   const all = marketIndex(state);
+  const spec = ARCHETYPES[air.archetype];
   for (const c of candidatePairs(ctx, air, count * 3)) {
     if (air.routes.length >= count) break;
     const plan = planEntry(ctx, air, all, c.a, c.b);
     if (!plan) continue;
-    const route = makeRoute(ctx, air, c.a, c.b, plan.t, plan.freq, plan.fare);
-    air.nextRoute--;
-    const res = evaluateMarket(ctx, c.a, c.b, [...(all.get(marketKey(c.a.id, c.b.id)) ?? []), { air, route }]).get(route);
-    if (!res || res.profit - res.ownership <= 0) continue;
+    // The first frequency that pays, largest first.
+    let route: RivalRoute | null = null;
+    for (const f of entryFrequencies(plan.freq, spec.minFrequency)) {
+      const cand = makeRoute(ctx, air, c.a, c.b, plan.t, f, plan.fare);
+      air.nextRoute--;
+      const res = evaluateMarket(ctx, c.a, c.b, [...(all.get(marketKey(c.a.id, c.b.id)) ?? []), { air, route: cand }]).get(cand);
+      if (res && res.profit - res.ownership > 0) { route = cand; break; }
+    }
+    if (!route) continue;
     air.nextRoute++;
     air.routes.push(route);
     const k = marketKey(c.a.id, c.b.id);
@@ -789,22 +820,23 @@ export function stepRivalsWeek(
     if (ctx.world) {
       receiveDeliveries(ctx, sink, air, rivals);
       // All decisions on the airline's own week of the cycle (assigned at set-up), so only a few airlines decide in any week.
-      if (week > 0 && week % (ctx.intensity ?? DIFFICULTY.medium.intensity).decisionCycleWeeks === (air.decisionWeek ?? 0)) {
+      if (week > 0 && !ctx.frozen?.has(air.id) && week % (ctx.intensity ?? DIFFICULTY.medium.intensity).decisionCycleWeeks === (air.decisionWeek ?? 0)) {
         air.lastDecisionDay = ctx.day;
         monthly(ctx, sink, air, spec);
         quarterlyExits(ctx, sink, air, rivals, spec);
         if (air.cash > 0) considerEntries(ctx, air, rivals, sink, (ctx.intensity ?? DIFFICULTY.medium.intensity).entriesPerDecision, air.routes.length < 2);
         considerOutstation(ctx, sink, air);
         reviewFarePolicy(ctx, sink, air);
-        if (ctx.day - (air.lastFleetDay ?? 0) >= 364) { air.lastFleetDay = ctx.day; annualFleet(ctx, sink, air, spec); }
+        if (ctx.day - (air.lastFleetDay ?? -Infinity) >= 364) { air.lastFleetDay = ctx.day; annualFleet(ctx, sink, air, spec); }
         enforceStations(ctx, air, spec);
       }
       return;
     }
 
-    const isMonth = week > 0 && (week + idx) % RP.monthWeeks === 0;
-    const isQuarter = week > 0 && (week + 2 * idx) % RP.quarterWeeks === 0;
-    const isYear = week > 0 && (week + 7 * idx) % RP.yearWeeks === 0;
+    const live = week > 0 && !ctx.frozen?.has(air.id);
+    const isMonth = live && (week + idx) % RP.monthWeeks === 0;
+    const isQuarter = live && (week + 2 * idx) % RP.quarterWeeks === 0;
+    const isYear = live && (week + 7 * idx) % RP.yearWeeks === 0;
 
     // 4. Monthly: frequency, shrink, dividends.
     if (isMonth) monthly(ctx, sink, air, spec);
@@ -817,6 +849,11 @@ export function stepRivalsWeek(
     if (isYear) annualFleet(ctx, sink, air, spec);
   });
 
+  // 6b. World field: rivals react within the week when the player cuts a market hard or leaves it.
+  if (ctx.world) reactToPlayerCuts(ctx, rivals, sink);
+  // 6c. A fuel shock brings every airline's frequency review forward (this week's results already carry the higher price).
+  reviewFuelShock(ctx, rivals, sink);
+
   // 7. Insolvency.
   for (const air of rivals.airlines) {
     if (air.status !== "active") continue;
@@ -827,6 +864,110 @@ export function stepRivalsWeek(
 
   rivals.news = [...rivals.news, ...sink.news].slice(-RP.newsLimit);
   return { rivals, bankruptcies, notices: sink.notices };
+}
+
+/** A fuel shock: the last 4 weeks' average price at least this far above the last 26 weeks' (finance/fuel.ts, seeded market price). */
+export const FUEL_SHOCK_RISE = 0.15;
+/** Days before an airline holds another fuel-shock review. */
+export const FUEL_REVIEW_COOLDOWN_DAYS = 91;
+
+/** Rise of the 4-week average fuel price over the 26-week average on `day` (0.2 = 20% above). Stateless: read from the index. */
+export function fuelShockRise(day: number, seed: number | undefined): number {
+  let short = 0, long = 0;
+  for (let w = 0; w < 26; w++) {
+    const p = marketJetAPriceUsdPerGallon(day - 7 * w, seed);
+    long += p;
+    if (w < 4) short += p;
+  }
+  return short / 4 / (long / 26) - 1;
+}
+
+/**
+ * Fuel-shock reviews (markets proposal): when fuel jumps FUEL_SHOCK_RISE above its half-year average, every active airline that
+ * did not decide this week brings its monthly frequency review forward once, on this week's results (which already pay the
+ * higher price), and pays no dividend for it. Cuts say "as fuel climbs". Each airline then waits FUEL_REVIEW_COOLDOWN_DAYS.
+ * Archetypes differ through their own thresholds and estimate noise; nothing else is special-cased.
+ */
+function reviewFuelShock(ctx: RivalCtx, rivals: RivalsState, sink: Sink) {
+  if (fuelShockRise(ctx.day, ctx.fuelSeed) < FUEL_SHOCK_RISE) return;
+  for (const air of rivals.airlines) {
+    if (air.status !== "active" || ctx.frozen?.has(air.id) || air.lastDecisionDay === ctx.day || (air.fuelReviewUntil ?? -Infinity) > ctx.day) continue;
+    air.fuelReviewUntil = ctx.day + FUEL_REVIEW_COOLDOWN_DAYS;
+    monthly(ctx, sink, air, ARCHETYPES[air.archetype], " as fuel climbs", true);
+  }
+}
+
+/** A cut of at least this share of the player's weekly flights in a market (or an exit) triggers a rival review of that market. */
+export const REACT_CUT_SHARE = 0.25;
+/** Days before the same airline reacts again to a cut in the same market. */
+export const REACT_COOLDOWN_DAYS = 91;
+
+/**
+ * Reactive reviews (deep dive on 8d01b88: rivals only moved on their own decision week, so a market the player abandoned stayed
+ * empty for up to a cycle and nobody said why anything happened). Each week the player's planned frequency by market is compared with
+ * last week's. A cut of REACT_CUT_SHARE or more, or an exit, brings forward one review of that market by one rival: an incumbent first
+ * (busiest first), which adds about half the flights the player removed (in its own seats); else an airline based at either end,
+ * which considers entering on the usual estimate and thresholds. Each airline then waits REACT_COOLDOWN_DAYS before reacting in that
+ * market again. The news names the cause and always reaches the player, even after an exit. Deterministic: no random draws except
+ * the entry estimate's usual noise.
+ */
+function reactToPlayerCuts(ctx: RivalCtx, rivals: RivalsState, sink: Sink) {
+  const now: Record<string, number> = {};
+  const seats: Record<string, number> = {};
+  for (const [k, p] of ctx.player) { now[k] = p.route.weeklyFrequency; seats[k] = p.seatsPerFlight; }
+  const before = rivals.playerFreq;
+  rivals.playerFreq = now;
+  if (!before) return;
+  for (const k of Object.keys(before).sort()) {
+    const was = before[k]!, is = now[k] ?? 0;
+    if (was <= 0 || is > was * (1 - REACT_CUT_SHARE)) continue;
+    const [o, d] = k.split("-") as [string, string];
+    const a = ctx.airports.get(o), b = ctx.airports.get(d);
+    if (!a || !b || !airportOpen(o, ctx.day) || !airportOpen(d, ctx.day)) continue;
+    const cause = is === 0 ? "after you left the route" : "after you cut your service";
+    const ready = (air: RivalAirline) => air.status === "active" && !ctx.frozen?.has(air.id) && (air.reactedUntil?.[k] ?? -Infinity) <= ctx.day && air.cash > 0;
+    const incumbents = rivals.airlines
+      .flatMap((air) => (ready(air) ? air.routes.filter((r) => marketKey(r.origin, r.destination) === k).map((rt) => ({ air, rt })) : []))
+      .sort((x, y) => y.rt.frequency - x.rt.frequency || cmp(x.air.id, y.air.id));
+    const based = rivals.airlines
+      .filter((air) => ready(air) && !air.routes.some((r) => marketKey(r.origin, r.destination) === k) && (air.exitedUntil[k] ?? -Infinity) <= ctx.day)
+      .filter((air) => !(air.pending ?? []).some((r) => marketKey(r.origin, r.destination) === k))
+      .filter((air) => [...air.bases, ...(air.outstations ?? [])].some((id) => id === o || id === d))
+      .sort((x, y) => cmp(x.id, y.id));
+    const mark = (air: RivalAirline) => { (air.reactedUntil ??= {})[k] = ctx.day + REACT_COOLDOWN_DAYS; };
+    const tell = (from: number) => {
+      for (const n of sink.news.slice(from)) if (!n.playerMarket) sink.notices.push({ kind: "notice", day: ctx.day, text: n.text });
+    };
+    let acted = false;
+    for (const { air, rt } of incumbents) {
+      const spec = ARCHETYPES[air.archetype];
+      if (rt.frequency >= spec.maxFrequency) continue;
+      const from = sink.news.length;
+      const prev = rt.frequency;
+      const gapSeats = (was - is) * (seats[k] || rt.seatsPerFlight);
+      rt.frequency = Math.min(spec.maxFrequency, prev + Math.max(1, Math.round((0.5 * gapSeats) / rt.seatsPerFlight)));
+      if (!canAffordGrowth(air, ctx)) { rt.frequency = prev; continue; }
+      worldGrowthCheck(ctx, sink, air, rt, prev, ` ${cause}`);
+      mark(air);
+      if (rt.frequency > prev) {
+        emit(ctx, sink, air, "frequency", `${air.name} adds ${rt.frequency - prev} weekly flights on ${rt.origin}-${rt.destination} ${cause}.`, {
+          origin: rt.origin, destination: rt.destination, pct: Math.round(((rt.frequency - prev) / prev) * 100), frequency: rt.frequency,
+        });
+      }
+      tell(from);
+      acted = true;
+      break;
+    }
+    if (acted) continue;
+    for (const air of based) {
+      const home = air.bases.includes(o) || (air.outstations ?? []).includes(o) ? { a, b } : { a: b, b: a };
+      const from = sink.news.length;
+      mark(air);
+      const n = considerEntries(ctx, air, rivals, sink, 1, false, [home], ` ${cause}`);
+      tell(from);
+      if (n > 0) break;
+    }
+  }
 }
 
 function updatePricing(ctx: RivalCtx, sink: Sink, air: RivalAirline, rt: RivalRoute, all: Map<string, Entry[]>, spec: ArchetypeSpec) {
@@ -896,10 +1037,10 @@ function updatePricing(ctx: RivalCtx, sink: Sink, air: RivalAirline, rt: RivalRo
   }
 }
 
-function monthly(ctx: RivalCtx, sink: Sink, air: RivalAirline, spec: ArchetypeSpec) {
-  // Dividends keep cash bounded.
+function monthly(ctx: RivalCtx, sink: Sink, air: RivalAirline, spec: ArchetypeSpec, why = "", review = false) {
+  // Dividends keep cash bounded (on the regular review only; a brought-forward review pays none).
   const cap = air.initialCash * RP.dividendCapMultiple;
-  if (air.cash > cap) air.cash -= (air.cash - cap) * RP.dividendShare;
+  if (!review && air.cash > cap) air.cash -= (air.cash - cap) * RP.dividendShare;
 
   const fixed = weeklyFixed(air, ctx);
   const distressed = (air.cash < RP.distressWeeksOfCost * fixed && air.lossWeeks >= 8) || air.lossWeeks >= RP.distressLossWeeks;
@@ -914,11 +1055,11 @@ function monthly(ctx: RivalCtx, sink: Sink, air: RivalAirline, spec: ArchetypeSp
     for (const { r } of losers) {
       air.routes = air.routes.filter((x) => x !== r);
       air.exitedUntil[marketKey(r.origin, r.destination)] = ctx.day + RP.reentryCooldownDays;
-      emit(ctx, sink, air, "exit", `${air.name} withdraws from ${r.origin}-${r.destination}.`, { origin: r.origin, destination: r.destination });
+      emit(ctx, sink, air, "exit", `${air.name} withdraws from ${r.origin}-${r.destination}${why}.`, { origin: r.origin, destination: r.destination });
     }
     const released = releaseSurplus(air, ctx);
     if (losers.length > 0 || released > 0) {
-      emit(ctx, sink, air, "shrink", `${air.name} is cutting back: ${losers.length} route(s) closed, ${released} aircraft returned.`, { aircraft: released });
+      emit(ctx, sink, air, "shrink", `${air.name} is cutting back${why}: ${losers.length} route(s) closed, ${released} aircraft returned.`, { aircraft: released });
     }
     return;
   }
@@ -942,7 +1083,7 @@ function monthly(ctx: RivalCtx, sink: Sink, air: RivalAirline, spec: ArchetypeSp
     }
     if (rt.frequency !== before) {
       const pct = Math.round((Math.abs(rt.frequency - before) / before) * 100);
-      emit(ctx, sink, air, "frequency", `${air.name} ${rt.frequency > before ? "adds" : "cuts"} ${rt.origin}-${rt.destination} to ${rt.frequency}/wk.`, {
+      emit(ctx, sink, air, "frequency", `${air.name} ${rt.frequency > before ? "adds" : "cuts"} ${rt.origin}-${rt.destination} to ${rt.frequency}/wk${rt.frequency < before ? why : ""}.`, {
         origin: rt.origin, destination: rt.destination, pct, frequency: rt.frequency,
       });
     }
@@ -1030,7 +1171,8 @@ export function rivalItinerariesFor(
 
 /** Costs the route ledger does not carry, as a share of revenue: the archetype's, plus the world-field calibration add-on. */
 function indirectPct(air: RivalAirline): number {
-  return ARCHETYPES[air.archetype].indirectCostPct + (air.scope?.world ? WORLD_FIELD.extraIndirectPct[air.archetype] + (air.overheadDelta ?? 0) : 0);
+  if (!air.scope?.world) return ARCHETYPES[air.archetype].indirectCostPct;
+  return (ARCHETYPES[air.archetype].indirectCostPct + WORLD_FIELD.extraIndirectPct[air.archetype]) * (air.overheadScale ?? 1) + (air.overheadDelta ?? 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -1096,14 +1238,14 @@ function routeNeed(ctx: RivalCtx, r: RivalRoute): number {
 }
 
 /** Open a route waiting for aircraft when the fleet now covers it (and the flying routes of its type). */
-function openPendingIfFlyable(ctx: RivalCtx, air: RivalAirline, route: RivalRoute, rivals: RivalsState, sink: Sink): boolean {
+function openPendingIfFlyable(ctx: RivalCtx, air: RivalAirline, route: RivalRoute, rivals: RivalsState, sink: Sink, why = ""): boolean {
   const flying = air.routes.filter((r) => r.typeId === route.typeId).reduce((s, r) => s + routeNeed(ctx, r), 0);
   if (Math.ceil(flying + routeNeed(ctx, route) - 1e-9) > ownedCount(air, route.typeId)) return false;
   if (!withinStations(air, ctx, route)) return false;
   air.pending = (air.pending ?? []).filter((r) => r !== route);
   route.enteredDay = ctx.day;
   air.routes.push(route);
-  openRoute(ctx, air, route, rivals, sink);
+  openRoute(ctx, air, route, rivals, sink, why);
   return true;
 }
 
@@ -1121,13 +1263,13 @@ function receiveDeliveries(ctx: RivalCtx, sink: Sink, air: RivalAirline, rivals:
 }
 
 /** World field growth: keep a frequency rise only within the outstation cap and with aircraft in hand; otherwise order them. */
-function worldGrowthCheck(ctx: RivalCtx, sink: Sink, air: RivalAirline, rt: RivalRoute, before: number) {
+function worldGrowthCheck(ctx: RivalCtx, sink: Sink, air: RivalAirline, rt: RivalRoute, before: number, why = "") {
   if (!withinStations(air, ctx, rt)) { rt.frequency = before; return; }
   const short = shortfall(air, ctx).get(rt.typeId) ?? 0;
   if (short <= 0) return;
   rt.frequency = before;
   const toOrder = short - onOrder(air, rt.typeId);
-  if (toOrder > 0) placeOrder(ctx, sink, air, rt.typeId, toOrder, ` to grow ${rt.origin}-${rt.destination}`);
+  if (toOrder > 0) placeOrder(ctx, sink, air, rt.typeId, toOrder, ` to grow ${rt.origin}-${rt.destination}${why}`);
 }
 
 /** Keep every outstation within its cap (a type change can raise frequencies): trim the busiest routes touching it. */
@@ -1201,6 +1343,23 @@ export function topAirportsByDemand(airports: ReadonlyMap<string, Airport>, n: n
   return ids.map((id) => airports.get(id)!).filter(Boolean);
 }
 
+/**
+ * Hubs for the regions in WORLD_FIELD.regionHubs: per group, its 12 largest open airports by metro population are scored like
+ * `topAirportsByDemand`, and `n` of the best 2n are drawn (so different seeds use different cities). Skips `taken`.
+ */
+function regionalHubs(airports: ReadonlyMap<string, Airport>, day: Day, rng: () => number, taken: ReadonlySet<string>): Airport[] {
+  const open = [...airports.values()].filter((a) => airportOpen(a.id, day)).sort((x, y) => y.metroPopulation - x.metroPopulation || cmp(x.id, y.id));
+  const partners = open.slice(0, 120);
+  const out: Airport[] = [];
+  for (const [group, n] of Object.entries(WORLD_FIELD.regionHubs) as [RegionGroup, number][]) {
+    const pool = open.filter((a) => regionGroupOf(a.country) === group && !taken.has(a.id)).slice(0, 12)
+      .map((a) => ({ a, s: partners.reduce((t, p) => t + (p.id === a.id ? 0 : baseWeeklyDemand(a, p, undefined, day)), 0) }))
+      .sort((x, y) => y.s - x.s || cmp(x.a.id, y.a.id)).slice(0, 2 * n).map((x) => x.a);
+    out.push(...shuffled(pool, rng).slice(0, n));
+  }
+  return out;
+}
+
 function shuffled<T>(list: readonly T[], rng: () => number): T[] {
   const out = [...list];
   for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [out[i], out[j]] = [out[j]!, out[i]!]; }
@@ -1225,7 +1384,23 @@ export function worldName(rng: () => number, used: ReadonlySet<string>): string 
 /** World-field state of a new airline: no outstations or orders yet, standard fares, its decision week. */
 function worldify(air: RivalAirline, ctx: RivalCtx, decisionWeek: number) {
   const overheadDelta = (ctx.intensity ?? DIFFICULTY.medium.intensity).overheadDelta;
-  Object.assign(air, { outstations: [], decisionWeek, lastDecisionDay: ctx.day, orders: [], pending: [], fareLevel: 1, lastFleetDay: ctx.day, ...(overheadDelta ? { overheadDelta } : {}) });
+  const base = ctx.airports.get(air.bases[0]!);
+  const overheadScale = base ? wageOverheadScale(base) : 1;
+  Object.assign(air, {
+    outstations: [], decisionWeek, lastDecisionDay: ctx.day, orders: [], pending: [], fareLevel: 1, lastFleetDay: ctx.day,
+    ...(overheadDelta ? { overheadDelta } : {}), ...(overheadScale !== 1 ? { overheadScale } : {}),
+  });
+}
+
+/**
+ * Indirect costs (head office, sales, IT, ground staff) are mostly local wages, but the world field's shares were calibrated on US and
+ * European airlines and charged everywhere, so no airline based in Latin America, Africa or South Asia could cover them (probe,
+ * 12 Dec 2026). Outside the US, Canada and Europe the share scales with the region's labour cost tier: 0.4 + 0.6 x labour. ESTIMATE.
+ */
+export function wageOverheadScale(base: Airport): number {
+  const g = regionGroupOf(base.country);
+  if (g === "us" || g === "northAmerica" || g === "europe") return 1;
+  return 0.4 + 0.6 * TIERS[g].labour;
 }
 
 /**
@@ -1236,6 +1411,7 @@ function worldify(air: RivalAirline, ctx: RivalCtx, decisionWeek: number) {
 function createWorldRivals(airports: readonly Airport[], types: readonly AircraftType[], seed: number, playerRoutes: readonly Route[], day: Day, opts: WorldOptions = {}): RivalsState {
   const ctx = makeContext(new Map(airports.map((a) => [a.id, a])), new Map(types.map((t) => [t.id, t])), day, makeRng(mixSeed(seed, 0x30e1d)), playerRoutes);
   ctx.world = true;
+  ctx.fuelSeed = seed;
   const intensity = opts.intensity ?? DIFFICULTY.medium.intensity;
   ctx.intensity = intensity;
   const state: RivalsState = { airlines: [], news: [], launchedEntrants: [], nextAirline: 0, originDay: day, field: "world", ...(opts.intensity ? { intensity } : {}) };
@@ -1247,7 +1423,9 @@ function createWorldRivals(airports: readonly Airport[], types: readonly Aircraf
     ? [...top].sort((x, y) => distanceKm(home, x) - distanceKm(home, y) || (x.id < y.id ? -1 : 1)).slice(0, intensity.homeRivals)
     : [];
   const nearIds = new Set(near.map((a) => a.id));
-  const hubs = [...near, ...shuffled(top.filter((a) => !nearIds.has(a.id)), ctx.rng)].slice(0, intensity.airlines);
+  const regional = regionalHubs(ctx.airports, day, ctx.rng, nearIds);
+  const chosen = new Set([...nearIds, ...regional.map((a) => a.id)]);
+  const hubs = [...near, ...regional, ...shuffled(top.filter((a) => !chosen.has(a.id)), ctx.rng)].slice(0, intensity.airlines);
   const weeks = shuffled(hubs.map((_, i) => i % intensity.decisionCycleWeeks), ctx.rng);
   const used = new Set<string>();
   hubs.forEach((hub, i) => {

@@ -1,11 +1,11 @@
 :root[data-theme="dark"] {
   --bg: #0e1620; --panel: #16212e; --panel-2: #1c2a3a; --text: #e6edf5; --text-dim: #8fa3b8; --accent: #4cc2ff; --line: #2a3b4f;
   --map-water: #091017; --map-land-focus: #1b2b3b; --map-land-border: #34506b; --map-coast-glow: #2f6f9c;
-  --route-profit: #36d79c; --route-marginal: #f4b942; --route-loss: #ff5f6d; --route-planned: #8c9aab; --route-casing: #0b131b; --route-select: #ffffff; --route-rival: #b58cf0;
+  --route-profit: #36d79c; --route-marginal: #ff9b54; --route-loss: #ff5f6d; --route-planned: #8c9aab; --route-casing: #0b131b; --route-select: #ffffff; --route-rival: #b58cf0;
   --airport-fill: #e8f1fa; --airport-stroke: #0b131b; --airport-hub: #4cc2ff; --aircraft: #f2f7fc;
   --map-label: #dbe7f3; --map-label-halo: #0b131b; --shadow: 0 8px 28px rgba(0,0,0,.45);
-  --pos: #3fdca4; --neg: #ff8590; --sev-info: #6cc9ff; --sev-good: #3fdca4; --sev-warn: #f4b942; --sev-alert: #ff8590; --focus: #8fd8ff; --scrim: rgba(4,9,14,.6);
-  --distress-bg: #3a1a22; --distress-line: #ff8590; --distress-text: #ffd9dd; --credit-bar: #4cc2ff; --credit-bar-warn: #f4b942; --credit-bar-over: #ff8590;
+  --pos: #3fdca4; --neg: #ff8590; --sev-info: #6cc9ff; --sev-good: #3fdca4; --sev-warn: #ff9b54; --sev-alert: #ff8590; --focus: #8fd8ff; --scrim: rgba(4,9,14,.6);
+  --distress-bg: #3a1a22; --distress-line: #ff8590; --distress-text: #ffd9dd; --credit-bar: #4cc2ff; --credit-bar-warn: #ff9b54; --credit-bar-over: #ff8590;
   --sv-body: #c3ccd6; --sv-wing: #9eacbb; --sv-engine: #aab7c4; --sv-tail: #ffffff; --sv-line: #7f93a8; --sv-window: #2a3b4f; --sv-prop: #8fa3b8;
 }
 :root[data-theme="light"] {
@@ -18,9 +18,18 @@
   --distress-bg: #fdecee; --distress-line: #bf2036; --distress-text: #5c0f1b; --credit-bar: #0a6cb5; --credit-bar-warn: #b87400; --credit-bar-over: #bf2036;
   --sv-body: #e3e8ed; --sv-wing: #c4ced8; --sv-engine: #d3dae1; --sv-tail: #ffffff; --sv-line: #5d6c7b; --sv-window: #5d6c7b; --sv-prop: #5d6c7b;
 }
+/* One type system for both looks, taken from the hub board: Inter for words, JetBrains Mono for live numbers (bundled in main.tsx). */
+:root {
+  --font-ui: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
 * { box-sizing: border-box; }
+/* Form controls do not inherit the page font by default (browsers draw them in the system font). */
+input, select, textarea, button, optgroup { font-family: inherit; }
+/* Live figures read like the hub board in both looks. */
+table.data td.num { font-family: var(--font-mono); font-size: .84rem; }
 html, body, #root { height: 100%; }
-body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font-ui); font-feature-settings: "cv11", "ss01"; overflow: hidden; }
 .panel { background: var(--panel); padding: 16px; border-radius: 8px; }
 
 .map-root { position: absolute; inset: 0; }
@@ -30,7 +39,7 @@ body { margin: 0; background: var(--bg); color: var(--text); font-family: system
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .seg button { border: 0; border-right: 1px solid var(--line); border-radius: 0; }
 .seg button:last-child { border-right: 0; }
-button { font: inherit; font-size: 13px; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 11px; cursor: pointer; }
+button { font: inherit; font-size: 13px; color: var(--text); background-color: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 11px; cursor: pointer; }
 button:hover { border-color: var(--accent); }
 button[aria-pressed="true"], button.on { background: var(--accent); color: var(--bg); border-color: var(--accent); }
 .zoom { left: 14px; top: 64px; display: flex; flex-direction: column; overflow: hidden; }

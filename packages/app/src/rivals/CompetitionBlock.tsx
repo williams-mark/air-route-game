@@ -19,7 +19,7 @@ export function CompetitionBlock({ route, yourWeeklySeats }: { route: Route; you
         <>
           <p className="comp-sum">
             {comp.carriers.length} {comp.carriers.length === 1 ? "competitor" : "competitors"}, about {Math.round(comp.rivalSeats).toLocaleString()} seats a week
-            ({Math.round(comp.rivalSeatShare * 100)}% of seats in the market). Your economy fare is ${comp.yourFare}.
+            ({Math.round(comp.rivalSeatShare * 100)}% of seats in the market). Your economy fare is ${Math.round(comp.yourFare)}.
           </p>
           <table className="comp-table">
             <thead><tr><th scope="col">Carrier</th><th scope="col" className="num">Seats/wk</th><th scope="col">Aircraft</th><th scope="col">Economy fare</th></tr></thead>

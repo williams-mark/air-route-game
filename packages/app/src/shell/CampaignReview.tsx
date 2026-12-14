@@ -6,6 +6,8 @@ import { useUi } from "../store";
 import { useToasts } from "../routes/store";
 import { saveToSlot } from "../save/saves";
 import { Modal } from "./Modal";
+import { DIFFICULTY } from "@arg/sim";
+import { goalMet, goalText, scenarioById } from "../scenarios/catalog";
 import "./campaign.css";
 
 const pct = (x: number | null) => (x === null ? "no routes" : `${(x * 100).toFixed(1)}%`);
@@ -25,6 +27,8 @@ export function CampaignReviewCard() {
   const r = sim.review;
   if (!r) return null;
   const sc = r.score;
+  const scenario = scenarioById(sim.scenario);
+  const met = scenario ? goalMet(scenario.goal, r, DIFFICULTY[scenario.difficulty].startingCashUsd) : false;
 
   const keepPlaying = async () => {
     setBusy(true);
@@ -48,6 +52,12 @@ export function CampaignReviewCard() {
         </div>
       </div>
 
+      {scenario && (
+        <p className={`review-goal ${met ? "met" : "missed"}`} data-testid="scenario-goal">
+          <strong>{scenario.title}: goal {met ? "met" : "missed"}.</strong> {goalText(scenario.goal)}
+        </p>
+      )}
+
       <section className="review-score" aria-label="Score">
         <h2>Final equity {signed(sc.equityUsd)}</h2>
         <p className="review-formula">
@@ -62,7 +72,7 @@ export function CampaignReviewCard() {
         <dt>Total profit</dt><dd className={r.totalProfitUsd < 0 ? "neg" : ""}>{signed(r.totalProfitUsd)}</dd>
         <dt>Fleet</dt><dd>{r.fleetCount} in service{r.onOrder > 0 ? `, ${r.onOrder} on order` : ""}</dd>
         <dt>Types</dt><dd>{fleetText(r)}</dd>
-        <dt>Routes</dt><dd>{r.routes}</dd>
+        <dt>Routes</dt><dd>{r.routes}{r.acquiredRoutes > 0 ? ` (${r.routes - r.acquiredRoutes} built, ${r.acquiredRoutes} acquired${r.acquiredPending > 0 ? `, ${r.acquiredPending} not yet counted for goals` : ""})` : ""}</dd>
         <dt>Average load factor</dt><dd>{pct(r.averageLoadFactor)}</dd>
         <dt>Hubs</dt><dd>{r.hubs.map((h) => h.id).join(", ")}</dd>
       </dl>

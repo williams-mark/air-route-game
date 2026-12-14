@@ -8,6 +8,8 @@ import { closesIn, KIND_BADGE } from "../offers/format";
 import { IconAlert, IconBell, IconChevron, IconGood, IconInfo, IconTag, IconWarn } from "../shell/icons";
 import { clampPos, cornerPos, sortDecisions, unresolvedCount, visibleNotices, type Corner, type Pt, type Rect, type Size } from "./dockLogic";
 import { useDock } from "./dockStore";
+import { dealUsd } from "@arg/sim";
+import { integrationFinished, integrationView } from "../deals/helpers";
 import "./dock.css";
 import "../offers/offers.css";
 
@@ -15,10 +17,16 @@ const SEV: Record<Severity, { Icon: typeof IconInfo; label: string }> = {
   info: { Icon: IconInfo, label: "Info" }, good: { Icon: IconGood, label: "Good news" }, warn: { Icon: IconWarn, label: "Warning" }, alert: { Icon: IconAlert, label: "Alert" },
 };
 
-/** Free area for the dock: under the top bar and right of the toolbar. */
+/** Free area for the dock: under the top bar, and beside a side toolbar (classic) or under a top toolbar (departure hall). */
 function freeBounds(): Rect {
-  const top = document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 56;
-  const left = document.querySelector(".toolbar")?.getBoundingClientRect().right ?? 68;
+  const bar = document.querySelector(".topbar")?.getBoundingClientRect();
+  const tool = document.querySelector(".toolbar")?.getBoundingClientRect();
+  let top = bar?.bottom ?? 56;
+  let left = 0;
+  if (tool && tool.width > 0) {
+    if (tool.width > tool.height) top = Math.max(top, tool.bottom);
+    else left = tool.right;
+  } else if (!tool) left = 68;
   return { left: left + 6, top: top + 6, right: window.innerWidth - 6, bottom: window.innerHeight - 6 };
 }
 const avoidRects = (): Rect[] => {
@@ -57,6 +65,11 @@ export function NotificationDock() {
     offers: useSimSelector((x) => x.offers),
     notices: useSimSelector((x) => x.notices),
   };
+  const deal = useSimSelector(() => bridge.getSim?.()?.deals?.active ?? null);
+  const integ = useSimSelector(() => bridge.getSim?.()?.deals?.integration ?? null);
+  const integOpen = (() => { const s = integ ? bridge.getSim?.() : null; const v = s ? integrationView(s) : null; return v !== null && !integrationFinished(v); })();
+  const setDealPanel = useUi((s) => s.setDealPanel);
+  const dealRows = (deal ? 1 : 0) + (integOpen ? 1 : 0);
   const view = useUi((s) => s.view);
   const snoozed = useUi((s) => s.snoozed);
   const snooze = useUi((s) => s.snooze);
@@ -76,7 +89,7 @@ export function NotificationDock() {
 
   const unseenOffers = sim.offers.filter((o) => !seen.includes(o.id));
   const notices = visibleNotices(sim.notices, dock.clearedUpTo, 10);
-  const count = unresolvedCount(sim.decisions.length, unseenOffers.length);
+  const count = unresolvedCount(sim.decisions.length + dealRows, unseenOffers.length);
 
   useEffect(() => { if (!onMap) useDock.getState().setPeek(false); }, [view, onMap]);
 
@@ -126,7 +139,7 @@ export function NotificationDock() {
   const style = { left: placed.x, top: placed.y, visibility: size.w === 0 ? ("hidden" as const) : ("visible" as const) };
 
   if (collapsed) {
-    const urgent = sim.decisions.length > 0;
+    const urgent = sim.decisions.length + dealRows > 0;
     return (
       <div className="dock dock-min" ref={rootRef} style={style} data-collapsed="true">
         <button type="button" className={`dock-pill ${urgent ? "urgent" : ""}`} aria-label={`Notifications, ${count} unresolved${count === 0 && notices.length > 0 ? `, ${notices.length} new` : ""}. Open (J)`} title="Open notifications (J)" onClick={() => toggleDock()}>
@@ -151,6 +164,26 @@ export function NotificationDock() {
         <button type="button" className="icon-btn dock-min-btn" aria-label="Minimize notifications (Esc)" title="Minimize (Esc)" onClick={minimizeDock}>{"–"}</button>
       </header>
       <ul className="dock-list">
+        {deal && (
+          <li className="dock-row dock-decision dock-deal">
+            <button type="button" className="dock-row-head" onClick={() => setDealPanel("deal")} data-testid="dock-deal">
+              <span className="dock-ico"><IconBell size={15} /></span>
+              <span className="dock-kicker">{deal.status === "accepted" ? "Takeover agreed" : "Takeover"}</span>
+              <span className="dock-title">{deal.direction === "inbound" ? `${deal.rivalName} offers ${dealUsd(deal.terms.priceUsd)}` : `Buying ${deal.rivalName}: ${dealUsd(deal.terms.priceUsd)}`}</span>
+              <span className="dock-chev"><IconChevron size={14} /></span>
+            </button>
+          </li>
+        )}
+        {integOpen && integ && (
+          <li className="dock-row dock-decision dock-deal">
+            <button type="button" className="dock-row-head" onClick={() => setDealPanel("integration")} data-testid="dock-integration">
+              <span className="dock-ico"><IconBell size={15} /></span>
+              <span className="dock-kicker">Integration</span>
+              <span className="dock-title">Finish integrating {integ.rivalName}</span>
+              <span className="dock-chev"><IconChevron size={14} /></span>
+            </button>
+          </li>
+        )}
         {sortDecisions(sim.decisions, snoozed).map((d) => {
           const k = `d:${d.id}`;
           const later = snoozed.includes(d.id);
@@ -219,7 +252,7 @@ export function NotificationDock() {
             </li>
           );
         })}
-        {sim.decisions.length + unseenOffers.length + notices.length === 0 && <li className="dock-empty">Nothing new.</li>}
+        {sim.decisions.length + dealRows + unseenOffers.length + notices.length === 0 && <li className="dock-empty">Nothing new.</li>}
       </ul>
     </div>
   );

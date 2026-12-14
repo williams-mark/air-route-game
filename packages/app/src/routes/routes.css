@@ -3,8 +3,6 @@
 .main.has-panel .view { right: calc(26rem + 28px); }
 .route-panel { position: absolute; z-index: 25; top: 14px; right: 14px; bottom: 14px; width: 26rem; max-width: calc(100% - 28px); display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; }
 .route-panel.sandbox { border-color: var(--sev-warn); }
-.sandbox-banner { background: var(--sev-warn); color: #14100a; padding: .5rem .9rem; font-size: .8rem; line-height: 1.3; }
-:root[data-theme="light"] .sandbox-banner { background: #f4d98a; color: #3d2a00; border-bottom: 1px solid #d9b85a; }
 .rp-head { display: flex; justify-content: space-between; align-items: flex-start; gap: .6rem; padding: .85rem 1rem .6rem; border-bottom: 1px solid var(--line); }
 .rp-head h2 { margin: 0; font-size: 1.3rem; display: flex; align-items: center; }
 .rp-head h2:focus { outline: none; }
@@ -82,11 +80,11 @@
 .rp-proj .k { display: block; font-size: .66rem; text-transform: uppercase; letter-spacing: .06em; color: var(--text-dim); }
 .rp-proj .big { font-size: 1.1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .rp-actions { display: flex; gap: .5rem; flex-wrap: wrap; margin: .6rem 0; }
-button.primary { background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 650; }
+button.primary { background-color: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 650; }
 button.primary:hover:not(:disabled) { filter: brightness(1.1); }
 button:disabled { opacity: .45; cursor: not-allowed; }
 button.danger { border-color: var(--neg); color: var(--neg); }
-button.danger.solid { background: var(--neg); color: var(--bg); }
+button.danger.solid { background-color: var(--neg); color: var(--bg); }
 :root[data-theme="light"] button.danger.solid { color: #fff; }
 .rp-danger { border-bottom: 0; }
 .rp-confirm { border: 1px solid var(--neg); border-radius: 10px; padding: .7rem .8rem; background: var(--panel-2); }
@@ -165,66 +163,104 @@ tr.selected { background: var(--panel-2); box-shadow: inset 3px 0 0 var(--accent
 .af-none { font-size: .76rem; color: var(--text-dim); margin-top: .2rem; }
 .af-list li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* Route creation sandbox: one screen at 1280x720 (two columns, no scrolling). Colours from theme.css variables only. */
-.route-panel.sandbox { width: min(880px, calc(100% - 28px)); }
-.route-panel.sandbox .rp-head { padding: .55rem .85rem .4rem; }
-.route-panel.sandbox .rp-head h2 { font-size: 1.1rem; }
-.route-panel.sandbox .rp-head p { font-size: .75rem; }
-.route-panel.sandbox .sandbox-banner { padding: .3rem .85rem; font-size: .75rem; }
-.route-panel.sandbox .rp-scroll { padding: .3rem .85rem .6rem; display: flex; flex-direction: column; overflow: hidden; }
+/* Route creation sandbox: one screen at 1280x720. Pictures first (route arc, segment bar, rings, hours gauge); detail lives in
+   tooltips, so nothing in the panel reads as a paragraph. Colours from theme.css variables only. */
+.route-panel.sandbox { width: min(900px, calc(100% - 28px)); border-color: var(--line); border-top: 3px solid var(--accent); }
+.rc-head { align-items: center; padding: .5rem .85rem .35rem; border-bottom: 0; justify-content: flex-start; }
+.rc-head h2 { font-size: 1.05rem; font-weight: 800; }
+.rc-pill { display: inline-flex; align-items: center; gap: .3rem; font-size: .68rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; padding: .15rem .55rem .15rem .45rem; }
+.rc-head .sandbox-close { margin-left: auto; width: 2rem; height: 2rem; padding: 0; display: grid; place-items: center; border-radius: 6px; }
+.route-panel.sandbox .rp-scroll { padding: .1rem .85rem .5rem; display: flex; flex-direction: column; overflow-x: hidden; overflow-y: auto; }
 .route-panel.sandbox .rp-pair { display: grid; grid-template-columns: 1fr 2rem 1fr; gap: .5rem; align-items: start; }
-.route-panel.sandbox .rp-swap { position: static; margin-top: 1.35rem; width: 2rem; height: 2rem; }
-.route-panel.sandbox .rp-field { margin: .2rem 0; }
-.route-panel.sandbox .rp-field > label { font-size: .74rem; }
-.route-panel.sandbox .rp-field .hint, .route-panel.sandbox .hint { font-size: .7rem; }
-.route-panel.sandbox .rp-empty { padding: .4rem 0; }
+.route-panel.sandbox .rp-swap { position: static; margin-top: 1.3rem; width: 2rem; height: 2rem; display: grid; place-items: center; padding: 0; }
+.route-panel.sandbox .rp-field { margin: .15rem 0; }
+.route-panel.sandbox .rp-field > label { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--text-dim); }
+.route-panel.sandbox .hint { font-size: .68rem; }
+.route-panel.sandbox .rp-field .hint { display: none; }
 .route-panel.sandbox .airport-field .af-row { margin: 0; }
-.rc-body { display: grid; grid-template-columns: 1.05fr 1fr; gap: .9rem; flex: 1; min-height: 0; margin-top: .35rem; }
+.route-panel.sandbox .airport-field .af-sub { font-size: .7rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.af-icon { display: inline-grid; place-items: center; grid-auto-flow: column; gap: .15rem; min-width: 2.1rem; padding: 0 .45rem; }
+.af-count { font-size: .68rem; font-weight: 700; }
+
+/* Market strip: the route as an arc, the market size, who travels, who already flies it. */
+.rc-strip { display: grid; grid-template-columns: minmax(10rem, 1.1fr) auto minmax(9rem, 1.2fr) minmax(8rem, 1fr); align-items: center; gap: .9rem; margin: .45rem 0 .2rem; padding: .5rem .75rem; background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; }
+.rc-arc { position: relative; display: grid; grid-template-columns: auto 1fr auto; align-items: end; gap: .3rem; }
+.rc-arc b { font: 800 1.05rem/1 var(--font-mono); letter-spacing: .02em; }
+.rc-arc svg { width: 100%; height: 1.6rem; overflow: visible; }
+.rc-arc-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
+.rc-arc-dot { fill: var(--accent); }
+.rc-arc-km { position: absolute; left: 50%; top: -.15rem; transform: translateX(-50%); font-size: .68rem; font-weight: 700; color: var(--text-dim); white-space: nowrap; background: var(--panel-2); padding: 0 .3rem; }
+.rc-mkt { display: flex; align-items: center; gap: .3rem; color: var(--text-dim); font-size: .72rem; white-space: nowrap; }
+.rc-mkt b { color: var(--text); font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.rc-mix .seg-bar { height: .55rem; margin: 0 0 .3rem; }
+.rc-mix .seg-legend { font-size: .66rem; gap: .1rem .6rem; }
+.rc-rivals { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; color: var(--text-dim); min-width: 0; }
+.rc-tag { font-size: .7rem; font-weight: 600; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: .1rem .5rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rc-tag.none { color: var(--pos); border-color: currentColor; }
+
+/* Two columns: plan on the left, the result and fares on the right. */
+.rc-body { display: grid; grid-template-columns: 1.1fr 1fr; gap: 1rem; flex: 1 0 auto; margin-top: .4rem; }
 .rc-sec { min-width: 0; }
-.rc-sec h3 { margin: 0 0 .3rem; font-size: .68rem; text-transform: uppercase; letter-spacing: .08em; color: var(--text-dim); }
-.rc-sec h3 .hint { text-transform: none; letter-spacing: 0; }
-.rc-col { min-width: 0; display: flex; flex-direction: column; }
-.rc-col .rc-sec + .rc-sec { border-top: 1px solid var(--line); padding-top: .4rem; margin-top: .4rem; }
-.rc-col .rc-market { padding-left: 0; }
-.rc-col .rc-proj { padding-left: 0; }
-.rc-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; align-items: start; }
-.rc-lf-in { position: relative; }
-.rc-lf-in input { padding-right: 1.6rem !important; }
-.rc-lf-in span { position: absolute; right: .55rem; top: 50%; transform: translateY(-50%); color: var(--text-dim); font-size: .85rem; pointer-events: none; }
-.rc-hint { font-size: .7rem; color: var(--text-dim); margin-top: .2rem; }
-.rc-hours { display: flex; flex-wrap: wrap; gap: .15rem .9rem; font-size: .76rem; color: var(--text-dim); margin: .4rem 0 .1rem; font-variant-numeric: tabular-nums; }
-.rc-hours b { color: var(--text); }
-.rc-hours .rp-err { margin: 0; width: 100%; font-size: .74rem; }
-.route-panel.sandbox .rp-freq-compact { grid-template-columns: 2rem 4.6rem 2rem; gap: .35rem; }
+.rc-freqrow { display: flex; align-items: flex-end; gap: .6rem; }
+.route-panel.sandbox .rp-freq-compact { grid-template-columns: 2rem 4rem 2rem; gap: .3rem; }
 .route-panel.sandbox .rp-freq-compact .icon-btn { width: 2rem; height: 2rem; }
-.route-panel.sandbox .rp-fares { margin: .35rem 0 0; }
-.route-panel.sandbox .rp-fares legend { font-size: .74rem; font-weight: 600; margin-bottom: .2rem; }
-.route-panel.sandbox .rp-fare-row { grid-template-columns: repeat(4, 1fr); gap: .35rem; }
-.route-panel.sandbox .rp-fare label { font-size: .7rem; margin-bottom: .15rem; white-space: nowrap; }
-.route-panel.sandbox .rp-fare input { font-size: .82rem; padding: .3rem .4rem .3rem 1.1rem; }
-.route-panel.sandbox .rp-fare-in span { font-size: .78rem; }
-.route-panel.sandbox .rp-hint { font-size: .68rem; white-space: nowrap; }
-.rc-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: .45rem; margin: .3rem 0; }
-.rc-kpis .rp-stat { padding: .3rem .5rem; }
-.rc-kpis .rp-stat .v { font-size: 1rem; }
-.rc-market .seg-bar { height: .5rem; margin-top: .2rem; }
-.rc-market .seg-legend { font-size: .7rem; margin: .25rem 0 0; }
-.rc-note { font-size: .75rem; color: var(--text-dim); margin: .3rem 0; line-height: 1.35; }
-.rc-note b { color: var(--text); }
-.rc-proj-kpis { margin: .3rem 0; padding: .4rem .55rem; }
-.rc-proj-kpis .big { font-size: 1rem; }
-.rc-proj .rp-chart { height: 118px; width: 100%; display: block; }
-.rc-proj .rp-actions { margin: .2rem 0 0; }
-.rc-proj .rp-actions button { font-size: .78rem; padding: .3rem .6rem; }
+.rc-best { display: inline-flex; align-items: center; gap: .3rem; margin-bottom: .15rem; height: 2rem; font-size: .8rem; font-weight: 700; color: var(--accent); border-color: var(--accent); }
+.rc-best.on { border: 0; background: none; color: var(--pos); padding: 0 .2rem; }
+.rc-chart .rp-chart { display: block; width: 100%; height: 132px; margin-top: .2rem; }
+.rc-hours { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .45rem; margin: .35rem 0; color: var(--text-dim); font-size: .74rem; font-variant-numeric: tabular-nums; }
+.rc-hours-bar { position: relative; height: .5rem; border-radius: 999px; background: var(--line); overflow: hidden; }
+.rc-hours-bar span { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; }
+.rc-hours-bar .free { background: color-mix(in srgb, var(--accent) 28%, transparent); }
+.rc-hours-bar .need { background: var(--accent); }
+.rc-hours.short { color: var(--neg); }
+.rc-hours.short .rc-hours-bar .need { background: var(--neg); }
+.rc-hours b { color: var(--text); }
+.rc-hours.short b { color: var(--neg); }
+
+/* Result: profit as the headline, load and share as rings. */
+.rc-out { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: .8rem; padding: .55rem .8rem; background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; }
+.rc-profit .k, .rc-ring .k { display: block; font-size: .64rem; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: var(--text-dim); }
+.rc-profit .big { display: block; font-size: 1.55rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.rc-ring { position: relative; display: grid; justify-items: center; width: 3.6rem; }
+.rc-ring svg { width: 3.3rem; height: 3.3rem; }
+.rc-ring-track { fill: none; stroke: var(--line); stroke-width: 6; }
+.rc-ring-fill { fill: none; stroke: var(--accent); stroke-width: 6; stroke-linecap: round; transition: stroke-dasharray 300ms ease-out; }
+.rc-ring-fill.pos { stroke: var(--pos); } .rc-ring-fill.neg { stroke: var(--neg); } .rc-ring-fill.mid { stroke: var(--sev-warn); }
+.rc-ring-v { position: absolute; top: 1.65rem; transform: translateY(-50%); font-size: .78rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.rc-chips { display: flex; flex-wrap: wrap; gap: .3rem; margin: .4rem 0 0; }
+.rc-chips:empty { display: none; }
+.rc-chip { display: inline-flex; align-items: center; gap: .3rem; margin: 0; padding: .18rem .55rem .18rem .45rem; border-radius: 999px; font-size: .72rem; font-weight: 600; border: 1px solid currentColor; background: var(--panel); max-width: 100%; }
+.rc-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rc-displace { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem; margin: .45rem 0 0; padding: .35rem .6rem; border: 1px solid var(--sev-warn); border-radius: 8px; font-size: .78rem; color: var(--text); }
+.rc-displace > svg { color: var(--sev-warn); flex: none; }
+.rc-displace-t { flex: 1 1 12rem; }
+.rc-nw { white-space: nowrap; }
+.rc-chip.warn { color: var(--sev-warn); } .rc-chip.alert { color: var(--neg); } .rc-chip.info { color: var(--sev-info); }
+.rc-fares { border: 0; padding: 0; margin: .6rem 0 0; min-width: 0; }
+.rc-fares legend { display: flex; align-items: center; gap: .4rem; padding: 0; margin-bottom: .25rem; font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--text-dim); }
+.rc-fares legend .hint { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.rc-sugg { display: inline-flex; align-items: center; gap: .2rem; margin-left: auto; font-size: .7rem; padding: .1rem .45rem; color: var(--accent); text-transform: none; letter-spacing: 0; }
+.rc-fare-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; }
+.rc-fare { min-width: 0; border-top: 3px solid var(--line); padding-top: .25rem; }
+.rc-fare.cab-F { border-top-color: var(--cabin-F); } .rc-fare.cab-J { border-top-color: var(--cabin-J); } .rc-fare.cab-W { border-top-color: var(--cabin-W); } .rc-fare.cab-Y { border-top-color: var(--cabin-Y); }
+.rc-fare label { display: block; font-size: .7rem; font-weight: 600; margin-bottom: .15rem; white-space: nowrap; }
+.rc-fare input { width: 100%; box-sizing: border-box; font-size: .84rem; padding: .3rem .35rem .3rem 1.1rem; }
+.rc-fare .rp-fare-in span { font-size: .78rem; left: .45rem; }
+.rc-fare .rp-hint { font-size: .66rem; white-space: nowrap; padding-top: .1rem; color: var(--text-dim); }
+.rc-more { margin-top: .6rem; font-size: .78rem; }
+.rc-more summary { cursor: pointer; color: var(--text-dim); font-weight: 600; }
+.rc-more-body { display: grid; grid-template-columns: 7rem 1fr; gap: .6rem; margin-top: .3rem; align-items: end; }
+.rc-more select { width: 100%; }
+.rc-lf-in { position: relative; }
+.rc-lf-in input { width: 100%; box-sizing: border-box; padding-right: 1.6rem !important; }
+.rc-lf-in span { position: absolute; right: .55rem; top: 50%; transform: translateY(-50%); color: var(--text-dim); font-size: .85rem; pointer-events: none; }
 .rc-foot { display: flex; align-items: center; justify-content: flex-end; gap: .5rem; border-top: 1px solid var(--line); padding: .5rem .85rem; }
-.rc-msgs { min-width: 0; margin-top: .4rem; }
-.rc-msgs .rp-err { margin: .15rem 0; font-size: .75rem; }
-.rc-foot button { font-size: .85rem; padding: .4rem .8rem; }
+.rc-msgs { display: flex; flex-wrap: wrap; gap: .3rem; margin-right: auto; min-width: 0; }
+.rc-foot button { font-size: .85rem; padding: .4rem .9rem; }
 @media (max-width: 900px) {
   .route-panel.sandbox .rp-scroll { overflow-y: auto; }
+  .rc-strip { grid-template-columns: 1fr auto; }
   .rc-body { grid-template-columns: 1fr; }
-  .rc-col .rc-sec + .rc-sec { border-top: 0; }
-  
 }
 .rp-lf-row { display: flex; gap: .4rem; align-items: center; }
 .rp-lf-row input { width: 6.5rem; }
@@ -255,19 +291,21 @@ tr.selected { background: var(--panel-2); box-shadow: inset 3px 0 0 var(--accent
 /* Sandbox while the two airports are still being picked: a small card in the corner so the map stays usable. It grows to the full
    sandbox once both ends are set (frequency, fares and the projection need the room). */
 .route-panel.sandbox.picking { width: min(21rem, calc(100% - 28px)); bottom: auto; max-height: calc(100% - 28px); }
-.route-panel.sandbox.picking .sandbox-banner { padding: .2rem .7rem; font-size: .7rem; }
 .route-panel.sandbox.picking .rp-head { padding: .4rem .7rem .3rem; align-items: center; }
 .route-panel.sandbox.picking .rp-head h2 { font-size: .95rem; }
 .route-panel.sandbox.picking .rp-head p, .route-panel.sandbox.picking .rp-empty { display: none; }
-.route-panel.sandbox.picking .sandbox-close { font-size: .72rem; padding: .2rem .5rem; }
+.route-panel.sandbox.picking .sandbox-close { width: 1.7rem; height: 1.7rem; }
 .route-panel.sandbox.picking .rp-scroll { padding: .3rem .7rem .5rem; overflow: visible; }
 .route-panel.sandbox.picking .rp-pair { grid-template-columns: 1fr; gap: .15rem; }
 .route-panel.sandbox.picking .rp-swap { display: none; }
 
-/* Each sandbox column scrolls on its own when its content is taller than the panel (an open aircraft browser, a long fares
-   block), so nothing ends up hidden under the time pill or the action buttons. */
-.route-panel.sandbox .rc-body > * { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: .2rem; }
 
-/* Route creator: fly with a type or an aircraft category. */
-.rc-flywith { display: flex; align-items: center; gap: .5rem; margin-top: .35rem; font-size: .8rem; }
-.rc-flywith select { flex: 1; min-width: 0; }
+.rc-callout p { font-size: .8rem; }
+.rc-callout-acts { display: flex; flex-wrap: wrap; gap: .4rem; }
+.route-panel.sandbox .ap-label, .route-panel.sandbox .rp-field > .picker-label { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--text-dim); }
+.rc-fuel { margin: .45rem 0 0; font-size: .78rem; color: var(--text-dim); }
+.rc-fuel .k { font-weight: 700; text-transform: uppercase; letter-spacing: .08em; font-size: .64rem; margin-right: .25rem; }
+.rc-fuel .sep { margin: 0 .35rem; }
+.rc-fuel b { font-variant-numeric: tabular-nums; }
+.rp-chart .bar-cap { fill: none; stroke: var(--text-dim); stroke-width: 1; stroke-dasharray: 2 2; }
+.rc-profit .big.settling { color: var(--text-dim); }

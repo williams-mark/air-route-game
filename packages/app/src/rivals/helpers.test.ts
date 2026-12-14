@@ -1,9 +1,26 @@
 import { describe, expect, it } from "vitest";
 import { airports, aircraftTypes } from "@arg/data";
 import { distanceKm, startingScenario, stepDay, type RivalAirline } from "@arg/sim";
-import { airportPresence, buildRivalsView, competitionFor, newsAt, routeCompetitors, fareBandText, fareVsBand, fleetBand, marketFor, marketsOf, scaleFares } from "./helpers";
+import { airportPresence, buildRivalsView, competitionFor, newsAt, routeCompetitors, fareBandText, fareVsBand, fleetBand, marketFor, marketsOf, rivalStatusText, scaleFares } from "./helpers";
+import { formatMonthYear } from "../sim/format";
+
+
+/** Fog of war: no profit anywhere, and cash only as a band (a string), never a figure. */
+function expectFogged(x: unknown) {
+  const text = JSON.stringify(x);
+  expect(text).not.toMatch(/profit/i);
+  expect(text).not.toMatch(/"cash":-?\d/i);
+  expect(text).not.toMatch(/"initialCash"/);
+}
 
 describe("rival helpers", () => {
+  it("does not call an airline with nothing flying Operating", () => {
+    const base = { status: "active" as const, routeCount: 0, fleetBand: "none" as const, onOrder: 0, firstDelivery: null };
+    expect(rivalStatusText(base).text).toBe("Not flying yet");
+    expect(rivalStatusText({ ...base, onOrder: 2, firstDelivery: 400 }).text).toBe(`Starting, aircraft due ${formatMonthYear(400)}`);
+    expect(rivalStatusText({ ...base, routeCount: 3, fleetBand: "1 to 5" })).toEqual({ text: "Operating", active: true });
+    expect(rivalStatusText({ ...base, status: "bankrupt" }).text).toBe("Bankrupt");
+  });
   it("bands fleet sizes", () => {
     expect([0, 3, 8, 20, 40, 90].map(fleetBand)).toEqual(["none", "1 to 5", "6 to 12", "13 to 25", "26 to 50", "50+"]);
   });
@@ -21,7 +38,7 @@ describe("rival helpers", () => {
     for (let i = 0; i < 30; i++) s = stepDay(s);
     const v = buildRivalsView(s);
     expect(v.list.length).toBeGreaterThanOrEqual(5);
-    expect(JSON.stringify(v)).not.toMatch(/cash|profit/i);
+    expectFogged(v);
     const first = v.markets[0]!;
     expect(marketFor(v, first.destination, first.origin)).toBe(first);
     expect(marketsOf(v, first.carriers[0]!.rivalId).length).toBeGreaterThan(0);
@@ -40,7 +57,8 @@ describe("rivals screen helpers (world field)", () => {
     expect(v.list).toHaveLength(s.rivals!.airlines.length);
     for (const r of v.list) { expect(Array.isArray(r.outstations)).toBe(true); expect(r.onOrder).toBeGreaterThanOrEqual(0); }
     expect(v.list.some((r) => r.onOrder > 0)).toBe(true);
-    expect(JSON.stringify(v.list)).not.toMatch(/cash|profit/i);
+    expectFogged(v.list);
+    for (const r of v.list) if (r.value) { expect(r.value.high).toBeGreaterThanOrEqual(r.value.low); expect(typeof r.value.cash).toBe("string"); }
   });
 
   it("shows each airline's role at an airport and where it flies from there", () => {

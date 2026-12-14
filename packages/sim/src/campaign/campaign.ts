@@ -11,6 +11,7 @@
 import type { Day, Id } from "@arg/contracts";
 import { fleetCollateralUsd, isBankrupt, orderedAircraftValueUsd, scheduledBalances } from "../finance/credit";
 import { ownedHubsOf } from "../fleet/hubs";
+import { DEAL_PARAMS } from "../deals/pricing";
 import { dayToDate, jan1Day } from "../time/calendar";
 import type { CampaignState, SimState } from "../state";
 
@@ -121,7 +122,7 @@ export interface RivalComparison {
   medianCashUsd: number;
   /** 1 = largest fleet among the player and the active rivals. */
   fleetRank: number;
-  /** 1 = most routes among the player and the active rivals. */
+  /** 1 = most routes among the player and the active rivals; acquired routes count after `DEAL_PARAMS.acquiredCountWeeks` weeks. */
   routeRank: number;
 }
 
@@ -140,11 +141,27 @@ export interface CampaignReview {
   fleetCount: number;
   onOrder: number;
   routes: number;
+  /** Routes that came with an acquired airline (still flown), and those of them not yet counted for goals. */
+  acquiredRoutes: number;
+  acquiredPending: number;
   /** Passengers over seats across all routes, per week; null when no route has seats. */
   averageLoadFactor: number | null;
   hubs: { id: Id; name: string }[];
   /** Null when the game has no rival field. */
   rivals: RivalComparison | null;
+}
+
+/**
+ * Routes that count toward campaign goals: a route that came with an acquired airline counts only once it has flown
+ * `DEAL_PARAMS.acquiredCountWeeks` weeks under the player; every route the player opened counts at once.
+ */
+export function countedRoutes(state: SimState): number {
+  const acquired = state.deals?.acquiredRoutes ?? {};
+  const wait = DEAL_PARAMS.acquiredCountWeeks * 7;
+  return state.world.routes.filter((r) => {
+    const day = acquired[r.id];
+    return day === undefined || state.world.day - day >= wait;
+  }).length;
 }
 
 const median = (xs: number[]): number => {
@@ -194,6 +211,7 @@ export function campaignReview(state: SimState): CampaignReview | null {
   const totalProfitUsd = profitByYear.reduce((s, p) => s + p.profitUsd, 0);
 
   const active = (state.rivals?.airlines ?? []).filter((r) => r.status === "active");
+  const counted = countedRoutes(state);
   const rivals: RivalComparison | null = state.rivals ? {
     active: active.length,
     bankrupt: state.rivals.airlines.length - active.length,
@@ -201,7 +219,7 @@ export function campaignReview(state: SimState): CampaignReview | null {
     medianRoutes: median(active.map((r) => r.routes.length)),
     medianCashUsd: median(active.map((r) => r.cash)),
     fleetRank: 1 + active.filter((r) => r.fleet.length > inService.length).length,
-    routeRank: 1 + active.filter((r) => r.routes.length > state.world.routes.length).length,
+    routeRank: 1 + active.filter((r) => r.routes.length > counted).length,
   } : null;
 
   const names = new Map(state.airports.map((a) => [a.id, a.name]));
@@ -219,6 +237,8 @@ export function campaignReview(state: SimState): CampaignReview | null {
     fleetCount: inService.length,
     onOrder: state.world.fleet.length - inService.length,
     routes: state.world.routes.length,
+    acquiredRoutes: state.world.routes.filter((r) => state.deals?.acquiredRoutes?.[r.id] !== undefined).length,
+    acquiredPending: state.world.routes.length - counted,
     averageLoadFactor: seats > 0 ? pax / seats : null,
     hubs: ownedHubsOf(state).map((id) => ({ id, name: names.get(id) ?? id })),
     rivals,

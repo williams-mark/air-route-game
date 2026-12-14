@@ -8,3 +8,6 @@ packages/app/screenshots/qa/
 
 packages/app/src/dev/stress-airports.local.json
 packages/desktop/release*/
+
+# Beta single-file builds handed to testers (rebuild with pnpm --filter @arg/app build:single)
+beta/

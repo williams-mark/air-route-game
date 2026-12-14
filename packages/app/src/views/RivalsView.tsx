@@ -6,9 +6,11 @@ import { fold } from "../routes/airportSearch";
 import { AirportField } from "../routes/AirportField";
 import { useUi } from "../store";
 import { bridge, useSimSelector } from "../sim/useSim";
-import { formatDate } from "../sim/format";
-import { ARCHETYPE_LABEL, airportPresence, fareBandText, marketsOf, newsAt, routeCompetitors, type AirportRole } from "../rivals/helpers";
+import { formatDate, formatMoney } from "../sim/format";
+import { homeHubOf, hubOfAircraft } from "@arg/sim";
+import { ARCHETYPE_LABEL, airportPresence, valueRangeText, fareBandText, marketsOf, newsAt, rivalStatusText, routeCompetitors, type AirportRole } from "../rivals/helpers";
 import "../rivals/rivals.css";
+import { MakeOffer } from "../deals/MakeOffer";
 
 const MARKET_CAP = 60;
 const cityOf = new Map(uiAirports.map((a) => [a.id, fold(a.city)]));
@@ -51,7 +53,7 @@ export default function RivalsView() {
     <div className="page rivals-page">
       <header className="page-head">
         <h1>Competitors</h1>
-        <p>{active} airlines flying. What anyone can see from their schedules: where they are based, where they fly, how often, on what, and at about what fare. Their finances are hidden.</p>
+        <p>{active} airlines flying. What anyone can see from their schedules: where they are based, where they fly, how often, on what, and at about what fare. Their finances show only as outside estimates.</p>
       </header>
       <div className="rv-tabs" role="tablist" aria-label="Competitors views">
         {([["airports", "By airport"], ["routes", "Your routes"], ["airlines", "Airlines"]] as const).map(([id, label]) => (
@@ -103,9 +105,9 @@ function AirportTab({ airport, setAirport, mine, onRival }: { airport: Id; setAi
                     {h.destinations.length === 0 ? <span className="hint">nothing yet</span> : (
                       <>
                         {(open === h.rival.id ? h.destinations : h.destinations.slice(0, 6)).map((d, i) => (
-                          <span key={d.to} className={youFly.has(d.to) ? "rv-dest you" : "rv-dest"} title={`${d.carrier.weeklyFrequency}/wk, ${shortTypeLabel(d.carrier.typeId)}, ${fareBandText(d.carrier.fareBand)}${youFly.has(d.to) ? " (you fly it too)" : ""}`}>
-                            {i > 0 && ", "}{d.to} <span className="hint">{d.carrier.weeklyFrequency}/wk</span>
-                          </span>
+                          <span key={d.to}>{i > 0 && ", "}<span className={youFly.has(d.to) ? "rv-dest you" : "rv-dest"} title={`${d.carrier.weeklyFrequency}/wk, ${shortTypeLabel(d.carrier.typeId)}, ${fareBandText(d.carrier.fareBand)}${youFly.has(d.to) ? " (you fly it too)" : ""}`}>
+                            {d.to} <span className="hint">{d.carrier.weeklyFrequency}/wk</span>
+                          </span></span>
                         ))}
                         {h.destinations.length > 6 && <button className="row-link" onClick={() => setOpen(open === h.rival.id ? null : h.rival.id)}>{open === h.rival.id ? " show fewer" : ` +${h.destinations.length - 6} more`}</button>}
                       </>
@@ -162,12 +164,35 @@ function RoutesTab({ onRival }: { onRival: (id: Id) => void }) {
   );
 }
 
+/** Your own airline as a row of the rivals table, with exact figures (value from the last month-end estimate, margin over the last year). */
+function yourRow() {
+  const sim = bridge.getSim?.();
+  if (!sim) return null;
+  const snaps = sim.snapshots.slice(-365);
+  const revenue = snaps.reduce((t, x) => t + x.revenue, 0);
+  const profit = snaps.reduce((t, x) => t + x.profit, 0);
+  const home = homeHubOf(sim);
+  const bases = [...new Set(sim.world.fleet.map((a) => hubOfAircraft(a, home)).filter((h) => h !== home))];
+  return {
+    name: sim.airlineName, hub: home, outstations: bases.join(", "),
+    fleet: sim.world.fleet.filter((a) => a.status !== "delivery").length, routes: sim.world.routes.length,
+    onOrder: sim.world.fleet.filter((a) => a.status === "delivery").length,
+    value: sim.valuations?.at(-1)?.equityUsd ?? null, margin: revenue > 0 ? profit / revenue : null, cash: sim.world.cash,
+  };
+}
+
 function AirlinesTab({ selected, select, onAirport, onMap }: { selected: Id | null; select: (id: Id | null) => void; onAirport: (id: Id) => void; onMap: () => void }) {
   const rivals = useSimSelector((s) => s.rivals);
   const playerRoutes = useSimSelector((s) => s.routes);
   const [mq, setMq] = useState("");
   const [allMarkets, setAllMarkets] = useState(false);
+  const [offering, setOffering] = useState(false);
+  const dealOpen = useSimSelector(() => bridge.getSim?.()?.deals?.active ?? null);
+  const setDealPanel = useUi((s) => s.setDealPanel);
   const sel = rivals.list.find((r) => r.id === selected) ?? null;
+  useSimSelector((s) => s.day);
+  const you = yourRow();
+  const anyOutstation = rivals.list.some((r) => r.outstations.length > 0);
   const mine = new Set(playerRoutes.map((r) => (r.origin < r.destination ? `${r.origin}-${r.destination}` : `${r.destination}-${r.origin}`)));
   const allOfRival = sel ? marketsOf(rivals, sel.id) : [];
   const q = fold(mq.trim());
@@ -178,17 +203,28 @@ function AirlinesTab({ selected, select, onAirport, onMap }: { selected: Id | nu
   return (
     <div className={`rivals-grid ${sel ? "with-detail" : ""}`}>
       <div className="table-wrap">
+        <p className="hint rv-value-note">Value, margin and cash are outside estimates over the last year: ranges and bands, never exact figures.</p>
         <table className="data">
-          <thead><tr><th scope="col">Airline</th><th scope="col">Type</th><th scope="col">Hub</th><th scope="col">Outstations</th><th scope="col">Fleet</th><th scope="col" className="num">Routes</th><th scope="col" className="num">On order</th><th scope="col">Status</th></tr></thead>
+          <thead><tr><th scope="col">Airline</th><th scope="col">Hub</th>{anyOutstation && <th scope="col">Outstations</th>}<th scope="col">Fleet</th><th scope="col" className="num">Routes</th><th scope="col" className="num">On order</th><th scope="col">Value (est.)</th><th scope="col">Margin</th><th scope="col">Cash</th><th scope="col">Status</th></tr></thead>
           <tbody>
+            {you && (
+              <tr className="rv-you" data-testid="rivals-you">
+                <th scope="row">{you.name}<span className="hint rv-type">You, exact figures</span></th>
+                <td>{you.hub}</td>{anyOutstation && <td><span className="hint">{you.outstations || "none"}</span></td>}
+                <td>{you.fleet}</td><td className="num">{you.routes}</td><td className="num">{you.onOrder > 0 ? you.onOrder : <span className="hint">0</span>}</td>
+                <td>{you.value === null ? <span className="hint">next month</span> : formatMoney(you.value)}</td>
+                <td className={you.margin !== null && you.margin < 0 ? "neg" : ""}>{you.margin === null ? <span className="hint">No revenue</span> : `${(you.margin * 100).toFixed(1)}%`}</td>
+                <td className={you.cash < 0 ? "neg" : ""}>{formatMoney(you.cash)}</td><td><span className="st-active">You</span></td>
+              </tr>
+            )}
             {rivals.list.map((r) => (
               <tr key={r.id} className={selected === r.id ? "selected" : ""}>
-                <th scope="row"><button className="row-link" aria-pressed={selected === r.id} onClick={() => select(selected === r.id ? null : r.id)}>{r.name}</button></th>
-                <td>{ARCHETYPE_LABEL[r.archetype]}</td>
+                <th scope="row"><button className="row-link" aria-pressed={selected === r.id} onClick={() => select(selected === r.id ? null : r.id)}>{r.name}</button><span className="hint rv-type">{ARCHETYPE_LABEL[r.archetype]}</span></th>
                 <td><button className="row-link" onClick={() => onAirport(r.hub)}>{r.hub}</button></td>
-                <td>{r.outstations.length === 0 ? <span className="hint">none</span> : r.outstations.map((o, i) => <span key={o}>{i > 0 && ", "}<button className="row-link" onClick={() => onAirport(o)}>{o}</button></span>)}</td>
+                {anyOutstation && <td>{r.outstations.length === 0 ? <span className="hint">none</span> : r.outstations.map((o, i) => <span key={o}>{i > 0 && ", "}<button className="row-link" onClick={() => onAirport(o)}>{o}</button></span>)}</td>}
                 <td>{r.fleetBand}</td><td className="num">{r.routeCount}</td><td className="num">{r.onOrder > 0 ? r.onOrder : <span className="hint">0</span>}</td>
-                <td><span className={r.status === "active" ? "st-active" : "st-stored"}>{r.status === "active" ? "Operating" : "Bankrupt"}</span></td>
+                {r.value ? <><td style={{ whiteSpace: "nowrap" }}>{valueRangeText(r.value.low, r.value.high)}</td><td>{r.value.margin}</td><td>{r.value.cash}</td></> : <td colSpan={3}><span className="hint">No service to report</span></td>}
+                <td>{(() => { const st = rivalStatusText(r); return <span className={st.active ? "st-active" : "st-stored"}>{st.text}</span>; })()}</td>
               </tr>
             ))}
           </tbody>
@@ -200,7 +236,7 @@ function AirlinesTab({ selected, select, onAirport, onMap }: { selected: Id | nu
             <div><h2>{sel.name}</h2><p className="hint">{ARCHETYPE_LABEL[sel.archetype]} {"·"} hub {sel.hub}{sel.outstations.length > 0 ? ` · outstations ${sel.outstations.join(", ")}` : ""} {"·"} founded {formatDate(sel.foundedDay)}{sel.onOrder > 0 ? ` · ${sel.onOrder} aircraft on order` : ""}</p></div>
             <button className="icon-btn" aria-label="Close details" onClick={() => select(null)}>{"✕"}</button>
           </div>
-          {sel.status === "bankrupt" ? <p className="hint">This airline has failed and no longer flies.</p> : allOfRival.length === 0 ? <p className="hint">No routes yet.</p> : (
+          {sel.status === "acquired" ? <p className="hint">This airline is now part of yours.</p> : sel.status === "bankrupt" ? <p className="hint">This airline has failed and no longer flies.</p> : allOfRival.length === 0 ? <p className="hint">No routes yet.</p> : (
             <>
               {allOfRival.length > 12 && <input type="search" className="market-filter" placeholder="Filter markets by code or city" aria-label="Filter markets" value={mq} onChange={(e) => setMq(e.target.value)} />}
               <div className="market-scroll">
@@ -228,9 +264,15 @@ function AirlinesTab({ selected, select, onAirport, onMap }: { selected: Id | nu
               </p>
             </>
           )}
-          <div className="side-actions"><button onClick={onMap}>Show competitors on the map</button></div>
+          <div className="side-actions">
+            <button onClick={onMap}>Show competitors on the map</button>
+            {sel.status === "active" && (dealOpen?.rivalId === sel.id
+              ? <button onClick={() => setDealPanel("deal")}>Open the deal</button>
+              : <button onClick={() => setOffering(true)} data-testid="make-offer">Make an offer</button>)}
+          </div>
         </aside>
       )}
+      {sel && offering && <MakeOffer rivalId={sel.id} rivalName={sel.name} suggestedUsd={sel.value ? ((sel.value.low + sel.value.high) / 2) * 1.2 : 50e6} onClose={() => setOffering(false)} />}
     </div>
   );
 }

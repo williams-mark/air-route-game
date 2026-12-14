@@ -18,7 +18,9 @@ describe("fuel price series", () => {
     expect(jetAPriceUsdPerGallon(y(2022, 0.5))).toBeGreaterThan(4);
     expect(jetAPriceUsdPerGallon(y(2016, 0.2))).toBeLessThan(jetAPriceUsdPerGallon(y(2015, 0)));
     expect(jetAPriceUsdPerGallon(100, "HI")).toBeGreaterThan(jetAPriceUsdPerGallon(100, "CA"));
-    expect(jetAPriceUsdPerGallon(-50)).toBeCloseTo(jetAPriceUsdPerGallon(0), 2);
+    // Mid-November 2014 sits on the sourced fall from the 2014 average (3.08 in 2015 money) to January 2015 (1.99).
+    expect(jetAPriceUsdPerGallon(-50)).toBeGreaterThan(jetAPriceUsdPerGallon(0));
+    expect(jetAPriceUsdPerGallon(-50)).toBeLessThan(3.08);
     expect(jetAPriceUsdPerGallon(9999)).toBeGreaterThan(0);
   });
 });

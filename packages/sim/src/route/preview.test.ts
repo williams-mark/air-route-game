@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { aircraftTypes, airports } from "@arg/data";
 import type { Aircraft, Route } from "@arg/contracts";
 import { defaultLayout, newSim, runDays, startingScenario, stepDay, type SimState } from "../index";
-import { previewNewRoute, previewRoutePatch, seasonalRouteProfit } from "./liveModel";
+import { modelRouteReports, previewNewRoute, previewRoutePatch, seasonalRouteProfit } from "./liveModel";
 import { fleetGroups, simulateRouteWeek } from "./routeModel";
 
 const A = new Map(airports.map((a) => [a.id, a]));
@@ -43,6 +43,18 @@ describe("route preview uses the live model", () => {
     expect(p.delta.profit).not.toBe(0);
     expect(Math.abs(p.delta.profit)).toBeLessThan(0.05 * Math.abs(live) + 5_000);
     expect(p.proposed.profit).toBeCloseTo(live + p.delta.profit, 6);
+  });
+
+  it("a route with no report yet: the model report, the preview's current and the preview delta agree", () => {
+    const fresh = mini(owned, routes);
+    expect(Object.keys(fresh.routeReports)).toHaveLength(0);
+    const model = modelRouteReports(fresh);
+    for (const r of routes) {
+      const p = previewRoutePatch(fresh, r.id, { fares: { Y: (r.fares.Y ?? 100) + 40 } })!;
+      expect(p.source).toBe("model");
+      expect(p.current.profit).toBeCloseTo(model[r.id]!.evaluation.profit, 6);
+      expect(p.proposed.profit - p.current.profit).toBeCloseTo(p.delta.profit, 6);
+    }
   });
 
   it("a preview does not change the state", () => {

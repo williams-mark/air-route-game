@@ -82,7 +82,7 @@ export function RouteAircraft({ route }: { route: Route }) {
         <dt>Planned type</dt><dd>{type ? typeShortName(type) : shortTypeLabel(route.typeId)}{type ? `, ${typicalSeats(type)} seats` : ""}</dd>
         {operating.length > 0 && <><dt>Operating</dt><dd>{substituted ? substituted.replace(`Planned ${route.typeId}, flown by `, "") : operating.map((m) => `${m.aircraft} x ${shortTypeLabel(m.typeId)}`).join(", ")}{substituted ? " (substituted)" : " (as planned)"}</dd></>}
         <dt>Flown by</dt><dd>{flying.length === 0 ? "No aircraft assigned right now" : flying.slice(0, 6).map((f) => f.tail).join(", ") + (flying.length > 6 ? ` and ${flying.length - 6} more` : "")}</dd>
-        <dt>You own ({shortTypeLabel(route.typeId)})</dt><dd>{owned.get(route.typeId) ? `${owned.get(route.typeId)!.total} ${shortTypeLabel(route.typeId)} (${owned.get(route.typeId)!.free} free)` : `None${onOrder.get(route.typeId) ? `, ${onOrder.get(route.typeId)} on order` : ""}`}{substituted ? "; the route is flown by substitutes" : ""}</dd>
+        <dt>In your fleet ({shortTypeLabel(route.typeId)})</dt><dd>{owned.get(route.typeId) ? `${owned.get(route.typeId)!.total} ${shortTypeLabel(route.typeId)} (${owned.get(route.typeId)!.free} free)` : `None${onOrder.get(route.typeId) ? `, ${onOrder.get(route.typeId)} on order` : ""}`}{substituted ? "; the route is flown by substitutes" : ""}</dd>
       </dl>
       {!changing ? (
         <div className="rp-actions">
@@ -92,7 +92,7 @@ export function RouteAircraft({ route }: { route: Route }) {
       ) : (
         <div className="rp-acswap">
           <AircraftPicker label="New aircraft type" value={newId} onChange={setNewId} year={year} types={aircraftTypes} hideBlocked defaultOpen={!changed}
-            block={(t) => (a && b ? routeBlock(t, a, b, year) : "Unknown airport")} owned={owned} memoryKey="swap" />
+            block={(t) => (a && b ? routeBlock(t, a, b, year, owned.has(t.id)) : "Unknown airport")} owned={owned} memoryKey="swap" />
           {changed && nextType && (
             <>
               <div className="rp-acswap-cmp" aria-live="polite">
@@ -104,7 +104,7 @@ export function RouteAircraft({ route }: { route: Route }) {
                 <div className="k">Aircraft needed</div><div>{cur ? cur.aircraftEquivalent.toFixed(1) : "–"}</div><div>{proj ? proj.aircraftEquivalent.toFixed(1) : "–"}</div>
               </div>
               <p className="rp-note">At {route.weeklyFrequency} per week, {preview ? "from the live route model with only the type changed (your aircraft, competitors, hub traffic)." : "projected from the route model."}
-                {own ? ` You own ${own.total} ${newId}, ${own.free} free (${own.total - own.free} assigned).` : ""}</p>
+                {own ? ` You have ${own.total} ${newId}, ${own.free} free (${own.total - own.free} assigned).` : ""}</p>
               {none && (
                 <div className="rp-alert" role="alert"><IconAlert size={16} /><div>
                   <b>No {nextType.id} in your fleet</b>

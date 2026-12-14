@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { aircraftTypes, airports } from "@arg/data";
-import { applyCommand, creditLimitUsd, drainEvents, runDays, startingScenario, stepDay, stepOffers, type Offer, type SimState } from "../index";
+import { applyCommand, creditLimitUsd, drainEvents, scheduledBalances, runDays, startingScenario, stepDay, stepOffers, type Offer, type SimState } from "../index";
 
 const fresh = (seed = 2015) => startingScenario(airports, aircraftTypes, seed);
 /** Run until at least `n` offers have been created (open or not), returning the state. */
@@ -105,7 +105,7 @@ describe("expiry", () => {
     while (s.world.day < o.expiresDay + 2) {
       s = stepDay(s);
       const texts = s.pendingEvents.filter((e) => e.kind === "notice").map((e) => (e as { text: string }).text);
-      if (texts.some((t) => t.includes("expiring soon") && t.includes(o.id))) warned = true;
+      if (texts.some((t) => t.includes("expiring soon") && t.includes(`${o.quantity} x`))) warned = true;
       if (!s.offers.some((x) => x.id === o.id)) { gone = true; expect(s.world.day).toBeLessThanOrEqual(o.expiresDay + 1); break; }
       s = { ...s, pendingEvents: [] };
     }
@@ -143,9 +143,28 @@ describe("acceptance", () => {
     expect(state.world.fleet.filter((a) => a.status === "delivery").length).toBe(q);
     const left = state.offers.find((x) => x.id === o.id);
     if (o.quantity > q) expect(left?.quantity).toBe(o.quantity - q); else expect(left).toBeUndefined();
-    // Deposit credited back on delivery.
+    // A purchase: the rest of the price is owed on each delivery day, and the aircraft arrive owned (sold, not returned).
+    expect(order.financing).toBe("purchase");
+    const owed = scheduledBalances(state).filter((b) => b.orderId === order.id);
+    expect(owed).toHaveLength(q);
+    for (const b of owed) expect(b.amountUsd).toBeCloseTo(o.unitPriceUsd * (1 - o.depositFraction), 0);
     const done = runDays(state, Math.max(...order.deliveryDays) - state.world.day + 2);
     expect(done.world.fleet.filter((a) => a.status === "delivery").length).toBe(0);
+    expect(scheduledBalances(done).filter((b) => b.orderId === order.id)).toHaveLength(0);
+    for (const id of order.aircraftIds) expect(done.world.fleet.find((a) => a.id === id)!.financing).toBe("purchase");
+  });
+
+  it("charges the balance on delivery day, not a refund of the deposit", () => {
+    let s = until(3, "endOfLife");
+    s = { ...s, world: { ...s.world, cash: 1e9 } };
+    const o = first(s, "endOfLife")!;
+    const { state } = applyCommand(s, { kind: "acceptOffer", offerId: o.id, quantity: 1 });
+    const order = state.orders.at(-1)!;
+    const before = runDays(state, order.deliveryDays[0]! - state.world.day);
+    const after = runDays(before, 1);
+    expect(after.world.fleet.find((a) => a.id === order.aircraftIds[0])!.status).not.toBe("delivery");
+    // One ordinary day's operations are small next to the balance; the day's cash change is dominated by it.
+    expect(before.world.cash - after.world.cash).toBeGreaterThan(o.unitPriceUsd * (1 - o.depositFraction) * 0.95);
   });
 
   it("refuses when the deposit exceeds cash, or the quantity is out of range", () => {

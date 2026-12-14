@@ -5,6 +5,7 @@ import { AIRCRAFT_TYPES, AIRPORTS, makeAircraft } from "../testing/fixtures";
 import { controlledFareScale, FARE_SOLVER_PARAMS } from "./routeModel";
 import { evaluateLiveRoutes } from "./liveModel";
 import { benchmarkFareFor } from "../demand/fares";
+import type { RivalsState } from "../rivals/types";
 
 const airports = new Map(AIRPORTS.map((a) => [a.id, a]));
 const types = new Map(AIRCRAFT_TYPES.map((t) => [t.id, t]));
@@ -133,6 +134,26 @@ describe("fare floor", () => {
     // And it settles: the floor holds the fare instead of the controller chasing the target.
     const again = shocked(r);
     expect(Math.abs((again.solvedFares[r.id]?.Y ?? r.fares.Y) / r.fares.Y - 1)).toBeLessThan(0.01);
+  });
+
+  it("a seat shortage does not walk economy above the ceiling, and never raises a fare already above it", () => {
+    const a = airports.get("LAX")!, b = airports.get("HNL")!;
+    const ceiling = benchmarkFareFor(a, b) * FARE_SOLVER_PARAMS.ceilingBenchmarkMultiple;
+    // A monopoly (world field with no rival airlines) and a 50% target: the solve keeps raising fares to empty the seats.
+    const noRivals = { field: "world", airlines: [] } as unknown as RivalsState;
+    const scarce = (r: Route): Route => {
+      const live = evaluateLiveRoutes({
+        routes: [r], fleet: fleetOf("B737-800", 2), airports, types, day: SETTLE_DAY, notionalFleet: false, rivals: noRivals, prefs: undefined,
+        homeHub: "LAX", noise: () => 1, solveFares: true,
+      });
+      return { ...r, fares: live.solvedFares[r.id] ?? r.fares };
+    };
+    let r: Route = route("HNL", "B737-800", 7, 0.5);
+    for (let w = 0; w < 80; w++) r = scarce(r);
+    expect(r.fares.Y).toBeLessThanOrEqual(ceiling + 1e-6);
+    expect(r.fares.Y).toBeGreaterThan(ceiling * 0.95); // it did get there: the ceiling, not demand, stopped it
+    const above: Route = { ...r, fares: { Y: ceiling * 1.5 } };
+    expect(scarce(above).fares.Y).toBeLessThanOrEqual(ceiling * 1.5 + 1e-6); // held or cut, never raised further
   });
 
   it("does not bind in normal conditions, and never raises a fare", () => {

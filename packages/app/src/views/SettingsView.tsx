@@ -53,6 +53,12 @@ export default function SettingsView() {
       <header className="page-head"><h1>Settings</h1><p>{desktop ? "Saved on this computer." : "Saved in this browser."}</p></header>
       <section className="panel-box">
         <div className="setting">
+          <div><strong id="s-skin">Look</strong><p>Departure hall or the classic panels.</p></div>
+          <div className="seg" role="group" aria-labelledby="s-skin">
+            {(["hall", "classic"] as const).map((k) => (<button key={k} aria-pressed={ui.skin === k} onClick={() => ui.setSkin(k)}>{k === "hall" ? "Departure hall" : "Classic"}</button>))}
+          </div>
+        </div>
+        <div className="setting">
           <div><strong id="s-theme">Theme</strong><p>Light or dark interface and map.</p></div>
           <div className="seg" role="group" aria-labelledby="s-theme">
             {(["dark", "light"] as const).map((t) => (<button key={t} aria-pressed={ui.theme === t} onClick={() => ui.setTheme(t)}>{t === "dark" ? "Dark" : "Light"}</button>))}
@@ -62,6 +68,13 @@ export default function SettingsView() {
           <div><strong id="s-scale">UI scale</strong><p>Size of text and controls in the shell.</p></div>
           <div className="seg" role="group" aria-labelledby="s-scale">
             {UI_SCALES.map((s) => (<button key={s} aria-pressed={ui.uiScale === s} onClick={() => ui.setUiScale(s)}>{s}%</button>))}
+          </div>
+        </div>
+        <div className="setting">
+          <div><strong id="s-sound">Click sound</strong></div>
+          <div className="sound-settings">
+            <input type="range" min={0} max={100} step={5} value={ui.soundVolume} disabled={!ui.soundOn} aria-label="Click volume" onChange={(e) => ui.setSoundVolume(Number(e.target.value))} />
+            <button type="button" role="switch" className="switch" aria-checked={ui.soundOn} aria-labelledby="s-sound" onClick={() => ui.setSoundOn(!ui.soundOn)}><span /></button>
           </div>
         </div>
         <div className="setting">

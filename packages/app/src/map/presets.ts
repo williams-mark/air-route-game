@@ -80,3 +80,22 @@ export function parseCamera(raw: string | null): SavedCamera | null {
 }
 export const loadCamera = (): SavedCamera | null => { try { return parseCamera(localStorage.getItem(CAMERA_KEY)); } catch { return null; } };
 export const saveCamera = (c: SavedCamera): void => { try { localStorage.setItem(CAMERA_KEY, JSON.stringify({ center: [+c.center[0].toFixed(4), +c.center[1].toFixed(4)], zoom: +c.zoom.toFixed(3) })); } catch { /* ignore */ } };
+
+/**
+ * Bounds around the player's network (route ends and bases), for the camera a new or loaded game opens on. A network that
+ * crosses the antimeridian (Tokyo to San Francisco) is boxed the short way round, with east beyond 180. A single airport
+ * gets a box of `minSpanDeg` around it so the camera does not zoom to street level. Null with no points.
+ */
+export function networkBounds(points: readonly Pick<Airport, "lon" | "lat">[], minSpanDeg = 8): Bounds | null {
+  if (points.length === 0) return null;
+  const lons = points.map((p) => p.lon), lats = points.map((p) => p.lat);
+  let w = Math.min(...lons), e = Math.max(...lons);
+  if (e - w > 180) {
+    const shifted = lons.map((x) => (x < 0 ? x + 360 : x));
+    w = Math.min(...shifted); e = Math.max(...shifted);
+  }
+  let s = Math.min(...lats), n = Math.max(...lats);
+  if (e - w < minSpanDeg) { const c = (w + e) / 2; w = c - minSpanDeg / 2; e = c + minSpanDeg / 2; }
+  if (n - s < minSpanDeg) { const c = (s + n) / 2; s = Math.max(-85, c - minSpanDeg / 2); n = Math.min(85, c + minSpanDeg / 2); }
+  return [w, s, e, n];
+}

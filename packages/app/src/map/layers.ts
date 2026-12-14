@@ -131,7 +131,7 @@ export function buildStaticLayers(inp: LayerInput): Layer[] {
       getText: (a) => labelText(a, band),
       getSize: (a) => (isHub(a) ? 14 : 12), sizeUnits: "pixels", getColor: c.label,
       getPixelOffset: showGlyph ? [20, 0] : [far ? 12 : 9, 0], getTextAnchor: "start", getAlignmentBaseline: "center",
-      fontFamily: "system-ui, -apple-system, 'Segoe UI', sans-serif", fontWeight: 650,
+      fontFamily: "Inter, system-ui, -apple-system, 'Segoe UI', sans-serif", fontWeight: 600,
       fontSettings: { sdf: true, buffer: 8, radius: 8 }, outlineWidth: 3.2, outlineColor: c.labelHalo,
       characterSet: "auto", billboard: false, pickable: false,
       updateTriggers: { getColor: [c], getText: [band], getPixelOffset: [band], getSize: [band] },

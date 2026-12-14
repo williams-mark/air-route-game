@@ -1,0 +1,88 @@
+/* Service & loyalty page. Colours from theme.css only, so light and dark both work. */
+.svc-totals { display: flex; flex-wrap: wrap; gap: .8rem; margin: 0 0 1rem; }
+.svc-totals > div { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: .55rem .9rem; min-width: 10rem; }
+.svc-totals span { display: block; font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: var(--text-dim); }
+.svc-totals b { font-family: var(--font-mono); font-size: 1.15rem; }
+
+.svc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); gap: .9rem; }
+.svc-tile { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: .9rem 1rem; min-width: 0; }
+.svc-tile#svc-cards { grid-column: 1 / -1; }
+.svc-tile > header { display: flex; align-items: center; gap: .55rem; margin-bottom: .7rem; flex-wrap: wrap; }
+.svc-tile h2 { margin: 0; font-size: .82rem; text-transform: uppercase; letter-spacing: .08em; }
+.svc-icon { display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: 8px; background: var(--panel-2); color: var(--accent); }
+.svc-price { margin-left: auto; font-size: .74rem; color: var(--text-dim); font-family: var(--font-mono); }
+
+.svc-seg { flex-wrap: wrap; max-width: 100%; }
+.svc-seg button small { font-size: .68rem; opacity: .8; }
+
+.svc-meter { position: relative; height: 1.3rem; margin-top: .7rem; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); overflow: hidden; }
+.svc-meter span { position: absolute; inset: 0 auto 0 0; background: var(--accent); opacity: .35; }
+.svc-meter em { position: relative; display: block; font-style: normal; font-size: .72rem; line-height: 1.2rem; padding-left: .6rem; }
+
+.svc-lounges { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .45rem; }
+.svc-lounges b { font-family: var(--font-mono); margin-right: .3rem; }
+
+.svc-tile .svc-levels { border: 0; padding: 0; margin: 0; }
+.svc-tile .svc-levels legend { font-size: .74rem; color: var(--text-dim); padding: 0; margin-bottom: .4rem; }
+
+.svc-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: .8rem; }
+.svc-card { display: flex; gap: 1rem; align-items: flex-start; padding: .6rem 0; border-top: 1px solid var(--line); }
+.svc-card:first-child { border-top: 0; padding-top: 0; }
+.svc-card-face { flex: none; width: 7.5rem; aspect-ratio: 1.586; border-radius: 9px; padding: .45rem .55rem; display: flex; align-items: flex-end;
+  color: var(--bg); font-size: .72rem; font-weight: 600; letter-spacing: .04em; box-shadow: var(--shadow);
+  background: linear-gradient(135deg, var(--accent), var(--airport-hub)); }
+.svc-card-premium .svc-card-face { background: linear-gradient(135deg, var(--text), var(--text-dim)); }
+.svc-card-business .svc-card-face { background: linear-gradient(135deg, var(--route-profit), var(--accent)); }
+.svc-card[data-state="locked"] .svc-card-face { opacity: .35; }
+.svc-card-body { flex: 1; min-width: 0; overflow-x: auto; }
+.svc-card-body p { margin: 0 0 .35rem; }
+.svc-offers { border-collapse: collapse; font-size: .84rem; width: 100%; max-width: 38rem; }
+.svc-offers th { text-align: left; font-weight: 500; font-size: .72rem; color: var(--text-dim); padding: 0 .6rem .25rem 0; }
+.svc-offers td { padding: .2rem .6rem .2rem 0; }
+.svc-offers .num { font-family: var(--font-mono); }
+
+@media (max-width: 640px) {
+  .svc-card { flex-direction: column; }
+}
+
+.svc-page .dim { color: var(--text-dim); }
+.svc-tile .svc-levels { display: grid; grid-template-columns: 1fr auto; gap: .35rem .8rem; align-items: center; }
+.svc-tile .svc-levels legend { grid-column: 1 / -1; }
+.svc-tile .svc-level { display: contents; }
+.svc-tile .svc-level .hint { color: var(--text-dim); font-size: .74rem; }
+
+/* All three cards locked for the same reason: one compact row. */
+.svc-cards-locked { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.svc-cards-locked .svc-card-face { width: 4.6rem; font-size: .6rem; opacity: .35; }
+.svc-cards-locked p { margin: 0 0 0 .4rem; }
+.svc-tile select { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: .2rem .4rem; font: inherit; }
+
+/* Loyalty comparison: tiers as columns. */
+.svc-tile#svc-loyalty, .svc-tile#svc-ledger { grid-column: 1 / -1; }
+.svc-compare { border-collapse: collapse; font-size: .84rem; width: 100%; max-width: 46rem; table-layout: fixed; }
+.svc-compare th, .svc-compare td { padding: .3rem .6rem .3rem 0; text-align: left; vertical-align: top; }
+.svc-compare thead th { font-size: .74rem; text-transform: uppercase; letter-spacing: .06em; color: var(--text-dim); font-weight: 600; }
+.svc-compare thead th[aria-current] { color: var(--accent); }
+.svc-compare tbody th { font-weight: 500; color: var(--text-dim); font-size: .76rem; width: 10rem; }
+.svc-compare tbody tr + tr { border-top: 1px solid var(--line); }
+.svc-compare .num { font-family: var(--font-mono); }
+.svc-compare .svc-switch { font-size: .76rem; }
+.svc-basis { font-size: .74rem; margin: .5rem 0 0; }
+
+/* Review step before signing or ending a card deal. */
+.svc-review { border: 1px solid var(--accent); border-radius: 8px; padding: .55rem .75rem; max-width: 38rem; background: var(--panel-2); }
+.svc-review { font-size: .84rem; }
+.svc-review p { margin: 0 0 .4rem; }
+
+/* 30-day ledger. */
+.svc-ledger { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .4rem 1.6rem; }
+.svc-ledger dl { margin: 0; }
+.svc-ledger dl > div { display: flex; justify-content: space-between; gap: .8rem; padding: .18rem 0; font-size: .84rem; }
+.svc-ledger dt { color: var(--text-dim); }
+.svc-ledger dd { margin: 0; font-family: var(--font-mono); }
+.svc-ledger dd.total { font-weight: 650; }
+.svc-ledger dl > div:has(.total) { border-top: 1px solid var(--line); margin-top: .15rem; }
+.svc-card-body { font-size: .88rem; }
+.svc-compare tr.svc-group th { text-align: left; font-size: .74rem; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; padding-top: .6rem; color: var(--text); }
+.svc-compare tr.svc-group th .dim { text-transform: none; letter-spacing: 0; font-weight: 500; }
+.svc-compare tr.svc-illus th, .svc-compare tr.svc-illus td { color: var(--text-dim); font-weight: 500; }

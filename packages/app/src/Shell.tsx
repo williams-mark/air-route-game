@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect, type ReactNode } from "react";
+import { BriefingCard } from "./shell/BriefingCard";
 import { bridge, bumpSpeed, setSpeed, togglePause } from "./sim/useSim";
 import type { Speed } from "./sim/bridge";
 import { useUi, type ViewId } from "./store";
@@ -6,6 +7,7 @@ import { TopBar } from "./shell/TopBar";
 import { DistressBanner } from "./shell/DistressBanner";
 import { GameOver } from "./shell/GameOver";
 import { CampaignReviewCard } from "./shell/CampaignReview";
+import { DealsHost } from "./deals/DealsHost";
 import { Toolbar } from "./shell/Toolbar";
 import { useDock } from "./notify/dockStore";
 import { NotificationDock, minimizeDock, toggleDock } from "./notify/NotificationDock";
@@ -33,6 +35,7 @@ const LAZY: Partial<Record<ViewId, ReturnType<typeof lazy>>> = {
   finance: lazy(() => import("./views/FinanceView")),
   hubs: lazy(() => import("./views/HubsView")),
   farepolicy: lazy(() => import("./views/FarePolicyView")),
+  service: lazy(() => import("./views/ServiceView")),
   hubboard: lazy(() => import("./views/HubBoardView")),
   rivals: lazy(() => import("./views/RivalsView")),
   settings: lazy(() => import("./views/SettingsView")),
@@ -120,6 +123,7 @@ export function Shell() {
         <RoutePanel />
         <TimeControls />
         <TutorialCoach />
+        <BriefingCard />
       </div>
       <NotificationDock />
       <Toasts />
@@ -128,6 +132,7 @@ export function Shell() {
       {saveDialog && <SaveDialog />}
       {!startOpen && !saveDialog && <GameOver />}
       {!startOpen && !saveDialog && <CampaignReviewCard />}
+      {!startOpen && !saveDialog && <DealsHost />}
       {startOpen && <StartScreen />}
     </div>
   );

@@ -1,4 +1,5 @@
 import type { Aircraft, AircraftType, Airport, CabinClass, Day, FarePolicy, Fares, Id, Route, ServiceLevel } from "@arg/contracts";
+import { amenityQualityOf, type AmenityQuality } from "../amenities/amenities";
 import { categoryBlockHours } from "../planner/categories";
 import { effectiveConnectionMarkdown, effectiveTargetLoadFactor, playerHubs } from "./farePolicy";
 import { assign, type AssignPrefs, type ScheduleResult } from "../fleet/scheduler";
@@ -11,7 +12,7 @@ import { dayToDate, daysInMonth } from "../time/calendar";
 import { benchmarkFareFor } from "../demand/fares";
 import { evaluateNetwork } from "./network";
 import { controlledFareScale, FARE_SOLVER_PARAMS, fareScaleForTargetLoadFactor, scaleFares, simulateRouteWeek, type RouteWeek, type RouteWeekOptions } from "./routeModel";
-import type { RouteEvaluation } from "../finance/ledger";
+import { fuelCostWeekly, type RouteEvaluation } from "../finance/ledger";
 
 export interface LiveModelInput {
   routes: readonly Route[];
@@ -43,6 +44,10 @@ export interface LiveModelInput {
   hubs?: readonly Id[];
   /** The airline's service level per cabin (WorldState.serviceLevels). Absent = standard. */
   serviceLevels?: Partial<Record<CabinClass, ServiceLevel>>;
+  /** The airline's amenities (amenities/amenities.ts amenityQualityOf). Absent = none. */
+  amenity?: AmenityQuality;
+  /** World seed for the fuel market wobble (finance/fuel.ts). Absent = the sourced fuel path alone. */
+  fuelSeed?: number;
 }
 
 export interface LiveModelResult {
@@ -97,6 +102,8 @@ export function evaluateLiveRoutes(inp: LiveModelInput): LiveModelResult {
       rivalItineraries: a && b ? rivalItinerariesFor(inp.rivals, a, b, types) : undefined,
       competitors: a && b ? competitorItinerariesFor(inp.rivals, a, b, types, airports) : undefined,
       serviceLevels: inp.serviceLevels,
+      amenity: inp.amenity,
+      fuelSeed: inp.fuelSeed,
     };
     const weekAt = (r: Route) => (a && b ? simulateRouteWeek(r, airports, types, day, weekOpts) : null);
     let priced = route;
@@ -142,6 +149,10 @@ export function evaluateLiveRoutes(inp: LiveModelInput): LiveModelResult {
           floorBinding[route.id] = { floorFare: route.fares.Y * floorScale, target };
         }
       }
+      if (scale > 1) {
+        const ceiling = benchmarkFareFor(a, b) * FARE_SOLVER_PARAMS.ceilingBenchmarkMultiple / route.fares.Y;
+        scale = Math.max(1, Math.min(scale, ceiling));
+      }
       priced = { ...route, fares: scaleFares(route.fares, scale) };
       solvedFares[route.id] = priced.fares;
     }
@@ -182,7 +193,7 @@ export function evaluateLiveRoutes(inp: LiveModelInput): LiveModelResult {
     const t = effectiveTargetLoadFactor(r, inp.farePolicies, airports, inp.hubs);
     if (t !== undefined) (loadCap ??= {})[r.id] = t;
   }
-  const net = evaluateNetwork({ loadCap, competitorsFor, connectionMarkdown: markdown, routes: pricedRoutes, airports, types, day, weeks, fleet: routeFleet, flights: routeFlights, operatedFraction: routeFraction, serviceLevels: inp.serviceLevels });
+  const net = evaluateNetwork({ loadCap, competitorsFor, connectionMarkdown: markdown, routes: pricedRoutes, airports, types, day, weeks, fleet: routeFleet, flights: routeFlights, operatedFraction: routeFraction, serviceLevels: inp.serviceLevels, amenity: inp.amenity, fuelSeed: inp.fuelSeed });
   revenue += net.deltaRevenue / 7;
   routeCosts += net.deltaCosts / 7;
   for (const [id, evaluation] of Object.entries(net.evaluations)) {
@@ -221,12 +232,16 @@ export interface PreviewFigures {
   aircraftEquivalent: number;
   feasible: boolean;
   infeasibleReasons: string[];
+  /** Weekly fuel cost (the ledger's fuel line) and the price it was bought at, USD per gallon at the route's origin. */
+  fuelCost: number;
+  fuelUsdPerGallon: number;
 }
 
 const figures = (e: RouteEvaluation): PreviewFigures => ({
   profit: e.profit, revenue: e.revenue, costs: e.costs, loadFactor: e.loadFactor, passengersPerWeek: e.passengersPerWeek,
   seatsPerWeek: e.seatsPerWeek, seatsPerFlight: e.seatsPerFlight, flightsPerWeek: e.flightsPerWeek,
   aircraftEquivalent: e.aircraftEquivalent, feasible: e.feasible, infeasibleReasons: e.infeasibleReasons,
+  fuelCost: fuelCostWeekly(e), fuelUsdPerGallon: e.fuelUsdPerGallon,
 });
 
 export interface RoutePreview {
@@ -245,6 +260,8 @@ export interface RoutePreview {
   otherRoutesDelta: number;
   /** Largest effects on other routes, by absolute profit change. */
   otherRoutes: { routeId: Id; delta: number }[];
+  /** Other routes the change would fly fewer round trips on, because it takes their aircraft hours. */
+  displaced: DisplacedRoute[];
   /** Operating contribution = route revenue less route costs. Ownership of the owned fleet is charged at company level, not here. */
   ownershipIncluded: boolean;
   /** True when the change flips between owned-fleet and notional-fleet treatment (ownership cost enters or leaves the route figure). */
@@ -262,7 +279,16 @@ export function networkWeeklyResult(state: SimState, day: Day = state.world.day)
   return (r.revenue - r.routeCosts) * 7;
 }
 
-function liveInput(state: SimState, day: Day, routes: readonly Route[], noise: (r: Route) => number): LiveModelInput {
+/**
+ * The live model's reports for the current day, with the demand noise of each route's last report (1 for a new route): the
+ * figures the next daily step would show. The UI uses these for routes that have no report yet (opened today), so a new route
+ * is shown on the same date, fleet, connection and cost basis as every other route and as the route editor's preview.
+ */
+export function modelRouteReports(state: SimState, day: Day = state.world.day): Record<Id, RouteReport> {
+  return evaluateLiveRoutes(liveInput(state, day, state.world.routes, (r) => state.routeReports[r.id]?.demandScale ?? 1)).reports;
+}
+
+export function liveInput(state: SimState, day: Day, routes: readonly Route[], noise: (r: Route) => number): LiveModelInput {
   return {
     routes,
     fleet: state.world.fleet,
@@ -276,6 +302,8 @@ function liveInput(state: SimState, day: Day, routes: readonly Route[], noise: (
     farePolicies: state.world.farePolicies,
     hubs: playerHubs(state),
     serviceLevels: state.world.serviceLevels,
+    amenity: amenityQualityOf(state),
+    fuelSeed: state.world.seed,
     noise,
   };
 }
@@ -293,6 +321,22 @@ const withPatch = (r: Route, p: RoutePatch): Route => ({
  * difference to the live report. So an unchanged patch equals the live report exactly, and a one-dollar fare change shows only
  * what that dollar does. Returns null for an unknown route.
  */
+/** An existing route that a change would fly fewer round trips a week on (the scheduler takes its aircraft hours). */
+export interface DisplacedRoute { routeId: Id; before: number; after: number }
+
+/** Routes whose scheduled round trips fall between two runs of the live model, largest cut first. Notional fleets have no schedule. */
+function displacedRoutes(base: LiveModelResult, next: LiveModelResult, skip?: Id): DisplacedRoute[] {
+  const out: DisplacedRoute[] = [];
+  for (const id of Object.keys(base.reports)) {
+    if (id === skip) continue;
+    const before = base.reports[id]!.scheduling?.scheduledFrequency;
+    const after = next.reports[id]?.scheduling?.scheduledFrequency;
+    if (before === undefined || after === undefined || after >= before) continue;
+    out.push({ routeId: id, before, after });
+  }
+  return out.sort((x, y) => (y.before - y.after) - (x.before - x.after) || (x.routeId < y.routeId ? -1 : 1));
+}
+
 export function previewRoutePatch(state: SimState, routeId: Id, patch: RoutePatch): RoutePreview | null {
   const route = state.world.routes.find((r) => r.id === routeId);
   if (!route) return null;
@@ -316,6 +360,7 @@ export function previewRoutePatch(state: SimState, routeId: Id, patch: RoutePatc
     ...figures(n.evaluation),
     profit: cur.profit + delta.profit, revenue: cur.revenue + delta.revenue, costs: cur.costs + delta.costs,
     loadFactor: Math.max(0, cur.loadFactor + delta.loadFactor), passengersPerWeek: Math.max(0, cur.passengersPerWeek + delta.passengersPerWeek),
+    fuelCost: Math.max(0, fuelCostWeekly(cur) + sub(fuelCostWeekly)),
   };
   const others = Object.keys(base.reports)
     .filter((id) => id !== routeId && next.reports[id])
@@ -331,6 +376,7 @@ export function previewRoutePatch(state: SimState, routeId: Id, patch: RoutePatc
     delta,
     otherRoutesDelta: others.reduce((s, x) => s + x.delta, 0),
     otherRoutes: others.slice(0, 5),
+    displaced: displacedRoutes(base, next, routeId),
     ownershipIncluded: (live ?? b).notionalFleet,
     ownershipTreatmentChanges: b.notionalFleet !== n.notionalFleet,
     drift: live ? live.evaluation.profit - b.evaluation.profit : 0,
@@ -340,6 +386,8 @@ export function previewRoutePatch(state: SimState, routeId: Id, patch: RoutePatc
 /** Preview of a route the player has not opened yet, added to the live network (fleet, rivals, hub traffic as in the daily step). */
 export function previewNewRoute(state: SimState, draft: Omit<Route, "id">, day: Day = state.world.day, categoryId?: Id): {
   figures: PreviewFigures; ownershipIncluded: boolean; otherRoutesDelta: number; otherRoutes: { routeId: Id; delta: number }[];
+  /** Existing routes that would fly fewer round trips a week once this one takes its aircraft hours. */
+  displaced: DisplacedRoute[];
   /** What the scheduler would assign (null for a notional fleet): which owned aircraft would fly it, and how many round trips. */
   scheduling: RouteReport["scheduling"];
   /** Share of the planned round trips the fleet can fly. */
@@ -377,8 +425,33 @@ export function previewNewRoute(state: SimState, draft: Omit<Route, "id">, day: 
   return {
     figures: figures(rep.evaluation), ownershipIncluded: rep.notionalFleet, scheduling: rep.scheduling, operatedFraction: rep.operatedFraction,
     requestedFrequency: draft.weeklyFrequency, achievableFrequency: achievable, hoursNeeded: hrs.needed, hoursFree: Math.max(0, hrs.free), capped: hoursLimited,
-    otherRoutesDelta: others.reduce((s, x) => s + x.delta, 0), otherRoutes: others.slice(0, 5),
+    otherRoutesDelta: others.reduce((s, x) => s + x.delta, 0), otherRoutes: others.slice(0, 5), displaced: displacedRoutes(base, next, id),
   };
+}
+
+/**
+ * Highest weekly frequency, at most `draft.weeklyFrequency`, at which the route (new, or `routeId` when editing one) takes no round
+ * trips from the player's other routes. Scheduler only (no demand model), so it is cheap enough to call on a click. 0 when even one
+ * round trip would cut another route.
+ */
+export function protectedFrequency(state: SimState, draft: Omit<Route, "id">, opts: { routeId?: Id; categoryId?: Id; day?: Day } = {}): number {
+  const id = opts.routeId ?? "__preview__";
+  const day = opts.day ?? state.world.day;
+  const cat = opts.categoryId && state.planner?.categories?.[opts.categoryId] ? opts.categoryId : undefined;
+  const withCat: SimState = cat && !opts.routeId ? { ...state, planner: { ...state.planner!, routeCategory: { ...(state.planner!.routeCategory ?? {}), [id]: cat } } } : state;
+  const others = state.world.routes.filter((r) => r.id !== id);
+  const run = (rs: readonly Route[]) => {
+    const inp = liveInput(withCat, day, rs, () => 1);
+    return assign(rs, inp.fleet, { airports: inp.airports, types: inp.types, prefs: inp.prefs, homeHub: inp.homeHub });
+  };
+  // Editing a route compares with today's schedule (the route at its current frequency), as the preview's `displaced` does.
+  const base = run(opts.routeId ? state.world.routes : others);
+  const keeps = (f: number) => {
+    const res = run([...others, { ...draft, id, weeklyFrequency: f }]);
+    return others.every((r) => (res.routes[r.id]?.scheduledFrequency ?? 0) >= (base.routes[r.id]?.scheduledFrequency ?? 0));
+  };
+  for (let f = Math.max(0, Math.floor(draft.weeklyFrequency)); f >= 1; f--) if (keeps(f)) return f;
+  return 0;
 }
 
 /** Weekly route profit by month of the year containing `day`, from the live model on the 15th of each month (no daily noise). */

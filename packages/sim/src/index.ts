@@ -8,12 +8,13 @@ import { simulateRouteWeek } from "./route/routeModel";
 import { evaluateLiveRoutes } from "./route/liveModel";
 import { makeRng, mixSeed } from "./rng";
 import { checkCostUsd, checkEndDay, dueCheck, initialMeta, MAINTENANCE_PARAMS, maintenanceEnabled, resetAfterCheck } from "./fleet/maintenance";
-import { FINANCING_PARAMS, isRetired, LIFECYCLE_PARAMS, obsolescenceMultiplier } from "./fleet/lifecycle";
+import { deliveryBalanceUsd, FINANCING_PARAMS, isRetired, LIFECYCLE_PARAMS, obsolescenceMultiplier } from "./fleet/lifecycle";
 import { assign, DEFAULT_HOME_HUB } from "./fleet/scheduler";
 import { homeHubOf } from "./fleet/hubs";
 import { diversityOf } from "./fleet/diversity";
 import { plannerPrefs } from "./planner/forecast";
 import { refreshCategoryRanking } from "./planner/rebalance";
+import { amenityDayInput, amenityQualityOf, stepAmenities } from "./amenities/amenities";
 import { evaluateNetwork } from "./route/network";
 import { pushEvents } from "./commands";
 import { playerHubs } from "./route/farePolicy";
@@ -22,10 +23,13 @@ import { stepOffers } from "./offers";
 import { airportOpen, closureOf, dayLabel } from "./world/closures";
 import { pandemicEnabled, pandemicFactor, pandemicNewsOn } from "./demand/pandemic";
 import { isBankrupt, overdraftInterestUsd, stepCredit } from "./finance/credit";
+import { isValuationDay, withValuation } from "./finance/valuation";
 import { rivalItinerariesFor, stepRivals } from "./rivals";
+import { closeDueDeal, reviewDeals } from "./deals";
 import { DEFAULT_SIM_PARAMS, FARE_FLOOR_NOTICE_DAYS, FULL_ROUTE_LOAD_FACTOR, type AircraftMeta, type CheckKind, type RouteReport, type SimParams, type SimState } from "./state";
 
 export { makeRng };
+export * from "./amenities";
 export * from "./demand/market";
 export * from "./demand/metros";
 export * from "./demand/choice";
@@ -35,6 +39,8 @@ export * from "./world/regions";
 export * from "./world/closures";
 export * from "./finance/ledger";
 export * from "./finance/fuel";
+export * from "./finance/exposure";
+export * from "./finance/valuation";
 export * from "./finance/credit";
 export * from "./finance/indirect";
 export * from "./time/clock";
@@ -58,6 +64,7 @@ export * from "./cabin/experience";
 export { fleetGroups, averageSeats, evaluateWithFleet } from "./route/routeModel";
 export type { FleetGroup } from "./route/routeModel";
 export * from "./commands";
+export * from "./deals";
 export * from "./fleet/hubs";
 export * from "./fleet/diversity";
 export * from "./fleet/disposal";
@@ -182,7 +189,7 @@ export function stepDay(state: WorldState | SimState): WorldState | SimState {
       ac.ageDays = order?.ageDays ?? 0;
       // Purchase: the balance of the net price is paid at delivery. Lease: nothing due now (payments accrue from delivery).
       // Offer/legacy orders (no financing): the deposit is credited back as before.
-      if (order?.financing === "purchase") cashAdjust -= (order.unitPriceUsd * (1 - FINANCING_PARAMS.purchaseDownFraction));
+      if (order?.financing === "purchase") cashAdjust -= deliveryBalanceUsd(order);
       else if (order && order.financing === undefined) cashAdjust += order.depositUsd / order.count;
       m.deliveryDay = null;
       say(`Delivered ${ac.tailNumber} (${ac.typeId})${order ? ` from ${order.id}` : ""}.`);
@@ -256,6 +263,11 @@ export function stepDay(state: WorldState | SimState): WorldState | SimState {
     hubs: playerHubs(state),
     // The solve corrects for how far the whole flight (connections included) ended from the target last time (see liveModel).
     previousReports: state.routeReports,
+    // The airline's service setting per cabin: the forecasts (liveInput) already use it, so the daily run must too.
+    serviceLevels: world.serviceLevels,
+    amenity: amenityQualityOf(state),
+    // The fuel market wobble (finance/fuel.ts): same seed as every forecast and every rival, so all pay one price.
+    fuelSeed: world.seed,
   });
   const { schedule, reports } = live;
   // Fare floor and "full route" bookkeeping on the reports (weekly values carried through the other days of the week).
@@ -344,10 +356,19 @@ export function stepDay(state: WorldState | SimState): WorldState | SimState {
   const interest = overdraftInterestUsd(world.cash);
   // World field: HQ, sales and other indirect costs as a share of revenue, like the rivals (finance/indirect.ts).
   const indirect = playerIndirectUsd(state, revenue);
-  const costs = routeCosts + fleetCost + interest + indirect;
-  const profit = revenue - costs;
+  // Amenities, loyalty and card deals (amenities/amenities.ts): a company-level cost line, and card fees and paid Wi-Fi as income.
+  const amen = stepAmenities(state, amenityDayInput(
+    fleet.filter((ac) => !retiredIds.has(ac.id)), types,
+    Object.values(schedule.aircraft).map((l) => l.blockHoursPerWeek),
+    Object.values(reports).map((r) => r.evaluation.passengersPerWeek),
+    revenue,
+  ));
+  if (amen) for (const n of amen.notices) say(n);
+  const costs = routeCosts + fleetCost + interest + indirect + (amen?.costUsd ?? 0);
+  const totalRevenue = revenue + (amen?.revenueUsd ?? 0);
+  const profit = totalRevenue - costs;
   const cash = world.cash + profit + cashAdjust;
-  const snapshot: FinanceSnapshot = { day, cash, revenue, costs, profit };
+  const snapshot: FinanceSnapshot = { day, cash, revenue: totalRevenue, costs, profit };
 
   const snapshots = state.snapshots.length >= params.snapshotHistory
     ? [...state.snapshots.slice(state.snapshots.length - params.snapshotHistory + 1), snapshot]
@@ -367,6 +388,7 @@ export function stepDay(state: WorldState | SimState): WorldState | SimState {
     routeReports: reports,
     events,
     fleetMeta: meta,
+    ...(amen ? { amenities: amen.amenities } : {}),
     // Absent until the overhead is first charged, so airlines inside the free type allowance keep a byte-identical state.
     ...(diversity.dailyUsd > 0 || state.diversity
       ? { diversity: { lastUsd: diversity.dailyUsd, totalUsd: (state.diversity?.totalUsd ?? 0) + diversity.dailyUsd } }
@@ -378,9 +400,13 @@ export function stepDay(state: WorldState | SimState): WorldState | SimState {
   const frozen: SimState = credit.bankrupt ? { ...tracked, speed: 0 } : markCampaignReview(tracked);
   const reviewNow = !credit.bankrupt && campaignOf(tracked)?.reviewDay == null && campaignOf(frozen)?.reviewDay != null;
   const reviewNotice: SimEvent[] = reviewNow ? [{ kind: "notice", day: day + 1, text: `${state.airlineName}: the campaign has reached its end date. The review is ready.` }] : [];
-  const pushed = pushEvents(frozen, [...events, ...notices, ...credit.notices.map((text): SimEvent => ({ kind: "notice", day, text })), ...reviewNotice]);
+  // Company value (finance/valuation.ts): one estimate a month, taken as the new month opens, so the bridge compares month ends.
+  const valued = !credit.bankrupt && isValuationDay(day + 1) ? withValuation(frozen) : frozen;
+  const pushed = pushEvents(valued, [...events, ...notices, ...credit.notices.map((text): SimEvent => ({ kind: "notice", day, text })), ...reviewNotice]);
   // A failed airline stops here: no more offers or rival moves.
-  return credit.bankrupt ? pushed : stepOffers(stepRivals(pushed, day));
+  // Takeovers (deals/): a closing due today merges before the rivals move, so the acquired airline never acts; offers lapse and
+  // rivals may bid after they have moved.
+  return credit.bankrupt ? pushed : reviewDeals(stepOffers(stepRivals(closeDueDeal(pushed), day)));
 }
 
 /**

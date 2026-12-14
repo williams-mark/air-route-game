@@ -105,7 +105,7 @@ function copy(step: StepId): StepCopy {
       title: "Other airlines",
       target: '.toolbar button[aria-label="Competitors"]',
       todo: "Open the Competitors screen.",
-      body: <p>Other airlines hold certificates too. Competitors shows where they fly, how often and on what. Their finances are hidden.</p>,
+      body: <p>Other airlines hold certificates too. Competitors shows where they fly, how often and on what. Their finances show only as outside estimates.</p>,
     };
     case "orders": return {
       title: "Ordering aircraft",

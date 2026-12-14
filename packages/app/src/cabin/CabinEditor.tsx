@@ -6,7 +6,7 @@ import {
   validateCabinLayout, type Deck,
 } from "@arg/sim";
 import {
-  CLASS_LABEL, fillEconomy, maxRowsFor, newSection, projectRoute, sectionLengthShare, sectionOf, setSection, signed, usd,
+  CLASS_LABEL, fillEconomy, maxRowsFor, newSection, projectRoute, sectionLengthShare, sectionOf, setSection, signed, usd, usdDelta, usdExact,
 } from "./helpers";
 import { SeatMap } from "./SeatMap";
 import "./cabin.css";
@@ -163,7 +163,7 @@ export function CabinEditor({ type, layout, onChange, day, defaultRoute }: Props
                 {proj && proj.feasible && refProj ? (
                   <dl className="mini">
                     <dt>Revenue per flight</dt><dd>{usd(proj.revenuePerFlight)} <span className={`delta ${tone(proj.revenuePerFlight - refProj.revenuePerFlight, 1)}`}>{refProj.feasible ? `${signed((proj.revenuePerFlight / refProj.revenuePerFlight - 1) * 100, 0)}%` : ""}</span></dd>
-                    <dt>Profit per flight</dt><dd>{usd(proj.profitPerFlight)}</dd>
+                    <dt>Profit per flight</dt><dd title="Exact figures: the choice between two layouts is often closer than a rounded $k shows">{usdExact(proj.profitPerFlight)} <span className={`delta ${tone(proj.profitPerFlight - refProj.profitPerFlight, 1)}`}>{usdDelta(proj.profitPerFlight - refProj.profitPerFlight)} vs standard</span></dd>
                     <dt>Load factor</dt><dd>{(proj.loadFactor * 100).toFixed(0)}%</dd>
                   </dl>
                 ) : <p className="sec-off">{proj?.reason ?? "Cannot fly this route."}</p>}

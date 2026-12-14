@@ -36,6 +36,10 @@ export const routeName = (r: Pick<Route, "origin" | "destination">) => `${r.orig
  */
 let liveRivals: () => RivalsState | null | undefined = () => null;
 export function setLiveRivalsSource(fn: () => RivalsState | null | undefined): void { liveRivals = fn; }
+/** The running game's world seed, which drives the fuel market wobble (sim finance/fuel.ts); undefined before a game loads. */
+let liveFuelSeed: () => number | undefined = () => undefined;
+export function setLiveFuelSeedSource(fn: () => number | undefined): void { liveFuelSeed = fn; }
+export const currentFuelSeed = (): number | undefined => liveFuelSeed();
 
 /** The world field's competing itineraries on a pair (undefined outside the world field: the sim's stand-in rival applies). */
 export function liveCompetitors(origin: Id, destination: Id, world: World = dataWorld) {
@@ -48,7 +52,7 @@ export const isWorldField = (): boolean => liveRivals()?.field === "world";
 
 /** Full weekly picture for a route on `day`, or null for unknown airports/types. */
 export function projectRoute(route: Route, day: Day, world: World = dataWorld, serviceLevels?: Partial<Record<CabinClass, ServiceLevel>>): RouteWeek | null {
-  return simulateRouteWeek(route, world.airports, world.types, day, { serviceLevels, competitors: liveCompetitors(route.origin, route.destination, world) });
+  return simulateRouteWeek(route, world.airports, world.types, day, { serviceLevels, competitors: liveCompetitors(route.origin, route.destination, world), fuelSeed: liveFuelSeed() });
 }
 
 // --- Live forecasts --------------------------------------------------------
@@ -129,8 +133,12 @@ export function fareFloorText(rep: { evaluation: { loadFactor: number }; fareFlo
 export const FULL_ROUTE_WEEKS = 4;
 export const FULL_ROUTE_WARNING = "Route is full: raise fares or add frequency; set a target in Fare policy.";
 /** The warning text when the route has held >=98% load for 4+ weeks and has no fare target (own or from a policy); else null. */
-export function fullRouteWarning(rep: { fullWeeks?: number } | undefined, hasTarget: boolean): string | null {
-  return !hasTarget && (rep?.fullWeeks ?? 0) >= FULL_ROUTE_WEEKS ? FULL_ROUTE_WARNING : null;
+/** The same warning while the Board sets fares (regulated tutorial era): fares cannot move, so only capacity helps. */
+export const FULL_ROUTE_WARNING_REGULATED = "Route is full: add frequency or fly a bigger aircraft (the Board sets fares).";
+export function fullRouteWarning(rep: { fullWeeks?: number } | undefined, hasTarget: boolean, faresLocked = false): string | null {
+  if ((rep?.fullWeeks ?? 0) < FULL_ROUTE_WEEKS) return null;
+  if (faresLocked) return FULL_ROUTE_WARNING_REGULATED;
+  return hasTarget ? null : FULL_ROUTE_WARNING;
 }
 
 /** Load factor an opening fare is priced to clear at (the benchmark fare filled routes to 100% for weeks). */
@@ -159,7 +167,7 @@ export function ownershipReason(typeId: string, o: TypeOwnership): string {
     if (o.onRoute === o.owned) return `all ${o.owned} of your ${typeId} already fly this route`;
     return `${o.onRoute} of your ${o.owned} ${typeId} fly this route and the rest fly other routes`;
   }
-  return `${o.free} of your ${o.owned} ${typeId} are free, but the scheduler is still substituting`;
+  return `${o.free} of your ${o.owned} ${typeId} are free, but another type was scheduled`;
 }
 
 // --- Frequency sweep -------------------------------------------------------
@@ -182,6 +190,28 @@ export function frequencySweep(draft: RouteDraft, day: Day, world: World = dataW
   }
   return out;
 }
+
+/** Frequencies the live sweep prices: each live preview costs ~5 ms, so a full 1..28 sweep would stall the creator. */
+export const LIVE_SWEEP_FREQS = [1, 2, 3, 4, 5, 6, 7, 10, 14, 21, 28] as const;
+
+/**
+ * The same sweep on the live model the creator's headline uses (your network, fleet and rivals). Bars must come from the headline's model:
+ * the standalone sweep prices a notional fleet with no rival schedules and can be red at every frequency while the live figure is profitable.
+ */
+export function liveFrequencySweep(sim: SimState, draft: RouteDraft, categoryId?: string, freqs: readonly number[] = LIVE_SWEEP_FREQS): SweepPoint[] {
+  return freqs.map((f) => {
+    const pv = previewNewRoute(sim, { ...draft, weeklyFrequency: f }, undefined, categoryId);
+    const ev = pv?.figures;
+    return { frequency: f, profit: ev?.profit ?? 0, revenue: ev?.revenue ?? 0, loadFactor: ev?.loadFactor ?? 0, feasible: !!ev?.feasible && (pv?.operatedFraction ?? 0) > 0 };
+  });
+}
+
+/**
+ * Colour of one profit bar: the sign of the figure it shows, never of another model's figure. Above `cap` (the most the hub's free
+ * hours allow) a feasible bar is "cap": drawn as an outline, because the route cannot open there today however green the figure.
+ */
+export const barTone = (p: { feasible: boolean; profit: number; frequency?: number }, cap = Infinity): "off" | "cap" | "pos" | "neg" =>
+  !p.feasible ? "off" : (p.frequency ?? 0) > cap ? "cap" : p.profit >= 0 ? "pos" : "neg";
 
 /** Highest-profit feasible point; ties go to the lower frequency. Null when nothing is feasible. */
 export function bestFrequency(points: readonly SweepPoint[]): SweepPoint | null {
@@ -225,7 +255,9 @@ export function parseFares(input: Partial<Record<CabinClass, string>>): Fares | 
 }
 
 export function faresToText(f: Fares): Record<CabinClass, string> {
-  return { F: f.F?.toString() ?? "", J: f.J?.toString() ?? "", W: f.W?.toString() ?? "", Y: String(f.Y) };
+  // Whole dollars: auto-pricing solves fares to fractions of a dollar, which nobody wants to read or type.
+  const t = (v: number | undefined) => (v === undefined ? "" : String(Math.round(v)));
+  return { F: t(f.F), J: t(f.J), W: t(f.W), Y: t(f.Y) };
 }
 
 // --- Tiers / months --------------------------------------------------------

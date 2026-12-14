@@ -5,24 +5,28 @@ import { aircraftTypes, airportById } from "@arg/data";
 import { AircraftPicker } from "../aircraft/AircraftPicker";
 import { rangeNote, routeBlock, usableRangeKm } from "../aircraft/availability";
 import { usePickerMemory } from "../aircraft/memory";
-import { categoryBlockHours, dayToDate, routeHourSummary } from "@arg/sim";
-import { categoriesOf } from "../fleet/categories";
+import { categoryBlockHours, dayToDate, fuelCostWeekly, protectedFrequency, routeHourSummary } from "@arg/sim";
+import { categoriesOf, defaultCategoryFor } from "../fleet/categories";
 import { ownedOrOrderedTypeIds } from "../fleet/typeTable";
 import { useUi } from "../store";
 import { bridge, useSim } from "../sim/useSim";
 import { routeCompetitors } from "../rivals/helpers";
 import { AirportField } from "./AirportField";
 import { FrequencyBars } from "./charts";
-import { FareFields, FrequencyField, Stat, useDebounced } from "./editor";
+import { FrequencyField, useDebounced } from "./editor";
+import { Chip, DisplacedBlock, FuelCheck, HoursGauge, Ring } from "./creatorParts";
+import { fareNote } from "../shell/inputNotes";
+import { IconClose, IconPause, IconPeople, IconPlane, IconStar, IconSwap } from "../shell/icons";
 import {
-  bestFrequency, bestType, eligibleTypes, faresToText, frequencySweep, marketFares, marketInfo, parseFares, projectRoute, rivalPresence, routeName, isWorldField,
-  openingFares, OPENING_FARE_LOAD_FACTOR, operatingMix, parseTargetLf, previewNewRoute, substitutionText, TARGET_LF_MESSAGE, validateRouteDraft, type RouteDraft,
+  bestFrequency, bestType, CABINS, eligibleTypes, fareHint, faresToText, frequencySweep, liveFrequencySweep, marketFares, marketInfo, parseFares, projectRoute, rivalPresence, routeName, isWorldField,
+  LIVE_SWEEP_FREQS, openingFares, OPENING_FARE_LOAD_FACTOR, operatingMix, parseTargetLf, previewNewRoute, profitBasis, substitutionText, TARGET_LF_MESSAGE, validateRouteDraft, type RouteDraft,
 } from "./helpers";
 import { pct, usd, usdSigned } from "./fmt";
 import { useCreation, useToasts } from "./store";
 import { HubMoveCallout } from "./HubMoveCallout";
 
-const SEG_LABEL = { business: "Business", leisure: "Leisure", vfr: "Visiting family", budget: "Budget" } as const;
+const SEG_LABEL = { business: "Business", leisure: "Leisure", vfr: "Family", budget: "Budget" } as const;
+const SEG_LONG = { business: "Business travellers", leisure: "Leisure travellers", vfr: "Visiting friends and relatives", budget: "Budget travellers" } as const;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export function RouteCreator() {
@@ -36,27 +40,24 @@ export function RouteCreator() {
   const destination = c.destination ? airportById.get(c.destination) : undefined;
   return (
     <>
-      <div className="sandbox-banner" role="status"><b>Paused sandbox.</b> Nothing is committed until Open route.</div>
-      <header className="rp-head">
-        <div>
-          <h2 id="rp-title" tabIndex={-1} ref={titleRef}>New route</h2>
-          <p>Pick two airports on the map or type codes.</p>
-        </div>
-        <button type="button" className="sandbox-close" aria-label="Close sandbox and resume the clock" title="Close the sandbox (Esc) and restore the game speed" onClick={() => c.end()}>Close sandbox</button>
+      <header className="rp-head rc-head">
+        <h2 id="rp-title" tabIndex={-1} ref={titleRef}>New route</h2>
+        <span className="rc-pill" role="status" title="Paused. The route is a draft until Open route; opening a hub or outstation is a separate purchase, paid when you confirm it.">
+          <IconPause size={13} />Route draft
+        </span>
+        <button type="button" className="icon-btn sandbox-close" aria-label="Close sandbox and resume the clock" title="Close (Esc)" onClick={() => c.end()}><IconClose size={16} /></button>
       </header>
       <div className="rp-scroll">
         <div className="rp-pair">
           <AirportField label="From" value={c.origin} onChange={(id) => (id ? c.assign(id, "origin") : c.clear("origin"))} exclude={c.destination ? [c.destination] : []}
             picking={c.pick === "origin"} onPickMode={() => c.setPick("origin")} autoFocus={!c.origin} />
-          <button type="button" className="icon-btn rp-swap" aria-label="Swap origin and destination" title="Swap" disabled={!c.origin && !c.destination} onClick={c.swap}>{"⇅"}</button>
+          <button type="button" className="icon-btn rp-swap" aria-label="Swap origin and destination" title="Swap" disabled={!c.origin && !c.destination} onClick={c.swap}><IconSwap size={16} /></button>
           <AirportField label="To" value={c.destination} onChange={(id) => (id ? c.assign(id, "destination") : c.clear("destination"))} exclude={c.origin ? [c.origin] : []}
             picking={c.pick === "destination"} onPickMode={() => c.setPick("destination")} />
         </div>
         {origin && destination ? (
           <PairSandbox key={`${origin.id}-${destination.id}`} originId={origin.id} destinationId={destination.id} />
-        ) : (
-          <p className="rp-empty">Pick both ends to see the market and a projection.</p>
-        )}
+        ) : null}
       </div>
     </>
   );
@@ -69,7 +70,8 @@ function PairSandbox({ originId, destinationId }: { originId: string; destinatio
   const selectUi = useUi((s) => s.select);
   const a = airportById.get(originId)!, b = airportById.get(destinationId)!;
   const wkDay = Math.floor(day / 7) * 7;
-  const year = dayToDate(wkDay);
+  // The calendar year of today, not of the week's first day (1 Jan can fall in the previous year's last week).
+  const year = dayToDate(day);
   const market = useMemo(() => marketInfo(a, b), [a, b]);
   const rival = useMemo(() => rivalPresence(a, b), [a, b]);
   // World field: the airlines that really fly this trip (same as the Competitors screen), not the classic stand-in.
@@ -143,42 +145,92 @@ function PairSandbox({ originId, destinationId }: { originId: string; destinatio
   );
   useEffect(() => { if (!fareTouched && suggested) setFareTextRaw(faresToText(suggested)); }, [suggested, fareTouched]);
   const categories = useMemo(() => categoriesOf(sim), [sim?.planner]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [categoryId, setCategoryId] = useState<string>("");
+  // Routes default to a category (owner rule): the one the chosen type's aircraft are in. null = that default; "" = this type only.
+  const [catChoice, setCategoryId] = useState<string | null>(null);
+  useEffect(() => { setCategoryId(null); }, [typeId]);
+  const defaultCat = useMemo(() => defaultCategoryFor(sim, aircraftTypes.find((t) => t.id === typeId)), [sim?.planner, sim?.world.fleet, typeId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const categoryId = catChoice ?? defaultCat?.id ?? "";
   const category = categories.find((x) => x.id === categoryId);
-  const livePrevAll = useMemo(() => (sim && typeId ? previewNewRoute(sim, dDraft, undefined, category?.id) : null), [dDraft, typeId, sim?.world.day, sim?.world.fleet, category?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Block-hour pool of the origin hub for the chosen type (live figures); with an aircraft category, the category's pool. The open command
+  // refuses more hours than are free there, so capFreq is the most this route can open at. The live preview would otherwise price the
+  // requested frequency with substitute types (a cold review saw "Profit / wk at 3/wk" showing the 10/wk figure).
+  const perFlight = sim && typeId ? routeHourSummary(sim, originId, destinationId, typeId, 1) : null;
+  const typeHours = sim && typeId ? routeHourSummary(sim, originId, destinationId, typeId, freq) : null;
+  const catPool = sim && category ? categoryBlockHours(sim, category.id, originId) : null;
+  const hours = typeHours && catPool ? { needed: typeHours.needed, available: catPool.available, used: catPool.used, free: catPool.free } : typeHours;
+  const capFreq = hours && perFlight && perFlight.needed > 0 ? Math.max(0, Math.floor((hours.free + 1e-9) / perFlight.needed)) : Infinity;
+  const previewFreq = capFreq >= 1 ? Math.min(dDraft.weeklyFrequency, capFreq) : dDraft.weeklyFrequency;
+  const livePrevAll = useMemo(
+    () => (sim && typeId ? previewNewRoute(sim, { ...dDraft, weeklyFrequency: previewFreq }, undefined, category?.id) : null),
+    [dDraft, previewFreq, typeId, sim?.world.day, sim?.world.fleet, category?.id], // eslint-disable-line react-hooks/exhaustive-deps
+  );
   // No aircraft could fly it today: keep the standalone "planned, not yet operating" projection (what it would earn once you have the aircraft) instead of an idle-route loss.
   const planned = !!livePrevAll && !livePrevAll.ownershipIncluded && livePrevAll.operatedFraction === 0;
   const livePrev = planned ? null : livePrevAll;
   const ev = livePrev ? { ...(week?.evaluation ?? livePrev.figures), ...livePrev.figures } : week?.evaluation;
   const operating = livePrev ? operatingMix(livePrev.scheduling, sim!.world.fleet) : [];
   const substituted = substitutionText(typeId, operating, shortTypeLabel);
-  const sweep = useMemo(() => (typeId ? frequencySweep(dDraft, wkDay) : []), [dDraft.origin, dDraft.destination, dDraft.typeId, dDraft.fares, wkDay, typeId]); // eslint-disable-line react-hooks/exhaustive-deps
-  // The suggestion must be something the origin hub can actually fly: the open command refuses more block hours than are free there.
-  const perFlight = sim && typeId ? routeHourSummary(sim, originId, destinationId, typeId, 1) : null;
-  const maxFit = perFlight && perFlight.needed > 0 ? Math.max(0, Math.floor((perFlight.free + 1e-9) / perFlight.needed)) : Infinity;
-  const best = useMemo(() => bestFrequency(sweep.filter((p) => p.frequency <= maxFit)), [sweep, maxFit]);
-  // "Use best" is priced on the same live model as the headline, so the two always compare like with like. The chart below stays the
-  // standalone model (its shape is useful, its absolute numbers are not), and the suggestion is dropped when the live model says it is no better.
-  const liveBest = useMemo(
-    () => (sim && typeId && best && !planned && best.frequency !== dDraft.weeklyFrequency ? previewNewRoute(sim, { ...dDraft, weeklyFrequency: best.frequency }, undefined, category?.id) : null),
-    [best?.frequency, dDraft, typeId, planned, sim?.world.day, sim?.world.fleet], // eslint-disable-line react-hooks/exhaustive-deps
+  // The bars come from the headline's model: the live sweep on your network, fleet and rivals when the route can fly now, else the standalone
+  // model (which the headline then uses too). Mixing them coloured bars red while the headline was profitable. Repriced once a sim week.
+  const liveSweep = !!sim && !!typeId && !planned;
+  const fareSweep = useMemo(
+    () => (!typeId ? [] : liveSweep ? liveFrequencySweep(sim!, dDraft, category?.id) : frequencySweep(dDraft, wkDay)),
+    [dDraft.origin, dDraft.destination, dDraft.typeId, dDraft.fares, wkDay, typeId, liveSweep, sim?.world.fleet, category?.id], // eslint-disable-line react-hooks/exhaustive-deps
   );
-  const useBest = best && (planned || !livePrev) ? { frequency: best.frequency, profit: best.profit }
-    : best && liveBest && livePrev && liveBest.figures.feasible && liveBest.figures.profit > livePrev.figures.profit ? { frequency: best.frequency, profit: liveBest.figures.profit }
-    : null;
+  // While the fare follows the frequency (the player has not typed one), each bar is priced at its own suggested fare, as the headline
+  // would be if that bar were picked; else the bars moved whenever the frequency changed. A fare search per bar costs ~50 ms, so the
+  // sweep runs one frequency per task and swaps in when done; until then the bars use the fares on screen and the caption says so.
+  const autoFares = liveSweep && !fareTouched;
+  const autoKey = `${originId}|${destinationId}|${typeId}|${category?.id ?? ""}|${wkDay}|${sim?.world.fleet.length ?? 0}`;
+  const [autoSweep, setAutoSweep] = useState<{ key: string; points: ReturnType<typeof liveFrequencySweep> } | null>(null);
+  useEffect(() => {
+    if (!autoFares || !sim || !typeId) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const pts: ReturnType<typeof liveFrequencySweep> = [];
+    let i = 0;
+    const step = () => {
+      if (cancelled) return;
+      const f = LIVE_SWEEP_FREQS[i++]!;
+      const base = { origin: originId, destination: destinationId, weeklyFrequency: f, fares: { Y: mf.Y }, typeId };
+      const fares = openingFares(sim, base);
+      pts.push(fares ? liveFrequencySweep(sim, { ...base, fares }, category?.id, [f])[0]! : { frequency: f, profit: 0, revenue: 0, loadFactor: 0, feasible: false });
+      if (i < LIVE_SWEEP_FREQS.length) timer = setTimeout(step, 0);
+      else setAutoSweep({ key: autoKey, points: pts });
+    };
+    timer = setTimeout(step, 120);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [autoKey, autoFares]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ownFares = autoFares && autoSweep?.key === autoKey;
+  const sweep = ownFares ? autoSweep!.points : fareSweep;
+  // The suggestion must be something the origin hub can actually fly: the open command refuses more block hours than are free there.
+  // "Best" is the most profitable frequency within the cap, and only if it makes money: never a star on a loss.
+  // When only bars past the hours cap are green, the caption must say the cap is the problem, not the market.
+  const aboveCapWins = sweep.some((p) => p.feasible && p.frequency > capFreq && p.profit > 0);
+  const best = useMemo(() => { const b = bestFrequency(sweep.filter((p) => p.frequency <= capFreq)); return b && b.profit > 0 ? b : null; }, [sweep, capFreq]);
+  // "Use best" now comes from the same sweep as the bars and the headline, so it is offered only when it beats the current figure.
+  const useBest = best && (!livePrev || best.profit > livePrev.figures.profit) ? { frequency: best.frequency, profit: best.profit } : null;
   const selectedType = aircraftTypes.find((t) => t.id === typeId);
   const issue = typeId ? validateRouteDraft(draft, routes, undefined, undefined, wkDay) : { code: "no_type", message: "No owned type can fly this pair." };
-  // Block-hour pool of the origin hub for the chosen type and frequency (live figures).
-  // Aircraft category (optional): the route is then flown by any aircraft of the category, and the hours come from its pool.
-  const typeHours = sim && typeId ? routeHourSummary(sim, originId, destinationId, typeId, freq) : null;
-  const catPool = sim && category ? categoryBlockHours(sim, category.id, originId) : null;
-  const hours = typeHours && catPool ? { needed: typeHours.needed, available: catPool.available, used: catPool.used, free: catPool.free } : typeHours;
   const hoursShort = !!hours && hours.needed > hours.free + 1e-9;
-  // What the projection below really shows: the preview flies at most what the hub's free block hours allow, whatever is asked.
-  const achievable = hoursShort && hours && perFlight && perFlight.needed > 0 ? Math.max(0, Math.floor((hours.free + 1e-9) / perFlight.needed)) : freq;
+  // What the projection below really shows: it is priced at the most the hub's free block hours allow (capFreq), whatever is asked.
+  const achievable = hoursShort ? Math.min(freq, capFreq) : freq;
   // Capped to nothing: there is no flight to project, so the KPIs show a dash rather than figures for a route that would not fly.
   const noFlights = hoursShort && achievable === 0;
   const capLine = hoursShort && hours ? (achievable === 0 ? `Needs ${hours.needed.toFixed(1)} block h/wk, ${Math.max(0, hours.free).toFixed(1)} free: not enough for even one flight a week, so there is nothing to project and Open route is disabled.` : `Needs ${hours.needed.toFixed(1)} block h/wk, ${Math.max(0, hours.free).toFixed(1)} free: flies ${achievable}/wk at most. The figures below are for ${achievable}/wk, not the ${freq}/wk requested, and Open route is disabled.`) : null;
+  // Existing routes this one would take round trips from (the scheduler's answer, before any cap): shown, and the button says so.
+  // The figures are priced at the cap, which by construction displaces nothing, so the cuts come from the frequency actually asked for.
+  const askPrev = useMemo(
+    () => (sim && typeId && livePrev && previewFreq < dDraft.weeklyFrequency ? previewNewRoute(sim, dDraft, undefined, category?.id) : null),
+    [dDraft, previewFreq, typeId, !!livePrev, sim?.world.day, sim?.world.fleet, category?.id], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const cuts = ((askPrev ?? livePrev)?.displaced ?? []).map((d) => ({ ...d, name: routeName(routes.find((r) => r.id === d.routeId) ?? { origin: "?", destination: "?" }) }));
+  const protect = () => {
+    if (!sim) return;
+    const f = protectedFrequency(sim, dDraft, { categoryId: category?.id });
+    if (f > 0) { setFreq(f); push("info", `${f}/wk keeps your other routes' flights.`); }
+    else push("alert", "Even one flight a week would take aircraft time from your other routes. Add aircraft or pick another type.");
+  };
   const [lfText, setLfText] = useState("");
   const lf = parseTargetLf(lfText);
   const [openError, setOpenError] = useState<string | null>(null);
@@ -210,118 +262,168 @@ function PairSandbox({ originId, destinationId }: { originId: string; destinatio
     : null;
   const footMsgs = [existingMsg, issueMsg, fareMsg, lfMsg, openError].filter((m): m is string => !!m);
   const mix = (Object.keys(market.shares) as Array<keyof typeof market.shares>);
+  const kRivals = real
+    ? [
+      ...real.nonstop.map((r) => ({ key: `n-${r.name}`, text: `${r.name} ${r.weeklyFrequency}/wk`, title: `${r.name}: ${r.weeklyFrequency}/wk nonstop on ${r.typeId}, ${usd(r.fareBand.low)}–${usd(r.fareBand.high)}` })),
+      ...(real.oneStop.length > 0 ? [{ key: "one", text: `${real.oneStop.length} one-stop`, title: real.oneStop.map((o) => `${o.name} via ${o.via} ${o.weeklyFrequency}/wk`).join("\n") }] : []),
+    ]
+    : rival.directFrequency > 0 || rival.oneStop
+      ? [{ key: "r", text: `${rival.directFrequency}/wk · ~${usd(rival.fare)}`, title: `Rivals: ${rival.directFrequency}/wk nonstop, about ${rival.directSeats} seats a flight, about ${usd(rival.fare)}${rival.oneStop ? `; one-stop about ${usd(rival.oneStopFare ?? 0)}` : ""}` }]
+      : [];
+  const partial = !!livePrev && !livePrev.ownershipIncluded && livePrev.operatedFraction > 0 && livePrev.operatedFraction < 1;
+  // Same basis words as the route list and the route editor: the live model is before ownership unless it charges a notional lease.
+  const basis = profitBasis(livePrev ? livePrev.ownershipIncluded : true);
+  const profitLabel = settling ? "Updating" : `Profit / wk${hoursShort ? ` at ${achievable}/wk` : ""}, ${basis.short}`;
+  const showProfit = !!ev && !noFlights;
+  const lfVal = showProfit ? ev!.loadFactor : null;
   return (
     <>
-      <div className="rc-body">
-        <section className="rc-sec rc-plan" aria-labelledby="rp-plan">
-          <h3 id="rp-plan">Plan</h3>
-          {ownedTypes.length === 0 ? (
-            <p className="rp-err" role="alert">No aircraft owned or on order. Order a type first.</p>
-          ) : types.length === 0 ? (
-            <p className="rp-err" role="alert">No aircraft can fly this pair (range, runway or overwater).</p>
-          ) : (
-            <div className="rp-field">
-              <AircraftPicker label="Aircraft type" value={typeId} onChange={setTypeId} year={year.year} types={ownedTypes}
-                block={(t) => routeBlock(t, a, b, year.year)} memoryKey="route" />
-              {categories.length > 0 && (
-                <div className="rc-flywith">
-                  <label htmlFor="rc-cat">Fly with</label>
-                  <select id="rc-cat" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-                    <option value="">This aircraft type</option>
-                    {categories.map((x) => <option key={x.id} value={x.id}>Category: {x.name}</option>)}
-                  </select>
-                </div>
-              )}
-              {category && <div className="af-sub">Any aircraft of "{category.name}" based at {originId} or {destinationId} may fly it; the type above is used for planning.</div>}
-              <div className="af-sub">
-                {types.filter((t) => t.available).length} of {aircraftTypes.length} types fly this pair
-                {selectedType && <span title={rangeNote(selectedType)}>{`; usable ${usableRangeKm(selectedType).toLocaleString()} km`}</span>}
-              </div>
-            </div>
-          )}
-          <div className="rc-grid2">
-            <FrequencyField value={freq} onChange={setFreq} compact />
-            <div className="rp-field">
-              <label htmlFor="rc-lf">Target load factor <span className="hint">%, blank = off</span></label>
-              <div className="rc-lf-in">
-                <input id="rc-lf" type="number" inputMode="numeric" min={50} max={95} step={1} placeholder="off" value={lfText}
-                  aria-invalid={!lf.ok || undefined} onChange={(e) => setLfText(e.target.value)} />
-                <span aria-hidden="true">%</span>
-              </div>
-              <div className="rc-hint">Fares adjust to hit this</div>
-            </div>
-          </div>
-          {hours && (
-            <div className="rc-hours" aria-live="polite">
-              <span>Needs <b>{hours.needed.toFixed(1)}</b> block h/wk</span>
-              <span>Free at {originId}{category ? ` in "${category.name}"` : ""}: <b className={hoursShort ? "neg" : undefined}>{Math.max(0, hours.free).toFixed(1)}</b> of {hours.available.toFixed(1)}</span>
-              {hoursShort && <span className="rp-err" role="alert">Short at {originId}: fewer flights or another aircraft.</span>}
-            </div>
-          )}
-          {capLine && <p className="rc-capline" role="status">{capLine}</p>}
-          {suggested && (
-            <div className="rc-hint" aria-live="polite">
-              Suggested economy fare {usd(suggested.Y)}: clears about {Math.round(OPENING_FARE_LOAD_FACTOR * 100)}% load at {sugKey.freq}/wk on your fleet.
-              {fareTouched && parsed?.Y !== suggested.Y && <> <button type="button" className="link-btn" onClick={() => { setFareTouched(false); setFareTextRaw(faresToText(suggested)); }}>Use suggestion</button></>}
-            </div>
-          )}
-          {sim && <HubMoveCallout originId={originId} destinationId={destinationId} typeId={typeId} available={hours?.available ?? 0} needed={hours?.needed ?? 0} free={hours?.free ?? 0} />}
-          <FareFields text={fareText} onChange={setFareText} km={market.distanceKm} from={a} to={b} compact />
-          {footMsgs.length > 0 && <div className="rc-msgs">{footMsgs.map((m) => <p key={m} className="rp-err" role="alert">{m}</p>)}</div>}
-        </section>
-
-        <div className="rc-col">
-        <section className="rc-sec rc-market" aria-labelledby="rp-market">
-          <h3 id="rp-market">Market</h3>
-          <div className="rc-kpis">
-            <Stat label="Distance" value={`${Math.round(market.distanceKm).toLocaleString()} km`} />
-            <Stat label="Market / wk" value={`${Math.round(market.weeklyOneWay).toLocaleString()}`} sub="one way" />
-          </div>
-          <div className="seg-bar" role="img" aria-label={`Segment mix: ${mix.map((m) => `${SEG_LABEL[m]} ${pct(market.shares[m])}`).join(", ")}`}>
-            {mix.map((m) => <span key={m} className={`seg-${m}`} style={{ flexGrow: market.shares[m] }} />)}
-          </div>
-          <ul className="seg-legend">{mix.map((m) => <li key={m}><i className={`seg-${m}`} />{SEG_LABEL[m]} {pct(market.shares[m])}</li>)}</ul>
-          {real ? (
-            <p className="rc-note" data-testid="rc-competitors">
-              <b>Competitors:</b>{" "}
-              {real.nonstop.length === 0 ? "no nonstop" : real.nonstop.map((c) => `${c.name} ${c.weeklyFrequency}/wk ${c.typeId} ${usd(c.fareBand.low)}–${usd(c.fareBand.high)}`).join("; ")}
-              {real.oneStop.length === 0 ? "; no one-stop" : `; one-stop: ${real.oneStop.slice(0, 3).map((o) => `${o.name} via ${o.via} ${o.weeklyFrequency}/wk`).join(", ")}${real.oneStop.length > 3 ? ` +${real.oneStop.length - 3} more` : ""}`}.
-            </p>
-          ) : (
-            <p className="rc-note">
-              <b>Competitors:</b> {rival.directFrequency}/wk, ~{rival.directSeats} seats, ~{usd(rival.fare)}
-              {rival.oneStop ? `; one-stop ~${usd(rival.oneStopFare ?? 0)}` : "; no one-stop"}.
-            </p>
-          )}
-        </section>
-
-        <section className="rc-sec rc-proj" aria-labelledby="rp-proj">
-          <h3 id="rp-proj">Projection <span className="hint">{MONTHS[year.month]} {year.year}{livePrev ? ", your fleet" : ""}{hoursShort ? `, at ${achievable}/wk (capped from ${freq})` : ""}</span></h3>
-          {capLine && <p className="rc-note" role="status"><b>Capped to {achievable}/wk.</b> {hours!.needed.toFixed(1)} block h/wk needed for {freq}/wk, {Math.max(0, hours!.free).toFixed(1)} free.</p>}
-          {substituted && <p className="rc-note" role="status"><b>{substituted}.</b></p>}
-          {planned && <p className="rc-note" role="status"><b>Planned, not operating.</b> No free aircraft; standalone model.</p>}
-          {livePrev && !livePrev.ownershipIncluded && livePrev.operatedFraction > 0 && livePrev.operatedFraction < 1 && <p className="rc-note" role="status">Fleet can fly {Math.round(livePrev.operatedFraction * 100)}% of round trips.</p>}
-          <div className="rp-proj rc-proj-kpis" aria-live="polite" aria-busy={settling}>
-            <div><span className="k">{settling ? "Updating" : `${livePrev && !livePrev.ownershipIncluded ? "Route profit/wk" : "Profit/wk"}${hoursShort ? ` at ${achievable}/wk` : ""}`}</span><span className={`big ${!ev || noFlights ? "" : ev.profit >= 0 ? "pos" : "neg"}`}>{ev && !noFlights ? usdSigned(ev.profit) : "–"}</span></div>
-            <div><span className="k">Load factor</span><span className="big">{ev && !noFlights ? pct(ev.loadFactor) : "–"}</span></div>
-            <div><span className="k">Share</span><span className="big">{week && !noFlights ? pct(week.snapshot.playerShare) : "–"}</span></div>
-          </div>
-          {ev && !ev.feasible && <p className="rp-err" role="alert">{ev.infeasibleReasons.join("; ")}</p>}
-          {sweep.length > 0 && <FrequencyBars points={sweep} bestFreq={best?.frequency ?? null} current={hoursShort ? achievable : freq} onPick={setFreq} />}
-          {sweep.length > 0 && livePrev && <p className="rc-note">The chart shows the shape of profit by frequency on a standalone model; the headline and the button use your fleet and competitors.</p>}
-          <div className="rp-actions">
-            <button type="button" disabled={!useBest || useBest.frequency === freq} onClick={() => useBest && setFreq(useBest.frequency)}>
-              {useBest ? `Use best: ${useBest.frequency}/wk (${usdSigned(useBest.profit)})` : best ? "This frequency is already the best" : "No feasible frequency"}
-            </button>
-          </div>
-        </section>
+      <section className="rc-strip" aria-label="Market">
+        <div className="rc-arc" role="img" aria-label={`${a.id} to ${b.id}, ${Math.round(market.distanceKm).toLocaleString()} km`}>
+          <b>{a.id}</b>
+          <svg viewBox="0 0 120 30" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M4 26 Q60 -6 116 26" className="rc-arc-line" />
+            <circle cx="4" cy="26" r="3" className="rc-arc-dot" /><circle cx="116" cy="26" r="3" className="rc-arc-dot" />
+          </svg>
+          <b>{b.id}</b>
+          <span className="rc-arc-km">{Math.round(market.distanceKm).toLocaleString()} km</span>
         </div>
+        <div className="rc-mkt" title="Passengers a week, one way">
+          <IconPeople size={18} /><b>{Math.round(market.weeklyOneWay).toLocaleString()}</b><span>/wk</span>
+        </div>
+        <div className="rc-mix">
+          <div className="seg-bar" role="img" aria-label={`Segment mix: ${mix.map((m) => `${SEG_LABEL[m]} ${pct(market.shares[m])}`).join(", ")}`}>
+            {mix.map((m) => <span key={m} className={`seg-${m}`} style={{ flexGrow: market.shares[m] }} title={`${SEG_LABEL[m]} ${pct(market.shares[m])}`} />)}
+          </div>
+          <ul className="seg-legend" aria-hidden="true">{mix.map((m) => <li key={m} title={SEG_LONG[m]}><i className={`seg-${m}`} />{SEG_LABEL[m]} {pct(market.shares[m])}</li>)}</ul>
+        </div>
+        <div className="rc-rivals" data-testid="rc-competitors" aria-label="Competitors">
+          <IconPlane size={16} />
+          {kRivals.length === 0 ? <span className="rc-tag none">No rivals</span> : kRivals.map((r) => <span key={r.key} className="rc-tag" title={r.title}>{r.text}</span>)}
+        </div>
+      </section>
+
+      <div className="rc-body">
+        <section className="rc-sec rc-plan" aria-label="Plan">
+          {ownedTypes.length === 0 ? (
+            <Chip tone="alert" role="alert" title="Order a type first (Orders)">No aircraft owned or on order</Chip>
+          ) : types.length === 0 ? (
+            <Chip tone="alert" role="alert" title="Range, runway or overwater rules rule out every type">No aircraft can fly this pair</Chip>
+          ) : (
+            <div className="rp-field" title={`${types.filter((t) => t.available).length} of ${aircraftTypes.length} types fly this pair${selectedType ? `; ${rangeNote(selectedType)}, usable ${usableRangeKm(selectedType).toLocaleString()} km` : ""}`}>
+              <AircraftPicker label="Aircraft" value={typeId} onChange={setTypeId} year={year.year} types={ownedTypes}
+                block={(t) => routeBlock(t, a, b, year.year, ownedIds.has(t.id))} memoryKey="route" />
+            </div>
+          )}
+          {categories.length > 0 && (
+            <div className="rp-field" title={category ? `Any aircraft of "${category.name}" based at ${originId} or ${destinationId} may fly it; the type is used for planning` : undefined}>
+              <label htmlFor="rc-cat">Fly with</label>
+              <select id="rc-cat" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+                <option value="">This type only</option>
+                {categories.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+              </select>
+            </div>
+          )}
+          <div className="rc-freqrow">
+            <FrequencyField value={freq} onChange={setFreq} compact />
+            {useBest && useBest.frequency !== freq ? (
+              <button type="button" className="rc-best" onClick={() => setFreq(useBest.frequency)} aria-label={`Use best: ${useBest.frequency}/wk (${usdSigned(useBest.profit)})`} title={`Best: ${useBest.frequency}/wk, ${usdSigned(useBest.profit)} a week`}>
+                <IconStar size={14} />{useBest.frequency}/wk
+              </button>
+            ) : best && best.frequency === freq ? (
+              <span className="rc-best on" title="This frequency is the best"><IconStar size={14} />Best</span>
+            ) : null}
+          </div>
+          {hours && <HoursGauge needed={hours.needed} free={hours.free} available={hours.available} where={`${originId}${category ? ` (${category.name})` : ""}`} />}
+          {sim && <HubMoveCallout originId={originId} destinationId={destinationId} typeId={typeId} available={hours?.available ?? 0} needed={hours?.needed ?? 0} free={hours?.free ?? 0} />}
+          {sweep.length > 0 && (
+            <div className="rc-chart" title={livePrev ? "Where profit peaks by frequency. Click a bar to price it on your fleet." : "Click a bar to pick it."}>
+              <FrequencyBars points={sweep} bestFreq={best?.frequency ?? null} current={hoursShort ? achievable : freq} onPick={setFreq} cap={capFreq} capWhere={originId} />
+              <p className="hint rc-chart-basis" data-testid="rc-chart-basis">{!best && aboveCapWins ? `Only frequencies past ${originId}'s free hours make money; outlined bars need more aircraft.` : ownFares ? (best ? "Each bar at its own suggested fare." : "No frequency makes money at its suggested fare.") : best ? "Every bar uses the fares below." : "No frequency makes money at the fares below."}</p>
+            </div>
+          )}
+        </section>
+
+        <section className="rc-sec rc-result" aria-label="Projection">
+          <div className="rc-out" aria-live="polite" aria-busy={settling} title={`${MONTHS[year.month]} ${year.year}${livePrev ? ", on your fleet" : ", standalone model"}. ${basis.tip}`}>
+            <div className="rc-profit">
+              <span className="k">{profitLabel}</span>
+              <span className={`big ${!showProfit || settling ? "settling" : ev!.profit >= 0 ? "pos" : "neg"}`}>{showProfit ? usdSigned(ev!.profit) : "–"}</span>
+            </div>
+            <Ring value={lfVal} label="Load" tone={lfVal === null ? undefined : lfVal >= 0.75 ? "pos" : lfVal >= 0.55 ? "mid" : "neg"} title="Load factor" />
+            <Ring value={week && !noFlights ? week.snapshot.playerShare : null} label="Share" title="Your share of everyone who flies this market (you and rivals); not of all potential travellers" />
+          </div>
+          <div className="rc-chips">
+            {capLine && <Chip tone="warn" role="status" title={capLine}>Capped at {achievable}/wk</Chip>}
+            {substituted && <Chip tone="info" role="status">{substituted}</Chip>}
+            {planned && <Chip tone="info" role="status" title="No free aircraft today; figures use the standalone model">Planned, not flying yet</Chip>}
+            {partial && <Chip tone="info" role="status" title="Your fleet can fly this share of the round trips">Fleet flies {Math.round(livePrev!.operatedFraction * 100)}%</Chip>}
+            {ev && !ev.feasible && <Chip tone="alert" role="alert" title={ev.infeasibleReasons.join("; ")}>{ev.infeasibleReasons[0] ?? "Not feasible"}</Chip>}
+          </div>
+          <DisplacedBlock cuts={cuts} companyEffect={livePrev ? livePrev.figures.profit + livePrev.otherRoutesDelta : null} onProtect={protect} usdSigned={usdSigned} />
+          {showProfit && !settling && (
+            <FuelCheck fuelWeekly={livePrev ? livePrev.figures.fuelCost : week ? fuelCostWeekly(week.evaluation) : 0}
+              priceUsdPerGallon={livePrev ? livePrev.figures.fuelUsdPerGallon : week?.evaluation.fuelUsdPerGallon ?? 0}
+              profit={ev!.profit} usd={usd} usdSigned={usdSigned} />
+          )}
+          <FareStrip text={fareText} onChange={setFareText} km={market.distanceKm} from={a} to={b}
+            suggested={suggested && fareTouched && parsed?.Y !== suggested.Y ? suggested.Y : null}
+            suggestedTitle={suggested ? `Clears about ${Math.round(OPENING_FARE_LOAD_FACTOR * 100)}% load at ${sugKey.freq}/wk on your fleet` : undefined}
+            onSuggested={() => { if (suggested) { setFareTouched(false); setFareTextRaw(faresToText(suggested)); } }} />
+          <details className="rc-more">
+            <summary>Options{lf.ok && lf.value ? ` · LF ${lf.value}%` : ""}</summary>
+            <div className="rc-more-body">
+              <div className="rp-field" title="Fares adjust to hit this load factor. Blank = off.">
+                <label htmlFor="rc-lf">Target load</label>
+                <div className="rc-lf-in">
+                  <input id="rc-lf" type="number" inputMode="numeric" min={50} max={95} step={1} placeholder="off" value={lfText}
+                    aria-invalid={!lf.ok || undefined} onChange={(e) => setLfText(e.target.value)} />
+                  <span aria-hidden="true">%</span>
+                </div>
+              </div>
+            </div>
+          </details>
+        </section>
       </div>
       <div className="rc-foot">
+        <div className="rc-msgs" aria-live="polite">{footMsgs.map((m) => <Chip key={m} tone="alert" role="alert">{m}</Chip>)}</div>
         <button type="button" onClick={() => end()}>Cancel</button>
-        <button type="button" className="primary" disabled={!typeId || !parsed || !lf.ok || !!blockedReason} title={blockedReason ?? undefined} onClick={open}>Open route</button>
+        <button type="button" className="primary" disabled={!typeId || !parsed || !lf.ok || !!blockedReason} title={blockedReason ?? undefined} onClick={open}>{cuts.length > 0 && !blockedReason ? "Open and cut flights" : "Open route"}</button>
       </div>
     </>
   );
 }
 
+const SHORT_CABIN: Record<CabinClass, string> = { F: "First", J: "Business", W: "Premium", Y: "Economy" };
+
+/** Four fare boxes in a row. Economy is required; the market fare sits under each box as a one-tap fill. */
+function FareStrip({ text, onChange, km, from, to, suggested, suggestedTitle, onSuggested }: {
+  text: Record<CabinClass, string>; onChange: (t: Record<CabinClass, string>) => void; km: number; from: Airport; to: Airport;
+  suggested: number | null; suggestedTitle?: string; onSuggested: () => void;
+}) {
+  return (
+    <fieldset className="rc-fares">
+      <legend>Fares <span className="hint">one way</span>{suggested !== null && <button type="button" className="rc-sugg" title={suggestedTitle} onClick={onSuggested}><IconStar size={12} />{usd(suggested)}</button>}</legend>
+      <div className="rc-fare-row">
+        {[...CABINS].reverse().map((c) => {
+          const hint = fareHint(km, c, from, to);
+          const note = fareNote(text[c]);
+          return (
+            <div className={`rc-fare cab-${c}`} key={c}>
+              <label htmlFor={`rc-fare-${c}`}>{SHORT_CABIN[c]}</label>
+              <div className="rp-fare-in">
+                <span aria-hidden="true">$</span>
+                <input id={`rc-fare-${c}`} type="number" inputMode="numeric" min={1} step={1} value={text[c]} placeholder={c === "Y" ? "req." : "–"}
+                  title={c === "Y" ? "Required" : "Optional; blank = not offered"} onChange={(e) => onChange({ ...text, [c]: e.target.value })} aria-invalid={note !== null || undefined} />
+              </div>
+              {note && <div className="rp-input-note" role="status">{note}</div>}
+              <button type="button" className="link-btn rp-hint" onClick={() => onChange({ ...text, [c]: String(hint) })} title="Use the market fare" aria-label={`Market ${SHORT_CABIN[c]} fare $${hint}`}>
+                mkt ${hint}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}

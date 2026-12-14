@@ -3,6 +3,9 @@ import { stringifySave } from "@arg/sim";
 import { RealSimBridge } from "../sim/realBridge";
 import { autosaveDue, latestSlot, loadFromSlot, loadText, monthIndex, parseSeed, saveToSlot, startScreenWanted } from "./saves";
 import { MemoryStore } from "./store";
+import { useCabinDrafts } from "../cabin/store";
+import { aircraftTypes } from "@arg/data";
+import { defaultLayout } from "@arg/sim";
 
 const mk = (seed = 2015) => new RealSimBridge({ seed, startPaused: true });
 
@@ -30,6 +33,34 @@ describe("save / load", () => {
     expect(b.getState().ledger.length).toBe(a.getState().ledger.length);
     expect(b.getState().rivals.markets).toEqual(a.getState().rivals.markets);
   });
+
+  it("keeps cabin designs saved for new orders with the campaign, and a new game starts without them", async () => {
+    const a = mk();
+    const type = aircraftTypes.find((t) => t.id === "A350-900")!;
+    const layout = defaultLayout(type);
+    useCabinDrafts.getState().setOrderLayout(type.id, layout);
+    const store = new MemoryStore();
+    expect((await saveToSlot(a, "3", store)).ok).toBe(true);
+    mk(7); // a fresh game (constructor) clears the designs
+    expect(useCabinDrafts.getState().orderLayouts).toEqual({});
+    const b = mk(999);
+    expect((await loadFromSlot(b, "3", store)).ok).toBe(true);
+    expect(useCabinDrafts.getState().orderLayouts[type.id]).toEqual(layout);
+  });
+
+  it("keeps the scenario a campaign started from across save and load; a free game has none", async () => {
+    const a = mk();
+    a.newGame?.(1970, { hub: "JFK", startYear: 1970, presentYear: 2026, campaignYears: 15, difficulty: "medium", scenario: "jet-age" });
+    expect(a.getState().scenario).toBe("jet-age");
+    const store = new MemoryStore();
+    expect((await saveToSlot(a, "4", store)).ok).toBe(true);
+    const b = mk(999);
+    expect(b.getState().scenario ?? null).toBeNull();
+    expect((await loadFromSlot(b, "4", store)).ok).toBe(true);
+    expect(b.getState().scenario).toBe("jet-age");
+    b.newGame?.(5, { hub: "LAX" });
+    expect(b.getState().scenario).toBeNull();
+  }, 60_000);
 
   it("reports friendly errors for bad files and empty slots", async () => {
     const b = mk();

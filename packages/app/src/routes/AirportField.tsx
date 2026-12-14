@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { uiAirports as airports } from "../dev/airportSource";
 import { airportFacets, resolveEnter, searchAirports, type AirportFilter } from "./airportSearch";
 import { continentOf, placeLabel, regionName, type Continent } from "./geoNames";
+import { IconCrosshair, IconFilter } from "../shell/icons";
 
 interface Props {
   label: string;
@@ -74,11 +75,11 @@ export function AirportField({ label, value, onChange, exclude = [], picking, on
           }}
         />
         {filterable && (
-          <button type="button" aria-expanded={showFilters} aria-controls={`${id}-filters`} onClick={() => setShowFilters((v) => !v)} title="Filter by continent, country or state">
-            Filter{activeCount ? ` (${activeCount})` : ""}
+          <button type="button" className="af-icon" aria-label={`Filter${activeCount ? ` (${activeCount})` : ""}`} aria-expanded={showFilters} aria-controls={`${id}-filters`} onClick={() => setShowFilters((v) => !v)} title="Filter by continent, country or state">
+            <IconFilter size={16} />{activeCount ? <span className="af-count">{activeCount}</span> : null}
           </button>
         )}
-        {!hidePick && <button type="button" aria-pressed={picking} onClick={onPickMode} title="Click an airport on the map to set this end">Pick on map</button>}
+        {!hidePick && <button type="button" className="af-icon" aria-label="Pick on map" aria-pressed={picking} onClick={onPickMode} title="Pick on the map"><IconCrosshair size={16} /></button>}
       </div>
       {filterable && showFilters && (
         <div className="af-filters" id={`${id}-filters`} onMouseDown={(e) => e.preventDefault()} role="group" aria-label={`${label} airport filters`}>

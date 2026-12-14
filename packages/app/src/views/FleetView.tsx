@@ -1,7 +1,8 @@
 import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { aircraftImageUrl } from "../aircraft/images";
 import { shortTypeLabel } from "../aircraft/names";
 import { aircraftTypes } from "@arg/data";
-import { basesOf, homeHubOf, maintenanceEnabled, refitQuote, typeBlockHours, type DisposalAction } from "@arg/sim";
+import { basesOf, flownBlockHours, homeHubOf, hubOfAircraft, maintenanceEnabled, refitQuote, typeBlockHours, type DisposalAction } from "@arg/sim";
 import type { CabinLayout } from "@arg/contracts";
 import { CabinDialog } from "../cabin/CabinDialog";
 import { usd } from "../cabin/helpers";
@@ -62,20 +63,21 @@ function BulkBar({ count, hubs, home, canCabin, cabinHint, sellable, returnable,
 }
 
 /** Top-level rows: one per aircraft type, with a hub filter and inline expansion to the individual aircraft. */
-function TypeTable({ rows, fleet, hub, home, hubs, openType, onOpen, selected, onToggle, onToggleAll, bulk, onCabin, onMove, onOrder, onDispose, cats, catNames, catFilter }: {
-  rows: TypeRow[]; fleet: FleetItem[]; hub: HubFilter; home?: string; hubs: string[];
+function TypeTable({ rows, flown, fleet, hub, home, hubs, openType, onOpen, selected, onToggle, onToggleAll, bulk, onCabin, onMove, onOrder, onDispose, cats, catNames, catFilter }: {
+  rows: TypeRow[]; flown: ReadonlyMap<string, number>; fleet: FleetItem[]; hub: HubFilter; home?: string; hubs: string[];
   cats: ReadonlyMap<string, string>; catNames: ReadonlyMap<string, string>; catFilter: CategoryFilter;
   openType: string | null; onOpen: (typeId: string | null) => void;
   selected: ReadonlySet<string>; onToggle: (aircraftId: string) => void; onToggleAll: (ids: string[], on: boolean) => void;
   bulk: ReactNode; onCabin: (a: FleetItem) => void; onMove: (aircraftId: string, hubId: string) => void; onOrder: (typeId: string) => void;
   onDispose: (a: FleetItem) => void;
 }) {
+  const hall = useUi((s) => s.skin === "hall");
   return (
     <table className="fleet-types" aria-label="Aircraft types">
       <thead>
         <tr>
           <th scope="col">Type</th><th scope="col">In service</th><th scope="col">On order</th>
-          <th scope="col">Free block h / wk</th><th scope="col">Used / available h / wk</th><th scope="col">Order</th>
+          <th scope="col" title="Available block hours a week less what routes have planned on this type (its own routes and its share of category routes)">Unplanned h / wk</th><th scope="col" title="Planned: what routes are scheduled to need. Flown: what this type flew in yesterday's schedule, on any route.">Planned / available h / wk</th><th scope="col">Order</th>
         </tr>
       </thead>
       <tbody>
@@ -89,13 +91,13 @@ function TypeTable({ rows, fleet, hub, home, hubs, openType, onOpen, selected, o
                 <th scope="row">
                   <button type="button" className="link-btn fleet-type-toggle" aria-expanded={expanded} aria-controls={`fleet-type-${r.typeId}`}
                     onClick={() => onOpen(expanded ? null : r.typeId)}>
-                    {expanded ? "▾" : "▸"} {r.typeName}
+                    {expanded ? "▾" : "▸"} {hall && aircraftImageUrl(r.typeId) && <img className="fleet-type-img" src={aircraftImageUrl(r.typeId)!} alt="" loading="lazy" decoding="async" />}{r.typeName}
                   </button>
                 </th>
                 <td>{r.inService}</td>
                 <td>{r.onOrder}</td>
-                <td className={r.freeHours < 0 ? "neg" : undefined}>{fmtHours(r.freeHours)}</td>
-                <td>{fmtHours(r.usedHours)} / {fmtHours(r.availableHours)}</td>
+                <td className={r.freeHours < 0 ? "neg" : undefined} title={r.freeHours < 0 ? "Routes plan more hours on this type than it has; the schedule flies the rest on other types where it can (Routes names them)." : undefined}>{r.freeHours < 0 ? `Short ${fmtHours(-r.freeHours)}` : fmtHours(r.freeHours)}</td>
+                <td>{fmtHours(r.usedHours)} / {fmtHours(r.availableHours)}{(flown.get(r.typeId) ?? 0) > 0 && <span className="hint"> · {fmtHours(flown.get(r.typeId)!)} flown</span>}</td>
                 <td><button type="button" className="card-action" onClick={() => onOrder(r.typeId)} aria-label={`Order ${r.typeName}`}>Order</button></td>
               </tr>
               {expanded && (
@@ -185,6 +187,8 @@ export default function FleetView() {
     () => buildTypeRows(fleet, hub, (typeId, h) => (sim ? typeBlockHours(sim, typeId, h === "all" ? undefined : h) : { available: 0, used: 0, free: 0 }), home),
     [fleet, hub, day, home], // eslint-disable-line react-hooks/exhaustive-deps
   );
+  // What each type flew in yesterday's schedule (any route, substitutions included), beside the planned figure.
+  const flown = useMemo(() => new Map(typeRows.map((r) => [r.typeId, sim ? flownBlockHours(sim, (ac) => ac.typeId === r.typeId && ac.status === "active" && (hub === "all" || hubOfAircraft(ac, home) === hub)) : 0])), [typeRows]); // eslint-disable-line react-hooks/exhaustive-deps
   const categories = useMemo(() => categoriesOf(sim), [sim, catVersion, day]); // eslint-disable-line react-hooks/exhaustive-deps
   const cats = useMemo(() => aircraftCategories(sim), [sim, catVersion, fleet, day]); // eslint-disable-line react-hooks/exhaustive-deps
   const catNames = useMemo(() => new Map(categories.map((c) => [c.id, c.name])), [categories]);
@@ -299,7 +303,7 @@ export default function FleetView() {
       </div>
       <CategoriesPanel sim={sim} hub={hub} categories={categories} members={catCounts} ownedTypeIds={ownedTypeIds} onChanged={() => setCatVersion((n) => n + 1)} />
       <div className="fleet-scroll">
-        <TypeTable rows={shownRows} fleet={fleet} cats={cats} catNames={catNames} catFilter={catFilter} hub={hub} home={home} hubs={hubs} openType={openType} onOpen={changeOpen}
+        <TypeTable rows={shownRows} flown={flown} fleet={fleet} cats={cats} catNames={catNames} catFilter={catFilter} hub={hub} home={home} hubs={hubs} openType={openType} onOpen={changeOpen}
           selected={selected} onToggle={toggle} onToggleAll={toggleAll} bulk={bulk} onCabin={(a) => setRefitting([a])} onMove={move} onOrder={orderType} onDispose={(a) => openDispose([a], disposeOptions(a)?.action ?? "sell")} />
       </div>
       {disposing && sim && (

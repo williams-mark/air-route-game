@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { aircraftTypes, airports } from "@arg/data";
 import type { Aircraft, Route } from "@arg/contracts";
 import { applyCommand, COMMAND_PARAMS } from "../commands";
-import { blockHoursPerFrequency, hubBlockHours, homeHubOf, isOwnedHub, ownedHubsOf, routeHourSummary, typeBlockHours } from "./hubs";
+import { blockHoursPerFrequency, flownBlockHours, hubBlockHours, hubFlownHours, homeHubOf, isOwnedHub, ownedHubsOf, routeHourSummary, typeBlockHours } from "./hubs";
 import { assign, weeklyCapacityHours } from "./scheduler";
 import { blockHours } from "../finance/ledger";
 import { distanceKm } from "../geo";
@@ -245,3 +245,39 @@ describe("migration of saves without hubs", () => {
   });
 });
 
+
+describe("block hours: planned and flown agree across type and category pools", () => {
+  it("counts a type's flying on category routes as committed, and reports flown hours from the schedule", async () => {
+    const { runDays } = await import("../index");
+    const { categoryBlockHours, routeCategoryOf } = await import("../planner/categories");
+    let s0 = startingScenario(airports, aircraftTypes, 2015, { categories: true });
+    const cat = Object.keys(s0.planner?.categories ?? {}).find((id) => {
+      const r = applyCommand(s0, { kind: "setRouteCategory", routeId: s0.world.routes[0]!.id, categoryId: id });
+      return r.result.ok;
+    })!;
+    s0 = applyCommand(s0, { kind: "setRouteCategory", routeId: s0.world.routes[0]!.id, categoryId: cat }).state;
+    const s = runDays(s0, 2);
+    const home = homeHubOf(s);
+    const catRoutes = s.world.routes.filter((r) => routeCategoryOf(s.planner, r.id));
+    expect(catRoutes.length).toBeGreaterThan(0);
+    const typeIds = [...new Set(s.world.fleet.filter((a) => a.status === "active").map((a) => a.typeId))];
+    let flownAll = 0, flownOnCats = 0;
+    for (const t of typeIds) {
+      const h = hubBlockHours(s, home, t);
+      const onCats = flownBlockHours(s, (ac) => ac.typeId === t, (rid) => !!routeCategoryOf(s.planner, rid));
+      // Planned type routes plus the type's category flying.
+      expect(h.used).toBeGreaterThanOrEqual(onCats - 1e-9);
+      flownAll += hubFlownHours(s, home, t);
+      flownOnCats += onCats;
+    }
+    expect(flownAll).toBeGreaterThan(0);
+    // Every flown hour shows up in the reports' schedules.
+    const scheduled = Object.values(s.routeReports).reduce((t, r) => t + (r.scheduling?.blockHoursPerWeek ?? 0), 0);
+    expect(flownAll).toBeCloseTo(scheduled, 0);
+    expect(flownOnCats).toBeGreaterThan(0);
+    for (const id of Object.keys(s.planner?.categories ?? {})) {
+      const c = categoryBlockHours(s, id, home);
+      expect(c.used).toBeLessThanOrEqual(c.available + 1e-6 + flownAll);
+    }
+  });
+});

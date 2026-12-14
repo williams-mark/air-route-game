@@ -170,6 +170,7 @@ export default function HubsView() {
               <dt>Weekly fee after</dt><dd>{usd(move.to.feeIfMovedUsd)}</dd>
               <dt>Difference</dt><dd className={move.to.deltaUsd > 0 ? "neg" : move.to.deltaUsd < 0 ? "pos" : undefined}>{deltaText(move.to.deltaUsd)}</dd>
             </dl>
+            <p className="hubs-note">Only the fee changes: demand, fares and the flights you can add are the same in every terminal.</p>
             {move.to.estimate && <p className="hubs-warn">This fee tier is an estimate, not a published figure.</p>}
             <div className="hubs-confirm-actions"><button onClick={() => setMove(null)}>Cancel</button><button className="primary" onClick={confirm}>Move slots</button></div>
           </div>

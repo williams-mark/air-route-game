@@ -20,3 +20,6 @@
 .review-years th:first-child { text-align: left; }
 .review-years td.neg { color: var(--neg); }
 @media (max-width: 480px) { .review-head { flex-direction: column; } }
+.review-goal { margin: 0; padding: .6rem .9rem; border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2); }
+.review-goal.met strong { color: var(--pos); }
+.review-goal.missed strong { color: var(--neg); }

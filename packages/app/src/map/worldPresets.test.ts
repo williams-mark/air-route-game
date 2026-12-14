@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { airports } from "@arg/data";
 import { hubCandidates } from "@arg/sim";
-import { CAMERA_PRESETS, PRESET_LABEL, boundsFor, presetForAirport, type Bounds } from "./presets";
+import { CAMERA_PRESETS, PRESET_LABEL, boundsFor, networkBounds, presetForAirport, type Bounds } from "./presets";
 import { markerBudget, markerSpacing, selectMarkers } from "./lod";
 import { buildModel, pickHubs, toDisplay } from "./model";
 import { CONTINENT_ORDER, continentOf, countryName } from "../routes/geoNames";
@@ -103,5 +103,19 @@ describe("start screen hubs", () => {
     for (const c of ["North America", "South America", "Europe", "Africa", "Asia", "Oceania"]) expect(groups.some((g) => g.continent === c), c).toBe(true);
     expect(groups.reduce((n, g) => n + g.hubs.length, 0)).toBe(hubs.length);
     for (const id of ["SIN", "GRU", "DXB", "SYD", "JNB", "HND", "DEL", "MEX", "YYZ"]) expect(hubs.map((h) => h.id), id).toContain(id);
+  });
+});
+
+describe("networkBounds", () => {
+  it("boxes a transpacific network the short way round", () => {
+    const b = networkBounds([{ lon: 139.8, lat: 35.5 }, { lon: -122.4, lat: 37.6 }])!;
+    expect(b[0]).toBeCloseTo(139.8);
+    expect(b[2]).toBeCloseTo(237.6);
+  });
+  it("gives a lone hub a regional box, and nothing for no points", () => {
+    const b = networkBounds([{ lon: -118.4, lat: 33.9 }])!;
+    expect(b[2] - b[0]).toBe(8);
+    expect(b[3] - b[1]).toBe(8);
+    expect(networkBounds([])).toBeNull();
   });
 });
