@@ -221,17 +221,43 @@ export function fuelWeekFactor(seed: number, week: number): number {
   });
 }
 
+/**
+ * A scenario's authored supply shock (markets review #4): from `day` the price is `size` higher (0.3 = +30%), the excess shrinking
+ * by `phi` a week (default FUEL_WOBBLE.shockPhi, about a two-year unwind). Multiplies on top of the seeded wobble.
+ */
+export interface FuelShock { day: Day; size: number; phi?: number }
+
+/** Where a price comes from: the world seed alone, or the seed plus a scenario's dated shocks (`fuelSeedOf`). */
+export type FuelSeed = number | { seed: number; shocks: readonly FuelShock[] };
+
+/** The authored shocks' factor on a day: 1 before the first, smooth after (no step beyond the shock's own day). */
+export function fuelShockFactor(shocks: readonly FuelShock[], day: Day): number {
+  let f = 1;
+  for (const sh of shocks) {
+    if (day < sh.day) continue;
+    f *= 1 + sh.size * Math.pow(sh.phi ?? W.shockPhi, (day - sh.day) / 7);
+  }
+  return f;
+}
+
 /** Seeded factor on the sourced price for a day, linear between week midpoints so the price never steps. 1 without a seed. */
-export function fuelIndexFactor(seed: number | undefined, day: Day): number {
+export function fuelIndexFactor(seed: FuelSeed | undefined, day: Day): number {
   if (seed === undefined) return 1;
+  if (typeof seed !== "number") return fuelIndexFactor(seed.seed, day) * fuelShockFactor(seed.shocks, day);
   const t = day / 7 - 0.5;
   const w = Math.floor(t);
   const f = t - w;
   return fuelWeekFactor(seed, w) * (1 - f) + fuelWeekFactor(seed, w + 1) * f;
 }
 
+/** The fuel source of a game: the world seed, with the scenario's shocks when it has any (a plain number otherwise, as before). */
+export function fuelSeedOf(state: { world: { seed: number }; params: { fuelShocks?: readonly FuelShock[] } }): FuelSeed {
+  const shocks = state.params.fuelShocks;
+  return shocks && shocks.length > 0 ? { seed: state.world.seed, shocks } : state.world.seed;
+}
+
 /** The market (West Coast) price a seeded world pays on a day: the sourced path times the seeded factor. */
-export function marketJetAPriceUsdPerGallon(day: Day, seed?: number): number {
+export function marketJetAPriceUsdPerGallon(day: Day, seed?: FuelSeed): number {
   return baseJetAPriceUsdPerGallon(day) * fuelIndexFactor(seed, day);
 }
 
@@ -239,10 +265,10 @@ export function marketJetAPriceUsdPerGallon(day: Day, seed?: number): number {
  * Jet-A price at a place on a day. `place` is an airport (US state or European country rules of world/regions.ts) or a bare state code
  * ("CA", "HI"). CA, OR, WA and unknown places are the base series; HI adds 0.35 USD/gal exactly as before.
  */
-export function jetAPriceUsdPerGallon(day: Day, place: FuelPlace = "CA", seed?: number): number {
+export function jetAPriceUsdPerGallon(day: Day, place: FuelPlace = "CA", seed?: FuelSeed): number {
   return localFuelPrice(marketJetAPriceUsdPerGallon(day, seed), day, place);
 }
 
-export function jetAPriceUsdPerKg(day: Day, place: FuelPlace = "CA", seed?: number): number {
+export function jetAPriceUsdPerKg(day: Day, place: FuelPlace = "CA", seed?: FuelSeed): number {
   return jetAPriceUsdPerGallon(day, place, seed) / KG_PER_GALLON;
 }

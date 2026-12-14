@@ -8,6 +8,8 @@ export interface Briefing {
   /** That week split: the routes' own results (their daily reports summed) and company costs no route carries. Sums to `profit`. */
   routesProfit: number;
   companyCosts: number;
+  /** The routes at today's weekly rate (the figure the Routes list sums), for comparison with the simulated week. */
+  routesToday: number;
   cashAfter: number;
   routes: number;
   aircraft: number;
@@ -29,15 +31,17 @@ export function briefingOf(state: SimState): Briefing {
   const sum = (k: "revenue" | "costs" | "profit") => week.reduce((t, x) => t + x[k], 0);
   const today = modelRouteReports(state);
   let weakest: Briefing["weakest"] = null;
+  let routesToday = 0;
   for (const r of state.world.routes) {
     const rep = state.routeReports[r.id] ?? today[r.id];
     if (!rep) continue;
     const profit = rep.evaluation.profit;
+    routesToday += profit;
     if (!weakest || profit < weakest.profit) weakest = { id: r.id, origin: r.origin, destination: r.destination, profit };
   }
   const profit = sum("profit");
   return {
-    revenue: sum("revenue"), costs: sum("costs"), profit, routesProfit, companyCosts: profit - routesProfit, cashAfter: s.world.cash,
+    revenue: sum("revenue"), costs: sum("costs"), profit, routesProfit, companyCosts: profit - routesProfit, routesToday, cashAfter: s.world.cash,
     routes: state.world.routes.length, aircraft: state.world.fleet.filter((a) => a.status !== "delivery").length, weakest,
   };
 }

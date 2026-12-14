@@ -1,7 +1,7 @@
 import type { Day, Id } from "@arg/contracts";
 import { homeHubOf } from "../fleet/hubs";
 import type { SimState } from "../state";
-import { jetAPriceUsdPerGallon } from "./fuel";
+import { fuelSeedOf, jetAPriceUsdPerGallon } from "./fuel";
 import { fuelCostWeekly } from "./ledger";
 
 /** The adverse fuel case the planner and Finance show beside the base case: +20% on the fuel bill, everything else held. */
@@ -30,7 +30,7 @@ export interface FuelExposure {
  */
 export function fuelExposure(state: SimState, trendWeeks = 26): FuelExposure {
   const day = state.world.day;
-  const seed = state.world.seed;
+  const seed = fuelSeedOf(state);
   const home = state.airports.find((a) => a.id === homeHubOf(state));
   const quote = (d: Day) => jetAPriceUsdPerGallon(d, home ?? "CA", seed);
   const trend = Array.from({ length: trendWeeks }, (_, i) => {

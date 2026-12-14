@@ -70,6 +70,11 @@ export interface ScenarioOptions {
   pandemic?: boolean;
   /** Scenarios: a rival bids for the player this many days after the start (deals `scriptedBidDay`). */
   takeoverBidDays?: number;
+  /**
+   * Scenarios: authored fuel supply shocks, each starting this many days after the start (at least 1), `size` higher (0.3 = +30%)
+   * and unwinding by `phi` a week (finance/fuel.ts FuelShock). Stored in `SimState.params.fuelShocks` as game days.
+   */
+  fuelShocks?: ReadonlyArray<{ afterDays: number; size: number; phi?: number }>;
   /** Put the starting fleet in size-class categories (planner/categories startCategories) so new routes default to one. The app's new games do. */
   categories?: boolean;
   /**
@@ -334,7 +339,10 @@ function withDifficulty(sim: SimState, difficulty: Difficulty | undefined): SimS
 }
 
 export function startingScenario(airports: Airport[], aircraftTypes: AircraftType[], seed = 2015, options: ScenarioOptions = {}): SimState {
-  const sim = startingScenarioBase(airports, aircraftTypes, seed, options);
+  const base = startingScenarioBase(airports, aircraftTypes, seed, options);
+  const shocks = (options.fuelShocks ?? []).filter((x) => Number.isFinite(x.afterDays) && Number.isFinite(x.size) && x.size > -1)
+    .map((x) => ({ day: base.world.day + Math.max(1, Math.round(x.afterDays)), size: x.size, ...(x.phi !== undefined ? { phi: Math.min(1, Math.max(0, x.phi)) } : {}) }));
+  const sim = shocks.length > 0 ? { ...base, params: { ...base.params, fuelShocks: shocks } } : base;
   if (options.takeoverBidDays === undefined) return sim;
   // A scripted takeover: a rival bids for the player on this day, ignoring the chance roll and the usual waiting period.
   return { ...sim, deals: { ...dealsOf(sim), scriptedBidDay: sim.world.day + Math.max(1, Math.round(options.takeoverBidDays)) } };

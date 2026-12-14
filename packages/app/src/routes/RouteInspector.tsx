@@ -2,10 +2,11 @@ import { shortTypeLabel, typeShortName } from "../aircraft/names";
 import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { CabinClass, Route } from "@arg/contracts";
 import { airportById, aircraftTypes } from "@arg/data";
-import { SERVICE_LEVEL_NAME, categoryBlockHours, fuelCostWeekly, protectedFrequency, modelRouteReports, connectingShare, dayToDate, onwardConnectionStatus, playerHubs, routeCategoryOf } from "@arg/sim";
+import { LOYALTY_NAME, SERVICE_LEVEL_NAME, amenitiesOf, previewAmenities, categoryBlockHours, fuelCostWeekly, protectedFrequency, modelRouteReports, connectingShare, dayToDate, onwardConnectionStatus, playerHubs, routeCategoryOf } from "@arg/sim";
 import { categoriesOf } from "../fleet/categories";
 import { cabinLoadsOf } from "../hubboard/hubBoard";
 import { useUi } from "../store";
+import { focusFinanceFuel } from "../views/financeFocus";
 import { bridge, useSim } from "../sim/useSim";
 import { DEREGULATION_LABEL, regulated, type TutorialState } from "../tutorial/script";
 import { IconAlert } from "../shell/icons";
@@ -35,6 +36,8 @@ function LedgerRow({ line, sign }: { line: LedgerLine; sign: 1 | -1 }) {
 export function RouteInspector({ route }: { route: Route }) {
   const { day, reports, fleet, routes } = useSim();
   const select = useUi((s) => s.select);
+  // Finance › Fuel: switching view closes the inspector (store setView); the fuel panel scrolls itself into view when it mounts.
+  const openFuel = () => { focusFinanceFuel(); useUi.getState().setView("finance"); };
   const push = useToasts((s) => s.push);
   const [freq, setFreq] = useState(route.weeklyFrequency);
   const [fares, setFares] = useState(() => faresToText(route.fares));
@@ -89,6 +92,15 @@ export function RouteInspector({ route }: { route: Route }) {
   const connPax = report?.connecting?.passengersOneWay ?? 0;
   const connShare = ev ? connectingShare(connPax, ev.passengersPerWeek) : 0;
   const exp = report?.experience;
+  // Loyalty programme on this route (loyalty review #14): the route model with today's programme against none, same fleet and rivals.
+  const simForLoyalty = bridge.getSim?.() ?? null;
+  const loyaltyTier = simForLoyalty ? amenitiesOf(simForLoyalty).loyalty : "none";
+  const loyaltyPax = useMemo(() => {
+    if (!simForLoyalty || loyaltyTier === "none") return null;
+    const p = previewAmenities(simForLoyalty, { ...amenitiesOf(simForLoyalty), loyalty: "none" });
+    const d = p.byRoute[route.id];
+    return d === undefined ? null : -d;
+  }, [route.id, loyaltyTier, Math.floor(day / 7), routes.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const cabinExpText = (cls: CabinClass) => {
     const e = exp?.byCabin[cls];
     return e ? ` · ${SERVICE_LEVEL_NAME[e.serviceLevel]} service, fares x${e.fareMultiplier.toFixed(2)}` : "";
@@ -237,6 +249,14 @@ export function RouteInspector({ route }: { route: Route }) {
               <dd>{connectingText(connPax, connShare, !!report, simNow ? onwardConnectionStatus(route, simNow.world.routes, airportById) : "available")}</dd>
               <dt>Passenger experience</dt>
               <dd>{exp ? `${Math.round(exp.score)} / 100` : "shown after the next daily report"}</dd>
+              {loyaltyPax !== null && (
+                <>
+                  <dt>Loyalty programme</dt>
+                  <dd data-testid="rp-loyalty" title="Estimate: this route with your programme against the same day with none, same fleet, fares and rivals">
+                    {Math.abs(loyaltyPax) < 0.5 ? "no measurable change" : `${loyaltyPax > 0 ? "+" : "\u2212"}${Math.round(Math.abs(loyaltyPax)).toLocaleString()} passengers a week (est., ${LOYALTY_NAME[loyaltyTier]} against none)`}
+                  </dd>
+                </>
+              )}
             </dl>
           </section>
         )}
@@ -252,7 +272,7 @@ export function RouteInspector({ route }: { route: Route }) {
           <ul className="ledger" aria-label="Cost lines">{costLines.map((l) => <LedgerRow key={l.key} line={l} sign={-1} />)}</ul>
           <div className="ledger-total"><span>Costs</span><span>{"−"}{usd(ev.costs)}</span></div>
           <div className={`ledger-total grand ${ev.profit >= 0 ? "pos" : "neg"}`}><span>Profit</span><span>{usdSigned(ev.profit)}</span></div>
-          <FuelCheck fuelWeekly={fuelCostWeekly(ev)} priceUsdPerGallon={ev.fuelUsdPerGallon} profit={ev.profit} usd={usd} usdSigned={usdSigned} />
+          <FuelCheck fuelWeekly={fuelCostWeekly(ev)} priceUsdPerGallon={ev.fuelUsdPerGallon} day={day} profit={ev.profit} usd={usd} usdSigned={usdSigned} onOpenFuel={openFuel} />
         </section>
 
         <section aria-labelledby="rp-season" className="rp-sec">

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { airports, aircraftTypes } from "@arg/data";
 import { distanceKm, startingScenario, stepDay, type RivalAirline } from "@arg/sim";
-import { airportPresence, buildRivalsView, competitionFor, newsAt, routeCompetitors, fareBandText, fareVsBand, fleetBand, marketFor, marketsOf, rivalStatusText, scaleFares } from "./helpers";
+import { airportPresence, buildRivalsView, competitionFor, newsAt, routeCompetitors, fareBandText, fareVsBand, fleetBand, marketFor, marketsOf, rivalStatusText, scaleFares, trendCell } from "./helpers";
 import { formatMonthYear } from "../sim/format";
 
 
@@ -100,3 +100,12 @@ describe("rivals screen helpers (world field)", () => {
     for (let i = 1; i < items.length; i++) expect(items[i - 1]!.day).toBeGreaterThanOrEqual(items[i]!.day);
   });
 }, 300_000);
+
+describe("rival trend cell", () => {
+  it("leads with words and tones only rising and falling", () => {
+    expect(trendCell("rising")).toEqual({ text: "\u2191 Rising", tone: "pos" });
+    expect(trendCell("falling")).toEqual({ text: "\u2193 Falling", tone: "neg" });
+    expect(trendCell("steady").tone).toBe("");
+    expect(trendCell(null).text).toBe("Too new");
+  });
+});

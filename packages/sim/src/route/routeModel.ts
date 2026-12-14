@@ -24,6 +24,7 @@ import {
   type CabinInput,
   type RouteEvaluation,
 } from "../finance/ledger";
+import type { FuelSeed } from "../finance/fuel";
 
 /** Typical premium fare multipliers over the Y fare when a route does not price a cabin explicitly. */
 export const PREMIUM_FARE_MULTIPLIER: Record<CabinClass, number> = { F: 5, J: 3.2, W: 1.7, Y: 1 };
@@ -179,7 +180,7 @@ export function averageSeats(route: Pick<Route, "fares">, groups: readonly Fleet
  * network model, which re-prices a route with extra passengers aboard.
  */
 export function evaluateWithFleet(args: {
-  route: Route; a: Airport; b: Airport; requested: AircraftType; groups: readonly FleetGroup[]; day: Day; fuelSeed?: number;
+  route: Route; a: Airport; b: Airport; requested: AircraftType; groups: readonly FleetGroup[]; day: Day; fuelSeed?: FuelSeed;
   weeklyPassengers: number; operatedFraction: number; ownership: "fractional" | "excluded";
   serviceLevels?: Partial<Record<CabinClass, ServiceLevel>>;
 }) {
@@ -274,7 +275,7 @@ export interface RouteWeekOptions {
   /** The airline's amenities (IFE, Wi-Fi, lounges, loyalty): added to the player itinerary's quality. Absent = none. */
   amenity?: AmenityQuality;
   /** World seed for the fuel market wobble (finance/fuel.ts). Absent = the sourced fuel path alone. */
-  fuelSeed?: number;
+  fuelSeed?: FuelSeed;
 }
 
 /**
@@ -556,7 +557,7 @@ export interface HubConnectionInput {
   connectingFare?: number;
   demandScale?: number;
   /** World seed for the fuel market wobble (finance/fuel.ts). */
-  fuelSeed?: number;
+  fuelSeed?: FuelSeed;
   /** Precomputed local weeks of the two legs (as `simulateRouteWeek` returns them); avoids simulating them again. */
   week1?: RouteWeek | null;
   week2?: RouteWeek | null;

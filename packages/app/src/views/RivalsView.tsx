@@ -8,7 +8,7 @@ import { useUi } from "../store";
 import { bridge, useSimSelector } from "../sim/useSim";
 import { formatDate, formatMoney } from "../sim/format";
 import { homeHubOf, hubOfAircraft } from "@arg/sim";
-import { ARCHETYPE_LABEL, airportPresence, valueRangeText, fareBandText, marketsOf, newsAt, rivalStatusText, routeCompetitors, type AirportRole } from "../rivals/helpers";
+import { ARCHETYPE_LABEL, airportPresence, trendCell, valueRangeText, fareBandText, marketsOf, newsAt, rivalStatusText, routeCompetitors, type AirportRole } from "../rivals/helpers";
 import "../rivals/rivals.css";
 import { MakeOffer } from "../deals/MakeOffer";
 
@@ -203,9 +203,9 @@ function AirlinesTab({ selected, select, onAirport, onMap }: { selected: Id | nu
   return (
     <div className={`rivals-grid ${sel ? "with-detail" : ""}`}>
       <div className="table-wrap">
-        <p className="hint rv-value-note">Value, margin and cash are outside estimates over the last year: ranges and bands, never exact figures.</p>
+        <p className="hint rv-value-note">Value, trend, margin and cash are outside estimates over the last year: ranges and bands, never exact figures.</p>
         <table className="data">
-          <thead><tr><th scope="col">Airline</th><th scope="col">Hub</th>{anyOutstation && <th scope="col">Outstations</th>}<th scope="col">Fleet</th><th scope="col" className="num">Routes</th><th scope="col" className="num">On order</th><th scope="col">Value (est.)</th><th scope="col">Margin</th><th scope="col">Cash</th><th scope="col">Status</th></tr></thead>
+          <thead><tr><th scope="col">Airline</th><th scope="col">Hub</th>{anyOutstation && <th scope="col">Outstations</th>}<th scope="col">Fleet</th><th scope="col" className="num">Routes</th><th scope="col" className="num">On order</th><th scope="col">Value (est.)</th><th scope="col" title="Last 13 weeks of profit against the 13 before, compared with the typical airline so the season cancels out; rising or falling when the gap would move the value estimate by more than 10%">Trend vs field</th><th scope="col">Margin</th><th scope="col">Cash</th><th scope="col">Status</th></tr></thead>
           <tbody>
             {you && (
               <tr className="rv-you" data-testid="rivals-you">
@@ -213,6 +213,7 @@ function AirlinesTab({ selected, select, onAirport, onMap }: { selected: Id | nu
                 <td>{you.hub}</td>{anyOutstation && <td><span className="hint">{you.outstations || "none"}</span></td>}
                 <td>{you.fleet}</td><td className="num">{you.routes}</td><td className="num">{you.onOrder > 0 ? you.onOrder : <span className="hint">0</span>}</td>
                 <td>{you.value === null ? <span className="hint">next month</span> : formatMoney(you.value)}</td>
+                <td><span className="hint" title="Your own value history is in Finance">See Finance</span></td>
                 <td className={you.margin !== null && you.margin < 0 ? "neg" : ""}>{you.margin === null ? <span className="hint">No revenue</span> : `${(you.margin * 100).toFixed(1)}%`}</td>
                 <td className={you.cash < 0 ? "neg" : ""}>{formatMoney(you.cash)}</td><td><span className="st-active">You</span></td>
               </tr>
@@ -223,7 +224,7 @@ function AirlinesTab({ selected, select, onAirport, onMap }: { selected: Id | nu
                 <td><button className="row-link" onClick={() => onAirport(r.hub)}>{r.hub}</button></td>
                 {anyOutstation && <td>{r.outstations.length === 0 ? <span className="hint">none</span> : r.outstations.map((o, i) => <span key={o}>{i > 0 && ", "}<button className="row-link" onClick={() => onAirport(o)}>{o}</button></span>)}</td>}
                 <td>{r.fleetBand}</td><td className="num">{r.routeCount}</td><td className="num">{r.onOrder > 0 ? r.onOrder : <span className="hint">0</span>}</td>
-                {r.value ? <><td style={{ whiteSpace: "nowrap" }}>{valueRangeText(r.value.low, r.value.high)}</td><td>{r.value.margin}</td><td>{r.value.cash}</td></> : <td colSpan={3}><span className="hint">No service to report</span></td>}
+                {r.value ? <><td style={{ whiteSpace: "nowrap" }}>{valueRangeText(r.value.low, r.value.high)}</td>{(() => { const t = trendCell(r.value.trend); return <td className={t.tone} data-testid="rival-trend" style={{ whiteSpace: "nowrap" }}>{t.text}</td>; })()}<td>{r.value.margin}</td><td>{r.value.cash}</td></> : <td colSpan={4}><span className="hint">No service to report</span></td>}
                 <td>{(() => { const st = rivalStatusText(r); return <span className={st.active ? "st-active" : "st-stored"}>{st.text}</span>; })()}</td>
               </tr>
             ))}

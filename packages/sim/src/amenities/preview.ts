@@ -17,6 +17,8 @@ export interface AmenityPreview {
   dailyLoyalty: { current: number; candidate: number };
   /** Change in profit over the next 30 days at the candidate's full effect: route result plus direct costs and sales. */
   profit30: number;
+  /** Change in passengers a week on each route (candidate minus current), from the same two runs. */
+  byRoute: Record<Id, number>;
   /** The route whose passengers change most, as an example. */
   example: { routeId: Id; passengers: number; revenue: number } | null;
   /** Weeks of retrofits before an IFE or Wi-Fi change reaches its full effect (0 when nothing is fitted afresh). */
@@ -61,11 +63,13 @@ export function previewAmenities(state: SimState, candidate: AmenityState): Amen
   const pax = (x: typeof a) => Object.values(x.live.reports).reduce((t, r) => t + r.evaluation.passengersPerWeek, 0);
   const weekly = { passengers: pax(b) - pax(a), revenue: (b.live.revenue - a.live.revenue) * 7, routeCosts: (b.live.routeCosts - a.live.routeCosts) * 7 };
   let example: AmenityPreview["example"] = null;
+  const byRoute: Record<Id, number> = {};
   for (const r of state.world.routes) {
     const ra = a.live.reports[r.id]?.evaluation;
     const rb = b.live.reports[r.id]?.evaluation;
     if (!ra || !rb) continue;
     const d = rb.passengersPerWeek - ra.passengersPerWeek;
+    byRoute[r.id] = d;
     if (!example || Math.abs(d) > Math.abs(example.passengers)) example = { routeId: r.id, passengers: d, revenue: rb.revenue - ra.revenue };
   }
   const refit = (candidate.ife !== "none" && candidate.ife !== cur.ife) || (candidate.wifi !== "none" && cur.wifi === "none");
@@ -77,6 +81,7 @@ export function previewAmenities(state: SimState, candidate: AmenityState): Amen
     dailyWifiSales: { current: a.wifiSales, candidate: b.wifiSales },
     dailyLoyalty: { current: a.loyalty, candidate: b.loyalty },
     profit30: perDay * 30,
+    byRoute,
     example,
     fitWeeks,
   };

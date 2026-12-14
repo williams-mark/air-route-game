@@ -3,7 +3,7 @@ import { canFlyOverwater, isOverwaterRoute } from "@arg/data";
 import { distanceKm, simRunwayM } from "../geo";
 import { maintenanceEnabled } from "../fleet/maintenance";
 import { obsolescenceMultiplier } from "../fleet/lifecycle";
-import { jetAPriceUsdPerGallon, KG_PER_GALLON } from "./fuel";
+import { jetAPriceUsdPerGallon, KG_PER_GALLON, type FuelSeed } from "./fuel";
 import { costFactors } from "../world/regions";
 
 // ---------------------------------------------------------------------------
@@ -51,7 +51,7 @@ export interface RouteInputs {
   aircraft: AircraftType;
   day: Day;
   /** The world seed for the fuel market wobble (finance/fuel.ts fuelIndexFactor). Absent = the sourced path alone. */
-  fuelSeed?: number;
+  fuelSeed?: FuelSeed;
   /** Departures per week in each direction. */
   weeklyFrequency: number;
   cabins: CabinInput[];

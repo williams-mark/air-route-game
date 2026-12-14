@@ -32,6 +32,8 @@ export interface Scenario {
   pandemic?: boolean;
   /** A larger rival bids for the player this many days in (sim ScenarioOptions.takeoverBidDays). */
   takeoverBidDays?: number;
+  /** Authored fuel supply shocks, days after the start (sim ScenarioOptions.fuelShocks). None of today's scenarios uses one. */
+  fuelShocks?: ReadonlyArray<{ afterDays: number; size: number; phi?: number }>;
 }
 
 export const SCENARIOS: readonly Scenario[] = [

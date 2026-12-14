@@ -9,6 +9,7 @@ import {
 } from "./routeModel";
 import { fastConnectionDemand } from "./connectFast";
 import type { Itinerary } from "../demand/choice";
+import type { FuelSeed } from "../finance/fuel";
 
 /** One through market served by two of the player's routes (e.g. SAN-HNL via LAX). Weekly figures. */
 export interface ConnectingMarketReport {
@@ -71,7 +72,7 @@ export interface NetworkInput {
   /** The airline's amenities, added to the quality of its through itineraries. */
   amenity?: AmenityQuality;
   /** World seed for the fuel market wobble (finance/fuel.ts). */
-  fuelSeed?: number;
+  fuelSeed?: FuelSeed;
   /**
    * Target load factor per route (fare policy or the route's own). Connecting passengers may fill a leg only up to this share of
    * its seats, as an airline's revenue management holds back seats (owner, 22 Nov 2026: a route with an 85% target must not sit at

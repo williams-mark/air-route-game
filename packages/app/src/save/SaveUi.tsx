@@ -160,7 +160,7 @@ export function StartScreen() {
   const [slotBusy, setSlotBusy] = useState(false);
   const [scenarios, setScenarios] = useState(false);
   const startScenario = (sc: Scenario) => {
-    bridge.newGame?.(sc.seed, { hub: sc.hub, name: sc.airline, startYear: sc.year, presentYear, campaignYears: sc.campaignYears, difficulty: sc.difficulty, scenario: sc.id, ...(sc.pandemic ? { pandemic: true } : {}), ...(sc.takeoverBidDays !== undefined ? { takeoverBidDays: sc.takeoverBidDays } : {}) });
+    bridge.newGame?.(sc.seed, { hub: sc.hub, name: sc.airline, startYear: sc.year, presentYear, campaignYears: sc.campaignYears, difficulty: sc.difficulty, scenario: sc.id, ...(sc.pandemic ? { pandemic: true } : {}), ...(sc.takeoverBidDays !== undefined ? { takeoverBidDays: sc.takeoverBidDays } : {}), ...(sc.fuelShocks ? { fuelShocks: sc.fuelShocks } : {}) });
     bridge.setSpeed(0);
     begin({ ok: true, message: `${sc.airline}: ${goalText(sc.goal)} Paused: press Space to start.` });
     useUi.setState({ briefing: true });

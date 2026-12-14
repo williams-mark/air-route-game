@@ -26,4 +26,10 @@ describe("first-run briefing", () => {
     expect(b.routesProfit + b.companyCosts).toBeCloseTo(b.profit, 2);
     expect(b.weakest!.profit).toBe(modelRouteReports(state)[b.weakest!.id]!.evaluation.profit);
   });
+
+  it("gives today's rate for the routes on the Routes list's basis, beside the simulated week", () => {
+    const today = modelRouteReports(state);
+    const sum = state.world.routes.reduce((t, r) => t + (state.routeReports[r.id] ?? today[r.id])!.evaluation.profit, 0);
+    expect(b.routesToday).toBeCloseTo(sum, 6);
+  });
 });

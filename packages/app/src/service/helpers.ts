@@ -111,3 +111,23 @@ export function loyaltyColumns(sim: SimState): TierColumn[] {
     return { tier, current: tier === a.loyalty, locked, cost30, cards, preview, example: preview.example ? label(preview.example.routeId) : null, switching: switchNote(sim, tier) };
   });
 }
+
+/** Each tier over the one before it (Miles over None, elite over Miles): both previews are against today's programme, so the step is their difference. */
+export function loyaltySteps(cols: readonly TierColumn[]): Array<{ from: LoyaltyTier; passengers: number; profit30: number } | null> {
+  return cols.map((c, i) => {
+    const prev = cols[i - 1];
+    if (!prev) return null;
+    return { from: prev.tier, passengers: c.preview.weekly.passengers - prev.preview.weekly.passengers, profit30: c.preview.profit30 - prev.preview.profit30 };
+  });
+}
+
+/**
+ * Who responds, in the model's own terms (amenities/params.ts): routes touching a hub of yours get a larger lift than the rest, and
+ * the whole effect scales with network size up to `loyaltyFullRoutes` routes (never below `loyaltyMinStrength`).
+ */
+export function loyaltyReach(routeCount: number): { hubTimes: Record<"basic" | "elite", number>; strength: number; fullRoutes: number } {
+  const times = (t: "basic" | "elite") => (P.loyaltyQuality[t] + P.loyaltyHubQuality[t]) / P.loyaltyQuality[t];
+  const hubTimes = { basic: times("basic"), elite: times("elite") };
+  const strength = Math.min(1, Math.max(P.loyaltyMinStrength, routeCount / P.loyaltyFullRoutes));
+  return { hubTimes, strength, fullRoutes: P.loyaltyFullRoutes };
+}

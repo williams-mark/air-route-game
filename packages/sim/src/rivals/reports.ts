@@ -88,6 +88,30 @@ export interface RivalValueReport {
   cashBand: string;
   /** Routes flown now. */
   activeRoutes: number;
+  /**
+   * Earnings trend against the field, an outside read: the change in the last 13 weeks' profit over the 13 before (as a share of
+   * the value estimate, at the valuation multiple, annualised), less the median airline's change, so the season cancels out.
+   * Null under 26 weeks of history.
+   */
+  trend: "rising" | "steady" | "falling" | null;
+}
+
+/** Beyond this share of its value estimate, ahead of or behind the field's median change, an airline reads as rising or falling. */
+export const RIVAL_TREND_THRESHOLD = 0.1;
+
+/** The 13-week earnings change as a share of the value estimate (see `RivalValueReport.trend`); null under 26 weeks. */
+export function rivalTrendRatio(profit52: readonly number[], valueUsd: number): number | null {
+  if (profit52.length < 26) return null;
+  const sum = (a: readonly number[]) => a.reduce((t, x) => t + x, 0);
+  const change = VALUATION_PARAMS.multiple * 4 * (sum(profit52.slice(-13)) - sum(profit52.slice(-26, -13)));
+  return change / Math.max(Math.abs(valueUsd), 1e6);
+}
+
+/** Classify a ratio against the field's median ratio. */
+export function rivalTrend(ratio: number | null, fieldMedian: number): RivalValueReport["trend"] {
+  if (ratio === null) return null;
+  const d = ratio - fieldMedian;
+  return d > RIVAL_TREND_THRESHOLD ? "rising" : d < -RIVAL_TREND_THRESHOLD ? "falling" : "steady";
 }
 
 export function marginBand(margin: number | null): string {
@@ -126,19 +150,23 @@ export function rivalModelValueUsd(air: RivalAirline): number {
  */
 export function rivalValueReports(state: Pick<SimState, "rivals">): RivalValueReport[] {
   const out: RivalValueReport[] = [];
-  for (const air of state.rivals?.airlines ?? []) {
-    if (air.status !== "active") continue;
+  const active = (state.rivals?.airlines ?? []).filter((air) => air.status === "active");
+  const values = new Map(active.map((air) => [air.id, rivalModelValueUsd(air)]));
+  const ratios = new Map(active.map((air) => [air.id, air.routes.length > 0 ? rivalTrendRatio(air.profit52, values.get(air.id)!) : null]));
+  const known = [...ratios.values()].filter((r): r is number => r !== null).sort((a, b) => a - b);
+  const median = known.length === 0 ? 0 : known.length % 2 ? known[(known.length - 1) / 2]! : (known[known.length / 2 - 1]! + known[known.length / 2]!) / 2;
+  for (const air of active) {
     const weeks = air.profit52.length;
     const annualProfit = rivalAnnualProfitUsd(air);
     const weeklyRevenue = air.routes.reduce((s, r) => s + r.revenue, 0);
-    const v = rivalModelValueUsd(air);
+    const v = values.get(air.id)!;
     const centre = v * (0.9 + 0.2 * hash01(`value:${air.id}`));
     const half = Math.abs(centre) * VALUATION_PARAMS.rivalRange;
     const m1 = (x: number) => Math.round(x / 1e6) * 1e6;
     out.push({
       rivalId: air.id, valueLow: m1(centre - half), valueHigh: m1(centre + half),
       marginBand: marginBand(weeklyRevenue > 0 && weeks > 0 ? annualProfit / (52 * weeklyRevenue) : null),
-      cashBand: cashBand(air.cash), activeRoutes: air.routes.length,
+      cashBand: cashBand(air.cash), activeRoutes: air.routes.length, trend: rivalTrend(ratios.get(air.id) ?? null, median),
     });
   }
   return out;

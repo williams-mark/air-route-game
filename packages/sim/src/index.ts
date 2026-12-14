@@ -27,6 +27,7 @@ import { isValuationDay, withValuation } from "./finance/valuation";
 import { rivalItinerariesFor, stepRivals } from "./rivals";
 import { closeDueDeal, reviewDeals } from "./deals";
 import { DEFAULT_SIM_PARAMS, FARE_FLOOR_NOTICE_DAYS, FULL_ROUTE_LOAD_FACTOR, type AircraftMeta, type CheckKind, type RouteReport, type SimParams, type SimState } from "./state";
+import { fuelSeedOf } from "./finance/fuel";
 
 export { makeRng };
 export * from "./amenities";
@@ -267,7 +268,7 @@ export function stepDay(state: WorldState | SimState): WorldState | SimState {
     serviceLevels: world.serviceLevels,
     amenity: amenityQualityOf(state),
     // The fuel market wobble (finance/fuel.ts): same seed as every forecast and every rival, so all pay one price.
-    fuelSeed: world.seed,
+    fuelSeed: fuelSeedOf(state),
   });
   const { schedule, reports } = live;
   // Fare floor and "full route" bookkeeping on the reports (weekly values carried through the other days of the week).

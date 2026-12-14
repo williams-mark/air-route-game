@@ -219,6 +219,7 @@ tr.selected { background: var(--panel-2); box-shadow: inset 3px 0 0 var(--accent
 
 /* Result: profit as the headline, load and share as rings. */
 .rc-out { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: .8rem; padding: .55rem .8rem; background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; }
+.rc-carry { margin: .3rem .2rem 0; font-size: .76rem; text-align: right; }
 .rc-profit .k, .rc-ring .k { display: block; font-size: .64rem; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: var(--text-dim); }
 .rc-profit .big { display: block; font-size: 1.55rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.15; }
 .rc-ring { position: relative; display: grid; justify-items: center; width: 3.6rem; }

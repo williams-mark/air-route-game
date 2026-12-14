@@ -4,7 +4,7 @@ import {
   applyCommand, companyValuation, defaultLayout, deliveryBalanceUsd, makeSave, parseSave, runDays, startingScenario, valuationBridge,
   valueFromParts, VALUATION_PARAMS, type SimState, type ValuationPoint,
 } from "../index";
-import { rivalValueReports } from "../rivals";
+import { rivalTrend, rivalTrendRatio, rivalValueReports } from "../rivals";
 import { jan1Day } from "../time/calendar";
 
 const type = (id: string) => aircraftTypes.find((t) => t.id === id)!;
@@ -100,4 +100,30 @@ describe("company value", () => {
       if (v > 5e6) { expect(v).toBeGreaterThanOrEqual(r.valueLow - 1e6); expect(v).toBeLessThanOrEqual(r.valueHigh + 1e6); }
     }
   });
+});
+
+describe("rival earnings trend", () => {
+  const flat = (n: number, v: number) => Array.from({ length: n }, () => v);
+  it("needs 26 weeks and reads the last 13 against the 13 before, scaled to the value estimate", () => {
+    expect(rivalTrendRatio(flat(25, 1e6), 100e6)).toBeNull();
+    expect(rivalTrendRatio(flat(30, 1e6), 100e6)).toBe(0);
+    // +$0.25M a week for 13 weeks = +$13M a year at x6 = +$78M against a $100M estimate.
+    expect(rivalTrendRatio([...flat(17, 1e6), ...flat(13, 1.25e6)], 100e6)).toBeCloseTo(0.78, 9);
+  });
+
+  it("is judged against the field's median change, so a season that lifts everyone reads as steady", () => {
+    expect(rivalTrend(0.4, 0.38)).toBe("steady"); // a summer quarter: the whole field is up
+    expect(rivalTrend(0.55, 0.38)).toBe("rising");
+    expect(rivalTrend(0.2, 0.38)).toBe("falling");
+    expect(rivalTrend(null, 0)).toBeNull();
+  });
+
+  it("gives a spread across a played field rather than one verdict for everyone", () => {
+    let s = startingScenario(airports, aircraftTypes, 2015, { rivalField: "world" });
+    s = runDays(s, 210); // late July: the raw quarter-on-quarter change is up for nearly every airline
+    const t = rivalValueReports(s).map((r) => r.trend).filter((x) => x !== null);
+    expect(t.length).toBeGreaterThan(20);
+    expect(t.filter((x) => x === "steady").length).toBeGreaterThan(t.length / 2);
+    expect(t.filter((x) => x === "rising").length).toBeLessThan(t.length / 2);
+  }, 60000);
 });

@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
+import { takeFuelFocus } from "./financeFocus";
 import { ADVERSE_FUEL_SHOCK, CREDIT_PARAMS, DIVERSITY_PARAMS, dayToDate, daysInMonth, fuelExposure, maintenanceEnabled, valuationBridge, VALUATION_PARAMS, type ValuationPoint } from "@arg/sim";
 import { monthly, type CostKey, type DayRecord, type MonthRecord } from "../sim/finance";
 import { formatDate, formatMoney, formatMonthYear } from "../sim/format";
@@ -126,6 +127,12 @@ function FuelPanel() {
   useSimSelector((s) => s.ledger); // re-render as days pass
   const sim = bridge.getSim?.();
   const fx = useMemo(() => (sim ? fuelExposure(sim) : null), [sim]);
+  const shown = !!fx && fx.weeklyUsd > 0;
+  useEffect(() => {
+    if (!shown || !takeFuelFocus()) return;
+    // After the panels above have laid out (two frames), so the card lands at the top and stays there.
+    requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById("fin-fuel")?.scrollIntoView({ block: "start" })));
+  }, [shown]);
   if (!fx || fx.weeklyUsd <= 0) return null;
   const W = 300, H = 64, P = 4;
   const prices = fx.trend.map((t) => t.price);
@@ -139,7 +146,7 @@ function FuelPanel() {
   const monthly = (w: number) => (w * 52) / 12;
   const pct = Math.round(ADVERSE_FUEL_SHOCK * 100);
   return (
-    <section className="panel-box" aria-label="Fuel">
+    <section className="panel-box" aria-label="Fuel" id="fin-fuel">
       <h2>Fuel</h2>
       <div className="fuel-top">
         <figure className="fuel-spark">

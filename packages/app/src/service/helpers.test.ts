@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { aircraftTypes, airports } from "@arg/data";
 import { applyCommand, runDays, startingScenario, type SimState } from "@arg/sim";
-import { cardRows, eraChoices, loungeRows, loyaltyColumns } from "./helpers";
+import { cardRows, eraChoices, loungeRows, loyaltyColumns, loyaltyReach, loyaltySteps } from "./helpers";
 
 const game = (): SimState => runDays(startingScenario(airports, aircraftTypes, 3, { startYear: 2015 }), 7);
 const apply = (s: SimState, cmd: Parameters<typeof applyCommand>[1]) => {
@@ -49,6 +49,14 @@ describe("service page helpers", () => {
     expect(cols[2]!.preview.weekly.passengers).toBeGreaterThan(cols[1]!.preview.weekly.passengers);
     expect(cols[2]!.cost30).toBeGreaterThan(cols[1]!.cost30);
     expect(cols[1]!.example).toMatch(/^[A-Z]{3}-[A-Z]{3}$/);
+    // Tier over tier: Miles over None is Miles' own column (None is current); elite over Miles is the difference of the two.
+    const steps = loyaltySteps(cols);
+    expect(steps[0]).toBeNull();
+    expect(steps[1]).toMatchObject({ from: "none" });
+    expect(steps[1]!.profit30).toBeCloseTo(cols[1]!.preview.profit30, 6);
+    expect(steps[2]!.from).toBe("basic");
+    expect(steps[2]!.profit30).toBeCloseTo(cols[2]!.preview.profit30 - cols[1]!.preview.profit30, 6);
+    expect(steps[2]!.passengers).toBeCloseTo(cols[2]!.preview.weekly.passengers - cols[1]!.preview.weekly.passengers, 6);
     s = apply(s, { kind: "setLoyalty", tier: "basic" });
     const row = cardRows(s)[0]!;
     if (row.state !== "offers") throw new Error("expected offers");
@@ -59,5 +67,14 @@ describe("service page helpers", () => {
     // The programme's cost in the comparison is the same line the daily step books.
     const booked = runDays(s, 1).amenities!.ledger!.at(-1)!.loyalty;
     expect(after[1]!.preview.dailyLoyalty.current / booked).toBeCloseTo(1, 2);
+  });
+
+  it("states who responds in the model's terms: hub routes several times as much, scaled by network size", () => {
+    const r = loyaltyReach(5);
+    expect(r.hubTimes.basic).toBeGreaterThan(2);
+    expect(r.hubTimes.elite).toBeGreaterThan(r.hubTimes.basic);
+    expect(r.strength).toBeCloseTo(0.3, 9); // 5 of 25 routes is under the floor
+    expect(loyaltyReach(15).strength).toBeCloseTo(0.6, 9);
+    expect(loyaltyReach(60).strength).toBe(1);
   });
 });

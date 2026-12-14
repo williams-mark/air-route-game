@@ -3,11 +3,12 @@ import { makeRng, mixSeed } from "../rng";
 import type { SimState } from "../state";
 import { pandemicEnabled, pandemicFactor } from "../demand/pandemic";
 import { makeContext, stepRivalsWeek } from "./engine";
+import { fuelSeedOf } from "../finance/fuel";
 
 export * from "./types";
 export * from "./config";
 export { createRivals, rivalItinerariesFor, competitorItinerariesFor, topAirportsByDemand, worldName, marketKey, canServe, evaluateMarket, makeContext, weeklyFixed, scopeOf, inScope, candidatePairs, CANDIDATE_TOP_K, REACT_CUT_SHARE, REACT_COOLDOWN_DAYS, FUEL_SHOCK_RISE, FUEL_REVIEW_COOLDOWN_DAYS, fuelShockRise } from "./engine";
-export { rivalReports, rivalNews, rivalIndustry, rivalValueReports, rivalModelValueUsd, rivalAnnualProfitUsd, marginBand, cashBand, type RivalValueReport } from "./reports";
+export { rivalReports, rivalNews, rivalIndustry, rivalValueReports, rivalModelValueUsd, rivalAnnualProfitUsd, marginBand, cashBand, rivalTrend, rivalTrendRatio, RIVAL_TREND_THRESHOLD, type RivalValueReport } from "./reports";
 
 /** Called at the end of `stepDay` for the day just simulated. Acts on days divisible by 7; returns the same state otherwise. */
 export function stepRivals(state: SimState, day: number): SimState {
@@ -21,7 +22,7 @@ export function stepRivals(state: SimState, day: number): SimState {
     (r) => state.routeReports[r.id]?.evaluation.seatsPerFlight ?? 0,
     pandemicEnabled(state.params.pandemic, state.rivals?.originDay ?? 0) ? (a, b) => pandemicFactor(day, a, b) : undefined,
   );
-  ctx.fuelSeed = state.world.seed;
+  ctx.fuelSeed = fuelSeedOf(state);
   const pending = state.deals?.active;
   if (pending && pending.status === "accepted") ctx.frozen = new Set([pending.rivalId]);
   if (state.rivals.field === "world") { ctx.world = true; if (state.rivals.intensity) ctx.intensity = state.rivals.intensity; }

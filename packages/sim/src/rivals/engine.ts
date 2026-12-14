@@ -6,7 +6,7 @@ import { runChoice, type Itinerary } from "../demand/choice";
 import { benchmarkFareFor, outsideFor } from "../demand/fares";
 import { baseWeeklyDemand, datedBaseWeekly, marketOnDay, segmentMap } from "../demand/market";
 import { aircraftEquivalentFor, blockHours, evaluateRoute, isRangeFeasible, monthlyOwnershipUsd, type CabinInput } from "../finance/ledger";
-import { marketJetAPriceUsdPerGallon } from "../finance/fuel";
+import { marketJetAPriceUsdPerGallon, type FuelSeed } from "../finance/fuel";
 import { OUTSTATION_PARAMS } from "../fleet/hubs";
 import { defaultLayout } from "../fleet/layout";
 import { distanceKm, simRunwayM } from "../geo";
@@ -94,7 +94,7 @@ export interface RivalCtx {
   /** World field intensity (difficulty); absent = medium. */
   intensity?: WorldIntensity;
   /** World seed for the fuel market wobble (finance/fuel.ts): rivals pay the same price as the player. Absent = sourced path. */
-  fuelSeed?: number;
+  fuelSeed?: FuelSeed;
   /**
    * Airlines under an accepted deal waiting to close: they keep flying and pricing but make no network or fleet decisions, so what
    * closes is what the player agreed to (a cold review saw 22 aircraft and 18 routes in the deal, 29 and 20 at closing).
@@ -882,7 +882,7 @@ export const FUEL_SHOCK_RISE = 0.15;
 export const FUEL_REVIEW_COOLDOWN_DAYS = 91;
 
 /** Rise of the 4-week average fuel price over the 26-week average on `day` (0.2 = 20% above). Stateless: read from the index. */
-export function fuelShockRise(day: number, seed: number | undefined): number {
+export function fuelShockRise(day: number, seed: FuelSeed | undefined): number {
   let short = 0, long = 0;
   for (let w = 0; w < 26; w++) {
     const p = marketJetAPriceUsdPerGallon(day - 7 * w, seed);

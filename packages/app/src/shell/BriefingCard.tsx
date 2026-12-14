@@ -32,7 +32,12 @@ export function BriefingCard() {
         <div><dt>Costs</dt><dd>{formatMoney(b.costs)}</dd></div>
         <div><dt>Profit</dt><dd className={tone(b.profit)}>{formatMoney(b.profit, { sign: true })}</dd></div>
       </dl>
-      <p className="hint briefing-split">Routes <b className={tone(b.routesProfit)}>{formatMoney(b.routesProfit, { sign: true })}</b> · company costs <b className="neg">{formatMoney(b.companyCosts)}</b></p>
+      {/* Two bases, both named (playtest d296682 #3): the simulated week, and today's rate that the Routes list sums. */}
+      <p className="hint briefing-split" data-testid="briefing-split" title="The week is simulated day by day, so demand and rival moves change it; today's rate is what the Routes list adds up to now.">
+        Routes over the week <b className={tone(b.routesProfit)}>{formatMoney(b.routesProfit, { sign: true })}</b>
+        {Math.abs(b.routesToday - b.routesProfit) >= Math.max(1000, 0.02 * Math.abs(b.routesToday)) && <> (today's rate {formatMoney(b.routesToday, { sign: true })} a week)</>}
+        {" "}· company costs <b className="neg">{formatMoney(b.companyCosts)}</b>
+      </p>
       {b.weakest ? (
         <p>Look first at <b>{b.weakest.origin}–{b.weakest.destination}</b>: <span className={tone(b.weakest.profit)}>{formatMoney(b.weakest.profit, { sign: true })}</span> a week at today's rate, your weakest route.</p>
       ) : <p>You fly nothing yet: open your first route from {hub}.</p>}

@@ -22,7 +22,7 @@ export interface RivalListItem {
   /** Delivery day of the first aircraft on order, or null. */
   firstDelivery: number | null;
   /** Estimated value range and bands, as of the day the view was built; null for an airline with no routes. */
-  value: { low: number; high: number; margin: string; cash: string } | null;
+  value: { low: number; high: number; margin: string; cash: string; trend: "rising" | "steady" | "falling" | null } | null;
 }
 
 export interface RivalsView {
@@ -53,6 +53,14 @@ export function valueRangeText(low: number, high: number): string {
   return `${one(low)}–${one(high)}`;
 }
 
+/** The airlines list's earnings-trend cell: words first, an arrow as a cue, and a tone class. */
+export function trendCell(t: "rising" | "steady" | "falling" | null): { text: string; tone: string } {
+  if (t === "rising") return { text: "\u2191 Rising", tone: "pos" };
+  if (t === "falling") return { text: "\u2193 Falling", tone: "neg" };
+  if (t === "steady") return { text: "Steady", tone: "" };
+  return { text: "Too new", tone: "hint" };
+}
+
 export const ARCHETYPE_LABEL: Record<Archetype, string> = {
   legacy: "Legacy carrier", lcc: "Low-cost carrier", regional: "Regional", interisland: "Inter-island",
 };
@@ -78,7 +86,7 @@ export function buildRivalsView(sim: Pick<SimState, "rivals" | "world">): Rivals
     routeCount: a.status === "active" ? a.routes.length : 0, status: a.status, foundedDay: a.foundedDay,
     outstations: a.status === "active" ? [...(a.outstations ?? [])] : [], onOrder: a.status === "active" ? (a.orders ?? []).reduce((n, o) => n + o.count, 0) : 0,
     firstDelivery: a.status === "active" && (a.orders ?? []).length > 0 ? Math.min(...a.orders!.map((o) => o.deliveryDay)) : null,
-    value: (() => { const v = values.get(a.id); return v && v.activeRoutes > 0 ? { low: v.valueLow, high: v.valueHigh, margin: v.marginBand, cash: v.cashBand } : null; })(),
+    value: (() => { const v = values.get(a.id); return v && v.activeRoutes > 0 ? { low: v.valueLow, high: v.valueHigh, margin: v.marginBand, cash: v.cashBand, trend: v.trend } : null; })(),
   })).sort((x, y) => (x.status === y.status ? x.name.localeCompare(y.name) : x.status === "active" ? -1 : 1));
   return { list, markets: rivalReports(sim), news: r.news.slice(-300) };
 }

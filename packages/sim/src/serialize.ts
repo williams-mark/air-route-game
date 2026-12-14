@@ -150,6 +150,10 @@ export function validateSimState(raw: unknown): string[] {
     for (const k of ["route", "aircraft", "order"]) if (!isNum(c[k])) add(`the ${k} counter is invalid`);
     const prm = s.params as Record<string, unknown>;
     for (const k of ["corporateOverheadPerDay", "overheadPerAircraftPerDay", "snapshotHistory", "eventQueueLimit"]) if (!isNum(prm[k])) add(`parameter "${k}" is invalid`);
+    if (prm.fuelShocks !== undefined && (!Array.isArray(prm.fuelShocks) || prm.fuelShocks.some((x: unknown) => {
+      const o = x as Record<string, unknown>;
+      return !isObj(x) || !isNum(o.day) || !isNum(o.size) || (o.size as number) <= -1 || (o.phi !== undefined && (!isNum(o.phi) || (o.phi as number) < 0 || (o.phi as number) > 1));
+    }))) add("the fuel shocks are invalid");
     if (s.baseAirport !== null && s.baseAirport !== undefined && !airportIds.has(s.baseAirport)) add(`the home airport "${String(s.baseAirport)}" does not exist`);
     if (out.length > 0) return out;
 
