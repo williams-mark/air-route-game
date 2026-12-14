@@ -16,12 +16,12 @@ describe("quick-save slot belongs to one campaign", () => {
   it("a new game forgets it; loading a manual slot sets it; loading the autosave clears it", async () => {
     const store = new MemoryStore();
     const b = new RealSimBridge({ seed: 2015, startPaused: true });
-    expect((await saveToSlot(b, "slot1", store)).ok).toBe(true);
-    rememberQuickSlot("slot1");
+    expect((await saveToSlot(b, "1", store)).ok).toBe(true);
+    rememberQuickSlot("1");
     b.newGame(7);
     expect(localStorage.getItem(QUICK_SLOT_KEY)).toBeNull();
-    expect((await loadFromSlot(b, "slot1", store)).ok).toBe(true);
-    expect(localStorage.getItem(QUICK_SLOT_KEY)).toBe("slot1");
+    expect((await loadFromSlot(b, "1", store)).ok).toBe(true);
+    expect(localStorage.getItem(QUICK_SLOT_KEY)).toBe("1");
     expect((await saveToSlot(b, "auto", store)).ok).toBe(true);
     expect((await loadFromSlot(b, "auto", store)).ok).toBe(true);
     expect(localStorage.getItem(QUICK_SLOT_KEY)).toBeNull();
