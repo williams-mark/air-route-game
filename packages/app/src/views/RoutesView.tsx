@@ -88,7 +88,7 @@ export default function RoutesView() {
               {COLS.map((c) => {
                 const active = sort.key === c.key;
                 return (
-                  <th key={c.key} scope="col" className={c.num ? "num" : ""} aria-sort={active ? (sort.dir === 1 ? "ascending" : "descending") : "none"}>
+                  <th key={c.key} scope="col" className={`${c.num ? "num" : ""} col-${c.key}`} aria-sort={active ? (sort.dir === 1 ? "ascending" : "descending") : "none"}>
                     <button className="th-btn" onClick={() => setSort({ key: c.key, dir: active ? (sort.dir === 1 ? -1 : 1) : c.num ? -1 : 1 })}>
                       {c.label}<span className="arrow" aria-hidden="true">{active ? (sort.dir === 1 ? "▲" : "▼") : ""}</span>
                     </button>
@@ -119,11 +119,11 @@ export default function RoutesView() {
                 })()}</td>
                 <td className="num">{r.scheduled !== undefined && r.scheduled < r.route.weeklyFrequency ? <span className="neg" title="Round trips actually flown with the aircraft you have">{r.scheduled} of {r.route.weeklyFrequency}</span> : r.route.weeklyFrequency}</td>
                 <td className="num">{hall && r.feasible && <Lamps value={r.loadFactor} />}{r.feasible ? `${Math.round(r.loadFactor * 100)}%` : "–"}</td>
-                <td className={`num ${r.margin < 0 ? "neg" : "pos"}`}>{r.feasible ? `${(r.margin * 100).toFixed(0)}%` : "–"}</td>
+                <td className={`num col-margin ${r.margin < 0 ? "neg" : "pos"}`}>{r.feasible ? `${(r.margin * 100).toFixed(0)}%` : "–"}</td>
                 <td className={`num ${r.weeklyProfit < 0 ? "neg" : r.weeklyProfit > 0 ? "pos" : ""}`} title={`${r.preliminary ? "Preliminary: today's model estimate, replaced by the first daily report. " : ""}${profitBasis(r.afterOwnership).tip}`}>
                   {formatMoney(r.weeklyProfit, { sign: true })}<span className="profit-basis"> {r.preliminary ? "prelim., " : ""}{profitBasis(r.afterOwnership).short}</span>
                 </td>
-                <td><button className="row-act" aria-label={`Change aircraft on ${r.name}`} onClick={(e) => { e.stopPropagation(); swapAc(r.route.id); }}>Change aircraft</button></td>
+                <td><button className="row-act" title="Change aircraft" aria-label={`Change aircraft on ${r.name}`} onClick={(e) => { e.stopPropagation(); swapAc(r.route.id); }}><span className="act-long">Change aircraft</span><span className="act-short" aria-hidden="true">Change</span></button></td>
               </tr>
             ))}
             {shown.length === 0 && <tr><td colSpan={COLS.length + 1} className="empty-row">{rows.length === 0 ? "No routes yet. Press N to open your first." : "No routes match this filter."}</td></tr>}

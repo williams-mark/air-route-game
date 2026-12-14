@@ -309,3 +309,14 @@ tr.selected { background: var(--panel-2); box-shadow: inset 3px 0 0 var(--accent
 .rc-fuel b { font-variant-numeric: tabular-nums; }
 .rp-chart .bar-cap { fill: none; stroke: var(--text-dim); stroke-width: 1; stroke-dasharray: 2 2; }
 .rc-profit .big.settling { color: var(--text-dim); }
+
+/* Routes table beside the inspector (1280 px and below): drop the margin column (profit says it), the load lamps and the long button label,
+   and let the profit-basis note wrap, so Profit and the row action stay on screen without horizontal scroll. */
+.table-wrap:has(> .routes-table) { container-type: inline-size; }
+.routes-table .act-short { display: none; }
+@container (max-width: 900px) {
+  .routes-table .col-margin, .table-wrap .routes-table td .lamps { display: none; }
+  .routes-table .profit-basis { white-space: normal; }
+  .routes-table .act-long { display: none; }
+  .routes-table .act-short { display: inline; }
+}

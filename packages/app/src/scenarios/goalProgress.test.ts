@@ -1,0 +1,44 @@
+import { describe, expect, it } from "vitest";
+import { aircraftTypes, airports } from "@arg/data";
+import { startingScenario, type SimState } from "@arg/sim";
+import { goalProgress } from "./goalProgress";
+
+describe("goal progress during the run", () => {
+  const s: SimState = startingScenario(airports, aircraftTypes, 2015, { rivalField: "world", campaignYears: 5 });
+  const active = s.rivals!.airlines.filter((r) => r.status === "active");
+
+  it("route rank: counts the player's routes against the active rivals and prices the losing ones", () => {
+    const routes = s.world.routes.map((r, i) => ({ name: `${r.origin}-${r.destination}`, weeklyProfit: i === 0 ? -50_000 : 20_000 }));
+    const p = goalProgress(s, { kind: "routeRank", rank: 1 }, 150e6, routes);
+    const rank = 1 + active.filter((r) => r.routes.length > s.world.routes.length).length;
+    expect(p.standing).toContain(`rank ${rank} of ${active.length + 1}`);
+    expect(p.status).toBe(rank <= 1 ? "met" : "behind");
+    expect(p.weakRoutes).toEqual({
+      count: 1, weeklyLossUsd: -50_000, names: [routes[0]!.name],
+      rankWithout: 1 + active.filter((r) => r.routes.length > s.world.routes.length - 1).length,
+    });
+    expect(goalProgress(s, { kind: "routeRank", rank: 99 }, 150e6, routes).status).toBe("met");
+  });
+
+  it("fleet rank and cash multiple read today's state", () => {
+    expect(goalProgress(s, { kind: "fleetRank", rank: 999 }, 150e6, []).status).toBe("met");
+    const cash = goalProgress(s, { kind: "cashMultiple", multiple: 2 }, s.world.cash, []);
+    expect(cash.status).toBe("behind");
+    expect(goalProgress(s, { kind: "cashMultiple", multiple: 1 }, s.world.cash, []).status).toBe("met");
+    expect(cash.standing).toContain("2x");
+  });
+
+  it("profitable years: open before the window, behind once a counted year lost money, met when all are done and profitable", () => {
+    const g = { kind: "profitableYears", years: 2 } as const;
+    expect(goalProgress(s, g, 150e6, []).status).toBe("open");
+    const c = s.campaign!;
+    const at = (day: number, profit: Record<string, number>): SimState => ({ ...s, world: { ...s.world, day }, campaign: { ...c, profitByYear: profit } });
+    // Campaign 2015-2019: the counted years are 2018 and 2019.
+    const d2019 = c.endDay! - 200, d2020 = c.endDay!;
+    expect(goalProgress(at(d2019, { 2018: -1 }), g, 150e6, []).status).toBe("behind");
+    const midway = goalProgress(at(d2019, { 2018: 5e6, 2019: 1e6 }), g, 150e6, []);
+    expect(midway.status).toBe("open");
+    expect(midway.detail).toContain("2019 so far");
+    expect(goalProgress(at(d2020, { 2018: 5e6, 2019: 1e6 }), g, 150e6, []).status).toBe("met");
+  });
+});
