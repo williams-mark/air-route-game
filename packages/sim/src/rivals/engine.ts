@@ -302,20 +302,20 @@ interface Sink {
   notices: SimEvent[];
 }
 
-function emit(ctx: RivalCtx, sink: Sink, air: RivalAirline, kind: RivalNewsKind, text: string, extra: Partial<RivalNewsItem> = {}) {
+function emit(ctx: RivalCtx, sink: Sink, air: RivalAirline, kind: RivalNewsKind, text: string, extra: Partial<RivalNewsItem> = {}, up = true) {
   const playerMarket = extra.origin && extra.destination ? ctx.player.has(marketKey(extra.origin, extra.destination)) : false;
   sink.news.push({ day: ctx.day, kind, rivalId: air.id, rivalName: air.name, playerMarket, text, ...extra });
   // The notice says what the move means for the player's own route; the news item keeps the plain report.
-  const note = playerMarket ? PLAYER_MARKET_NOTE[kind]?.(`${extra.origin}-${extra.destination}`) : undefined;
+  const note = playerMarket ? PLAYER_MARKET_NOTE[kind]?.(`${extra.origin}-${extra.destination}`, up) : undefined;
   if (playerMarket || kind === "bankrupt" || kind === "launch") sink.notices.push({ kind: "notice", day: ctx.day, text: note ? `${text} ${note}` : text });
 }
 
 /** One sentence per move on a route the player flies: what it does to the player. */
-const PLAYER_MARKET_NOTE: Partial<Record<RivalNewsKind, (pair: string) => string>> = {
+const PLAYER_MARKET_NOTE: Partial<Record<RivalNewsKind, (pair: string, up: boolean) => string>> = {
   enter: (p) => `It now competes on your ${p}: expect fewer passengers there.`,
   exit: (p) => `Its passengers on your ${p} are yours to win: consider more flights.`,
   fareCut: (p) => `Your ${p} may lose passengers unless you match or add service.`,
-  frequency: (p) => `This changes the competition on your ${p}.`,
+  frequency: (p, up) => (up ? `More competition on your ${p}: expect fewer passengers there.` : `Less competition on your ${p}: room for more of your own flights.`),
 };
 
 // ---------------------------------------------------------------------------
@@ -1095,7 +1095,7 @@ function monthly(ctx: RivalCtx, sink: Sink, air: RivalAirline, spec: ArchetypeSp
       const pct = Math.round((Math.abs(rt.frequency - before) / before) * 100);
       emit(ctx, sink, air, "frequency", `${air.name} ${rt.frequency > before ? "adds" : "cuts"} ${rt.origin}-${rt.destination} to ${rt.frequency}/wk${rt.frequency < before ? why : ""}.`, {
         origin: rt.origin, destination: rt.destination, pct, frequency: rt.frequency,
-      });
+      }, rt.frequency > before);
     }
   }
   // Classic field: lease what the changes need at once. World field: growth waited for ordered aircraft (worldGrowthCheck).

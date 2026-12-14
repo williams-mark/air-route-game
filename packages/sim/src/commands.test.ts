@@ -95,7 +95,7 @@ describe("updateRoute / closeRoute", () => {
     };
     const raise = applyCommand(over, { kind: "updateRoute", id: r.id, patch: { weeklyFrequency: r.weeklyFrequency + 1 } }).result;
     expect(raise.ok).toBe(false);
-    expect(!raise.ok && raise.message).toContain(`The ${subName} also fly it today`);
+    expect(!raise.ok && raise.message).toContain(`The ${subName} also flies it today`);
     expect(!raise.ok && raise.message).toMatch(/size category/);
   });
 

@@ -323,7 +323,7 @@ function validateRoute(state: SimState, spec: RouteSpec, selfId: Id | null, chec
       return fail(
         "insufficient_block_hours",
         `${a.id}-${b.id} at ${spec.weeklyFrequency}/wk on the ${type.name} needs ${h.needed.toFixed(1)} block hours a week from ${a.id}; ${Math.max(0, h.free).toFixed(1)} are free there (${h.available.toFixed(1)} available, ${h.used.toFixed(1)} used).` +
-          (names.length ? ` The ${names.join(" and ")} also fly it today, but only ${type.name} hours count here: put the route in a size category to pool them.` : ""),
+          (names.length ? ` The ${names.join(" and ")} also ${names.length > 1 ? "fly" : "flies"} it today, but only ${type.name} hours count here: put the route in a size category to pool them.` : ""),
       );
     }
   }

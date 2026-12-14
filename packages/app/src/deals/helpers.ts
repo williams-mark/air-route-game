@@ -78,7 +78,7 @@ export function dealView(sim: SimState): DealView | null {
       aircraft: [...byType].map(([typeId, count]) => ({ typeId, name: types.get(typeId)?.name ?? typeId, count })).sort((a, b) => b.count - a.count || a.typeId.localeCompare(b.typeId)),
       aircraftCount: rival.fleet.length,
       onOrder: (rival.orders ?? []).reduce((n, o) => n + o.count, 0),
-      orderLeaseMonthlyUsd: (rival.orders ?? []).reduce((s, o) => s + (types.has(o.typeId) ? o.count * monthlyOwnershipUsd(types.get(o.typeId)!) : 0), 0),
+      orderLeaseMonthlyUsd: (rival.orders ?? []).reduce((s, o) => s + (types.has(o.typeId) ? o.count * monthlyOwnershipUsd(types.get(o.typeId)!) * obsolescenceMultiplier(types.get(o.typeId)!, o.deliveryDay) : 0), 0),
       firstDeliveryDay: (rival.orders ?? []).length ? Math.min(...rival.orders!.map((o) => o.deliveryDay)) : null,
       returnFees: [...byType.keys()].flatMap((id) => {
         const t = types.get(id);

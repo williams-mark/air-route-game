@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { aircraftTypes, airports } from "@arg/data";
-import { applyCommand, brandCostsUsd, combinedCashUsd, DEAL_PARAMS, forceInboundBid, runDays, startingScenario, stepDay, type SimState } from "@arg/sim";
+import { applyCommand, brandCostsUsd, combinedCashUsd, DEAL_PARAMS, forceInboundBid, monthlyOwnershipUsd, obsolescenceMultiplier, runDays, startingScenario, stepDay, type SimState } from "@arg/sim";
 import { closingSteps, dealView, integrationFinished, integrationView, offerBlock, offerRisk, previewRisk, RISK_TEXT } from "./helpers";
 
 describe("deal helpers", () => {
@@ -22,6 +22,17 @@ describe("deal helpers", () => {
     // The opening offer funds the rival's brand, so that one can be accepted as is.
     expect(v.brandRefusal.rival).toBeNull();
     expect(dealView(s0)).toBeNull();
+  });
+
+  it("inherited orders: priced as leases at the payment the sim will bill, from the first delivery", () => {
+    const type = aircraftTypes.find((t) => t.id === rival.fleet[0]!.typeId)!;
+    const orders = [{ typeId: type.id, count: 2, deliveryDay: bid.world.day + 400 }, { typeId: type.id, count: 1, deliveryDay: bid.world.day + 90 }];
+    const withOrders: SimState = { ...bid, rivals: { ...bid.rivals!, airlines: bid.rivals!.airlines.map((a) => (a.id === rival.id ? { ...a, orders } : a)) } };
+    const v = dealView(withOrders)!;
+    expect(v.inherit.onOrder).toBe(3);
+    expect(v.inherit.firstDeliveryDay).toBe(bid.world.day + 90);
+    const expected = orders.reduce((s, o) => s + o.count * monthlyOwnershipUsd(type) * obsolescenceMultiplier(type, o.deliveryDay), 0);
+    expect(v.inherit.orderLeaseMonthlyUsd).toBeCloseTo(expected, 6);
   });
 
   it("the risk preview: the terms on the table are safe; a much higher price risks the offer", () => {

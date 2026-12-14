@@ -78,7 +78,7 @@ function IntegrationBody({ v, onClose }: { v: IntegrationView; onClose: () => vo
     return p ? p.delta.profit + p.otherRoutesDelta : null;
   };
   // One draft across all the rows: every typed frequency, applied together.
-  const drafts = v.duplicates.filter((d) => freq[d.routeId] !== undefined && Number(freq[d.routeId]) !== d.frequency && Number(freq[d.routeId]) >= 1);
+  const drafts = v.duplicates.filter((d) => freq[d.routeId] !== undefined && Math.round(Number(freq[d.routeId])) !== d.frequency && Number(freq[d.routeId]) >= 1);
   const applyAll = () => { for (const d of drafts) apply(d.routeId, freq[d.routeId]!); };
   const resume = () => { onClose(); if (paused) togglePause(); };
   const showRoute = (id: string) => { onClose(); setView("routes"); select({ kind: "route", id }); };
@@ -92,7 +92,7 @@ function IntegrationBody({ v, onClose }: { v: IntegrationView; onClose: () => vo
       </header>
 
       <dl className="deal-figs">
-        <div><dt>Cash</dt><dd className={v.cashUsd < v.reserveUsd ? "neg" : ""}>{formatMoney(v.cashUsd)}</dd></div>
+        <div><dt>Cash today</dt><dd className={v.cashUsd < v.reserveUsd ? "neg" : ""}>{formatMoney(v.cashUsd)}</dd></div>
         <div><dt>Reserve</dt><dd>{formatMoney(v.reserveUsd)}</dd></div>
         <div><dt>Inherited leases</dt><dd>{formatMoney(v.leaseMonthlyUsd)}/mo</dd></div>
       </dl>
