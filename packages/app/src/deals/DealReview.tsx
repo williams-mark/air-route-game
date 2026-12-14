@@ -118,6 +118,13 @@ function DealReviewBody({ v, onClose }: { v: NonNullable<ReturnType<typeof dealV
 
       <section className="deal-sec" aria-label="Cash at closing">
         <h2>Cash at closing, as {brandName(shownBrand)}, at today's balances</h2>
+        {!inbound && (() => {
+          // Who pays the price: your cash above the reserve first, then its cash at closing (net of the rebrand).
+          const own = Math.min(deal.terms.priceUsd, Math.max(0, v.buyerCashUsd - v.reserveUsd));
+          const gap = deal.terms.priceUsd - own;
+          const theirs = Math.min(gap, Math.max(0, v.targetCashUsd - v.brandCost[shownBrand]));
+          return <p className="hint" data-testid="deal-funding">{gap <= 0 ? `Your cash above the reserve covers the whole price.` : `Your cash above the reserve covers ${dealUsd(own)}, leaving a funding gap of ${dealUsd(gap)}. Its cash at closing covers ${dealUsd(theirs)} of that${gap - theirs > 0 ? `; ${dealUsd(gap - theirs)} is still short` : ""}.`}</p>;
+        })()}
         <CashWaterfall steps={closingSteps(v, shownBrand)} reserveUsd={v.reserveUsd} />
       </section>
 

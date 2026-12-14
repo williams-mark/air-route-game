@@ -84,9 +84,9 @@ export default function HubBoardView() {
                   <li key={h.typeId}>
                     <div className="hb-hours-top">
                       <b>{shortTypeLabel(h.typeId)}</b>
-                      <span>{hours(h.flown)} flown · {hours(h.used)} committed / {hours(h.available)} h, <span className={h.free < 0 ? "neg" : undefined}>{h.free < 0 ? `short ${hours(-h.free)}` : `${hours(h.free)} free`}</span></span>
+                      <span>{hours(h.flown)} flown · {hours(h.used)} planned / {hours(h.available)} h, <span className={h.free < 0 ? "neg" : undefined}>{h.free < 0 ? `short ${hours(-h.free)}` : `${hours(h.free)} free`}</span></span>
                     </div>
-                    <div className="hb-bar" role="img" aria-label={`${shortTypeLabel(h.typeId)}: ${hours(h.used)} of ${hours(h.available)} block hours committed, ${hours(h.flown)} flown`}>
+                    <div className="hb-bar" role="img" aria-label={`${shortTypeLabel(h.typeId)}: ${hours(h.used)} of ${hours(h.available)} block hours planned, ${hours(h.flown)} flown`}>
                       <i className={h.usedShare > 1 ? "over" : undefined} style={{ width: `${Math.min(100, h.usedShare * 100)}%` }} />
                     </div>
                   </li>

@@ -1,8 +1,9 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { formatMoney } from "../sim/format";
 import { bridge, useSimSelector } from "../sim/useSim";
 import { useUi } from "../store";
 import { briefingOf } from "./briefing";
+import { useCreation } from "../routes/store";
 
 /**
  * First-run briefing for a new airline (not the tutorial, which has its own coach): the first week if nothing changes, from the
@@ -13,6 +14,9 @@ export function BriefingCard() {
   const tutorial = useSimSelector((s) => !!s.tutorial);
   const name = useSimSelector((s) => s.airline.name);
   const hub = useSimSelector((s) => s.airline.hub);
+  // Opening the route creator closes the briefing, so the card never covers the creator.
+  const creating = useCreation((c) => c.open);
+  useEffect(() => { if (creating && useUi.getState().briefing) useUi.setState({ briefing: false }); }, [creating]);
   const sim = open && !tutorial ? bridge.getSim?.() ?? null : null;
   const b = useMemo(() => (sim ? briefingOf(sim) : null), [sim?.world.day, sim?.world.routes]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!b) return null;
