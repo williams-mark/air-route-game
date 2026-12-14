@@ -175,14 +175,17 @@ function FuelPanel() {
 interface Step { label: string; from: number; to: number; total?: boolean; tip: string }
 
 /** Steps of the bridge from last month's estimate to this month's. Every non-zero part is shown, so the lines always add up. */
-export function bridgeSteps(prev: ValuationPoint, next: ValuationPoint): Step[] {
+export function bridgeSteps(prev: ValuationPoint, next: ValuationPoint, deal?: { name: string; cashUsd: number }): Step[] {
   const b = valuationBridge(prev, next);
+  // A merger's one-time cash (price, the other airline's cash, transition) gets its own line instead of hiding inside Cash.
+  const dealCash = deal && Math.abs(deal.cashUsd) >= 1000 ? deal.cashUsd : 0;
   const parts: [string, number, string, boolean][] = [
     [`Earnings ×${next.multiple}`, b.operationsUsd, `Change in a year's earnings, times ${next.multiple}`, true],
     [`Fuel price ×${next.multiple}`, b.fuelUsd, `Change in the fuel price effect, times ${next.multiple}`, false],
     ["Aircraft", b.fleetUsd, "Aircraft bought, sold, delivered or aged, and deposits paid", false],
     ["Fleet floor", b.recoveryUsd, "Change in the floor that values a losing airline at what its fleet would fetch", false],
-    ["Cash", b.cashUsd, "Change in cash; an overdraft counts as debt", true],
+    ...(dealCash !== 0 ? [[`Merger with ${deal!.name}`, dealCash, "One-time cash at closing: the price, the other airline's cash, and the name change", false] as [string, number, string, boolean]] : []),
+    ["Cash", b.cashUsd - dealCash, dealCash !== 0 ? "Change in cash apart from the merger; an overdraft counts as debt" : "Change in cash; an overdraft counts as debt", true],
   ];
   const steps: Step[] = [{ label: formatMonthYear(prev.day - 1), from: 0, to: prev.equityUsd, total: true, tip: "Estimate a month ago" }];
   let run = prev.equityUsd;
@@ -239,9 +242,11 @@ function CompanyValuePanel() {
   const integ = bridge.getSim?.()?.deals?.integration;
   const merged = integ && integ.day >= now.day ? integ : null;
   const early = now.windowDays < VALUATION_PARAMS.minDays;
-  const steps = prev ? bridgeSteps(prev, now) : [];
-  // A merger that closed inside this month moved cash, aircraft and earnings at once; say so above the bridge.
-  const mergedIn = prev ? (bridge.getSim?.()?.deals?.log ?? []).find((r) => r.status === "closed" && r.endDay > prev.day && r.endDay <= now.day) : undefined;
+
+  // A merger that closed inside this month moved cash, aircraft and earnings at once; say so above the bridge. Estimates are taken
+  // before a closing on the same day, so one dated prev.day is in this change and one dated now.day is not yet (see `merged`).
+  const mergedIn = prev ? (bridge.getSim?.()?.deals?.log ?? []).find((r) => r.status === "closed" && r.endDay >= prev.day && r.endDay < now.day) : undefined;
+  const steps = prev ? bridgeSteps(prev, now, mergedIn?.cashUsd !== undefined ? { name: mergedIn.rivalName, cashUsd: mergedIn.cashUsd } : undefined) : [];
   const ends = steps.flatMap((st) => [st.from, st.to]);
   const lo = Math.min(0, ...ends), hi = Math.max(0, ...ends);
   const pos = (v: number) => ((v - lo) / (hi - lo || 1)) * 100;
@@ -266,7 +271,7 @@ function CompanyValuePanel() {
       {steps.length > 0 && (
         <>
           <h3 className="fuel-h">What moved it since last month</h3>
-          {mergedIn && <p className="hint value-merger" data-testid="value-merger">Includes the merger with {mergedIn.rivalName} on {formatDate(mergedIn.endDay)}: its cash, aircraft and earnings are inside each line.</p>}
+          {mergedIn && <p className="hint value-merger" data-testid="value-merger">Includes the merger with {mergedIn.rivalName} on {formatDate(mergedIn.endDay)}{mergedIn.cashUsd !== undefined ? ": its closing cash has its own line; its aircraft and earnings are inside the others." : ": its cash, aircraft and earnings are inside each line."}</p>}
           <ul className="value-bridge" aria-label="Change in value since last month">
             {steps.map((st) => {
               const a = Math.min(st.from, st.to), b = Math.max(st.from, st.to);

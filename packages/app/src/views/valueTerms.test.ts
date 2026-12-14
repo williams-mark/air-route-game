@@ -27,4 +27,15 @@ describe("company value: the formula tiles and the bridge add up to the headline
     const moves = steps.slice(1, -1).reduce((s, x) => s + (x.to - x.from), 0);
     expect(a.equityUsd + moves).toBeCloseTo(b.equityUsd, 0);
   });
+
+  it("a merger's closing cash gets its own line and the bridge still ends at the new value", () => {
+    const a = point(400, { earningsUsd: 30e6, fuelAdjustmentUsd: 0, fleetValueUsd: 80e6, depositsUsd: 0, cashUsd: 40e6 });
+    const b = point(430, { earningsUsd: 45e6, fuelAdjustmentUsd: 0, fleetValueUsd: 130e6, depositsUsd: 0, cashUsd: 10e6 });
+    const steps = bridgeSteps(a, b, { name: "Bay Air", cashUsd: -35e6 });
+    const deal = steps.find((s) => s.label === "Merger with Bay Air");
+    expect(deal && deal.to - deal.from).toBeCloseTo(-35e6, 0);
+    const cash = steps.find((s) => s.label === "Cash");
+    expect(cash && cash.to - cash.from).toBeCloseTo(5e6, 0);
+    expect(steps.at(-1)!.to).toBeCloseTo(b.equityUsd, 0);
+  });
 });

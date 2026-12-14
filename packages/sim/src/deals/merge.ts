@@ -281,7 +281,7 @@ export function mergeRival(state: SimState, deal: Deal): SimState {
     deals: {
       ...deals,
       active: null,
-      log: [...deals.log, { id: closed.id, direction: closed.direction, rivalId: closed.rivalId, rivalName: closed.rivalName, openedDay: closed.openedDay, endDay: day, status: "closed", priceUsd: closed.terms.priceUsd }],
+      log: [...deals.log, { id: closed.id, direction: closed.direction, rivalId: closed.rivalId, rivalName: closed.rivalName, openedDay: closed.openedDay, endDay: day, status: "closed", priceUsd: closed.terms.priceUsd, cashUsd: cash - state.world.cash }],
       integration,
       acquiredRoutes,
     },

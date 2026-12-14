@@ -11,7 +11,13 @@ import "./deals.css";
 export function MakeOffer({ rivalId, rivalName, suggestedUsd, onClose }: { rivalId: string; rivalName: string; suggestedUsd: number; onClose: () => void }) {
   const setPanel = useUi((s) => s.setDealPanel);
   const push = useToasts((s) => s.push);
-  const [price, setPrice] = useState(String(Math.max(1, Math.round(suggestedUsd / 1e6))));
+  // Start at the suggested price, but never above what the player can pay, so Send is usable from the start.
+  const [price, setPrice] = useState(() => {
+    const sim0 = bridge.getSim?.() ?? null;
+    const air0 = sim0?.rivals?.airlines.find((a) => a.id === rivalId);
+    const cap = sim0 && air0 ? maxPurchasePriceUsd(sim0, air0) : Infinity;
+    return String(Math.max(1, Math.floor(Math.min(suggestedUsd, cap > 0 ? cap : suggestedUsd) / 1e6)));
+  });
   const usd = Math.round(Number(price) * 1e6);
   const sim = bridge.getSim?.() ?? null;
   const air = sim?.rivals?.airlines.find((a) => a.id === rivalId);

@@ -69,6 +69,9 @@ export interface DealRecord {
   endDay: Day;
   status: Exclude<DealStatus, "offered" | "accepted">;
   priceUsd: number;
+  /** Closed deals: the one-time change in the player's cash at closing (price, the other airline's cash, transition). The value
+   * bridge shows it as its own line. Absent in saves from before 14 Dec 2026. */
+  cashUsd?: number;
 }
 
 /** A route both airlines flew: the merge keeps both schedules on one route for the player to resolve. */

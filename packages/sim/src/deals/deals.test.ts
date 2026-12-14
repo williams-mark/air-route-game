@@ -196,6 +196,8 @@ describe("deal engine", () => {
     // The cash log explains the change in two lines.
     const lines = inbound.world.cashLog!.slice(-2);
     expect(lines[0]!.amountUsd + lines[1]!.amountUsd).toBeCloseTo(inbound.world.cash - bid.world.cash, 4);
+    // The deal record carries the same one-time cash, so the value bridge can show it on its own line.
+    expect(inbound.deals!.log.at(-1)!.cashUsd).toBeCloseTo(lines[0]!.amountUsd + lines[1]!.amountUsd, 4);
   });
 
   it("a buyer that can no longer pay at closing fails the deal and nothing moves", () => {
