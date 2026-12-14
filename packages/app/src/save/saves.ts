@@ -47,10 +47,19 @@ export async function loadFromSlot(bridge: SimBridge, slot: SlotId, store: SaveS
   try {
     const text = await store.read(slot);
     if (text === null) return { ok: false, message: `${slotName(slot)} is empty.` };
-    return loadText(bridge, text);
+    const o = loadText(bridge, text);
+    // Ctrl+S then saves back to the slot this game came from; after loading the autosave it asks for a slot.
+    if (o.ok) rememberQuickSlot(slot === "auto" ? null : slot);
+    return o;
   } catch (e) {
     return { ok: false, message: `Could not read the save: ${e instanceof Error ? e.message : String(e)}` };
   }
+}
+
+/** The slot Ctrl+S writes to. It belongs to one campaign: a new game forgets it, so a quick save can never overwrite another airline's save. */
+export const QUICK_SLOT_KEY = "arg-lastslot";
+export function rememberQuickSlot(slot: SlotId | null): void {
+  try { if (slot) localStorage.setItem(QUICK_SLOT_KEY, slot); else localStorage.removeItem(QUICK_SLOT_KEY); } catch { /* no storage: Ctrl+S just asks */ }
 }
 
 export function latestSlot(metas: SlotMeta[]): SlotMeta | null {

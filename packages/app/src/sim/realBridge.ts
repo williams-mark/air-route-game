@@ -19,6 +19,7 @@ import { buildRivalsView, type RivalsView } from "../rivals/helpers";
 import { dayRecord, type DayRecord } from "./finance";
 import { useCabinDrafts } from "../cabin/store";
 import { deregulateIfDue, regulationBlock, tutorialProblem, DEREGULATION_LABEL, type TutorialState } from "../tutorial/script";
+import { rememberQuickSlot } from "../save/saves";
 
 /** Data airports with the per-terminal fee tiers attached (packages/data keeps terminals in their own table), so the sim sees real terminals at big hubs. */
 export const dataAirports = rawAirports.map((a) => { const t = terminalsFor(a.id); return t.length > 0 ? { ...a, terminals: t } : a; });
@@ -200,6 +201,7 @@ export class RealSimBridge implements SimBridge {
     options = { rivalField: "world", ...options };
     const { tutorial, scenario: scenarioId, ...scenario } = options;
     this.reset(startingScenario(dataAirports, dataTypes, seed, { categories: true, ...scenario }), 1, true);
+    rememberQuickSlot(null); // a new campaign: Ctrl+S must not write over the last campaign's slot
     if (tutorial || scenarioId) { this.tutorial = tutorial ?? null; this.scenario = scenarioId ?? null; this.snap = this.build(); this.emit(); }
   }
 
