@@ -72,3 +72,20 @@
 .deal-fall .fall-reserve { stroke: var(--sev-crit, var(--route-loss)); stroke-dasharray: 3 3; stroke-width: 1.2; }
 .deal-who { margin: .2rem 0 0; color: var(--text-dim); }
 .deal-fall text.neg { fill: var(--route-loss); }
+
+/* Integration planning (#47-#51): the 30-day outlook, aircraft and hours per row, the hours gauge and the reserve chart. */
+.integ-outlook { margin: .2rem 0 .6rem; }
+.integ-sub { display: block; font-size: .74rem; color: var(--text-dim); font-weight: 400; white-space: normal; max-width: 16rem; }
+.integ-h3 { font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--text-dim); margin: .8rem 0 .3rem; }
+.integ-gauge { display: inline-block; width: 5rem; height: .5rem; vertical-align: middle; background: var(--panel-2); border: 1px solid var(--line); border-radius: 3px; overflow: hidden; margin-right: .35rem; }
+.integ-gauge > span { display: block; height: 100%; background: var(--pos); }
+.integ-gauge > span.full { background: var(--sev-warn); }
+.integ-gauge > span.slack { background: var(--text-dim); }
+.integ-reserve { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; margin: .3rem 0; }
+.integ-reserve-chart .reserve { stroke: var(--text-dim); stroke-width: 1; stroke-dasharray: 3 3; }
+.integ-reserve-chart .cash { fill: none; stroke: var(--text); stroke-width: 1.4; stroke-linejoin: round; }
+.integ-reserve-chart circle.pos { fill: var(--pos); }
+.integ-reserve-chart circle.neg { fill: var(--neg); }
+.integ-review { border-left: 3px solid var(--sev-info); padding-left: .7rem; }
+.integ .deal-figs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.integ .deal-figs dd { font-size: 1.05rem; white-space: nowrap; }

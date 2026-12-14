@@ -69,6 +69,7 @@ export * from "./deals";
 export * from "./fleet/hubs";
 export * from "./fleet/diversity";
 export * from "./fleet/disposal";
+export * from "./fleet/hours";
 export * from "./scenario";
 export * from "./offers";
 export * from "./cabin";
@@ -436,6 +437,17 @@ export function closeRoutesAtClosedAirports(state: SimState): SimState {
 function baselineTotalsWith(routes: readonly Route[], fleet: readonly Aircraft[], ctx: Parameters<typeof assign>[2]): number {
   const r = assign(routes, fleet, ctx);
   return Object.values(r.routes).reduce((s, x) => s + x.scheduledFrequency, 0);
+}
+
+/**
+ * Cash at the end of each of the next `n` days if the player changes nothing (integration plan #47, #50). Runs the full
+ * simulation forward on a copy, so rivals, deliveries, leases and checks all play out; pure, `state` is untouched.
+ */
+export function forwardCash(state: SimState, n: number): { day: number; cashUsd: number }[] {
+  const out: { day: number; cashUsd: number }[] = [];
+  let s = state;
+  for (let i = 0; i < n; i++) { s = stepDay(s); out.push({ day: s.world.day, cashUsd: s.world.cash }); }
+  return out;
 }
 
 /** Convenience: step `n` days. */

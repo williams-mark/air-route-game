@@ -762,9 +762,25 @@ for (const theme of themes) {
       assert(new RegExp(`Scheduled ${to}/wk`).test(await msg.innerText()), "Apply confirms the stored schedule in the row: " + (await msg.innerText()));
       assert(Number(await dupRow.locator("input").inputValue()) === to, "the box shows the stored schedule");
     }
+    // Planning (#47-#50): the 30-day cash line from a forward run, payments due, the hours gauge and the 13-week reserve chart.
+    await p7.locator("[data-testid=integ-reserve]").waitFor({ timeout: 15000 });
+    assert(/^\$/.test(await p7.locator("[data-testid=integ-cash30]").innerText()), "cash in 30 days");
+    assert(/Due in the next 30 days/.test(await p7.locator("[data-testid=integ-outlook]").innerText()), "payments line");
+    assert((await p7.locator("[data-testid=integ-hours-table] tbody tr").count()) > 0, "hours gauge rows");
+    await shot(p7, theme, "deal-integration-plan");
+    await p7.locator("[data-testid=integ-hours-table]").scrollIntoViewIfNeeded();
+    await shot(p7, theme, "deal-integration-hours");
     for (const item of ["duplicates", "commitments", "leases", "cash"]) await p7.click(`[data-testid=integ-done-${item}]`);
     await p7.click("[data-testid=integ-resume]");
     assert((await p7.locator("[data-testid=dock-integration]").count()) === 0, "finished checklist leaves the dock");
+    // The 30-day review (#51) arrives in the dock and leaves it once read.
+    await p7.evaluate(() => window.__argTest.stepDays(30));
+    await p7.locator("[data-testid=dock-integ-review]").click();
+    assert(/planned round trips/.test(await p7.locator("[data-testid=integ-review]").innerText()), "review text");
+    await shot(p7, theme, "deal-integration-review");
+    await p7.click("[data-testid=integ-done-review]");
+    await p7.keyboard.press("Escape");
+    assert((await p7.locator("[data-testid=dock-integ-review]").count()) === 0, "a read review leaves the dock");
     await p7.keyboard.press("Space");
     await nav(p7, "Competitors");
     await p7.getByRole("tab", { name: "Airlines" }).click();

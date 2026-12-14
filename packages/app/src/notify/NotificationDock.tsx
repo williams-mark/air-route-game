@@ -9,7 +9,7 @@ import { IconAlert, IconBell, IconChevron, IconGood, IconInfo, IconTag, IconWarn
 import { clampPos, cornerPos, sortDecisions, unresolvedCount, visibleNotices, noticeRouteId, type Corner, type Pt, type Rect, type Size } from "./dockLogic";
 import { useDock } from "./dockStore";
 import { dealUsd } from "@arg/sim";
-import { integrationFinished, integrationView } from "../deals/helpers";
+import { integrationFinished, integrationReview, integrationView, REVIEW_DAYS } from "../deals/helpers";
 import "./dock.css";
 import "../offers/offers.css";
 
@@ -69,7 +69,9 @@ export function NotificationDock() {
   const integ = useSimSelector(() => bridge.getSim?.()?.deals?.integration ?? null);
   const integOpen = (() => { const s = integ ? bridge.getSim?.() : null; const v = s ? integrationView(s) : null; return v !== null && !integrationFinished(v); })();
   const setDealPanel = useUi((s) => s.setDealPanel);
-  const dealRows = (deal ? 1 : 0) + (integOpen ? 1 : 0);
+  // The 30-day review (#51): a dock row from day 30 after closing until it is marked read.
+  const reviewDue = useSimSelector(() => { const s = bridge.getSim?.(); const r = s ? integrationReview(s) : null; return r !== null && !r.read; });
+  const dealRows = (deal ? 1 : 0) + (integOpen ? 1 : 0) + (reviewDue && !integOpen ? 1 : 0);
   const view = useUi((s) => s.view);
   const snoozed = useUi((s) => s.snoozed);
   const snooze = useUi((s) => s.snooze);
@@ -180,6 +182,16 @@ export function NotificationDock() {
               <span className="dock-ico"><IconBell size={15} /></span>
               <span className="dock-kicker">Integration</span>
               <span className="dock-title">Finish integrating {integ.rivalName}</span>
+              <span className="dock-chev"><IconChevron size={14} /></span>
+            </button>
+          </li>
+        )}
+        {reviewDue && !integOpen && integ && (
+          <li className="dock-row dock-decision dock-deal">
+            <button type="button" className="dock-row-head" onClick={() => setDealPanel("integration")} data-testid="dock-integ-review">
+              <span className="dock-ico"><IconBell size={15} /></span>
+              <span className="dock-kicker">Review</span>
+              <span className="dock-title">{integ.rivalName}: the first {REVIEW_DAYS} days</span>
               <span className="dock-chev"><IconChevron size={14} /></span>
             </button>
           </li>

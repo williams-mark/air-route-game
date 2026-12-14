@@ -1,13 +1,49 @@
-import { Fragment, useState } from "react";
-import { disposalQuote, routesFlownBy } from "@arg/sim";
+import { Fragment, useEffect, useState } from "react";
+import { disposalQuote, fleetHoursByTypeBase, forwardCash, routeHoursPerTrip, routesFlownBy, type SimState } from "@arg/sim";
 import { formatDate, formatMoney } from "../sim/format";
 import { Signage } from "../ui/Signage";
 import { bridge, togglePause, useSimSelector } from "../sim/useSim";
 import { useUi } from "../store";
 import { useToasts } from "../routes/store";
 import { Modal } from "../shell/Modal";
-import { livePreview } from "../routes/helpers";
-import { integrationFinished, integrationView, type IntegrationView } from "./helpers";
+import { livePreview, operatingMix } from "../routes/helpers";
+import { shortTypeLabel } from "../aircraft/names";
+import { cashOutlook, integrationFinished, integrationReview, integrationView, payments30, reserveChart, REVIEW_DAYS, type CashOutlook, type IntegrationView } from "./helpers";
+
+/** Days the checklist runs the sim forward: 13 weeks for the reserve chart, the first 30 for the cash line. */
+const FORECAST_DAYS = 91;
+let forecastCache: { key: string; path: { day: number; cashUsd: number }[] } | null = null;
+
+/**
+ * Cash over the next 13 weeks if nothing changes, from the full sim run forward on a copy (#47, #50). It takes about a second,
+ * so it runs after the panel has painted, and again only when the day, the schedule, the fleet or the cash changes.
+ */
+function useCashForecast(sim: SimState | null, reserveUsd: number): CashOutlook | null | "pending" {
+  const key = sim ? `${sim.deals?.integration?.dealId}:${sim.world.day}:${sim.world.routes.map((r) => `${r.id}=${r.weeklyFrequency}`).join(",")}:${sim.world.fleet.length}:${Math.round(sim.world.cash)}` : "";
+  const [path, setPath] = useState(forecastCache?.key === key ? forecastCache.path : null);
+  useEffect(() => {
+    if (!sim) return;
+    if (forecastCache?.key === key) { setPath(forecastCache.path); return; }
+    setPath(null);
+    const t = setTimeout(() => { const p = forwardCash(sim, FORECAST_DAYS); forecastCache = { key, path: p }; setPath(p); }, 40);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  if (!sim) return null;
+  return path ? cashOutlook(path, reserveUsd) : "pending";
+}
+
+function ReserveChart({ o, reserveUsd }: { o: CashOutlook; reserveUsd: number }) {
+  const w = 220, h = 44;
+  const c = reserveChart(o.weekly, reserveUsd, w, h);
+  return (
+    <svg className="integ-reserve-chart" width={w} height={h} viewBox={`0 0 ${w} ${h}`} role="img" aria-label={`Cash at the end of each of the next ${o.weekly.length} weeks against the reserve; ${o.weeksBelow} below it`}>
+      <line className="reserve" x1={0} x2={w} y1={c.reserveY} y2={c.reserveY} />
+      <polyline className="cash" points={c.points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ")} />
+      {c.points.map((p, i) => <circle key={i} className={p.tone} cx={p.x} cy={p.y} r={2.4} />)}
+    </svg>
+  );
+}
 import "./deals.css";
 
 /** The paused checklist after a deal closes. Each section can be ticked off; Resume clock is always there. */
@@ -83,6 +119,10 @@ function IntegrationBody({ v, onClose }: { v: IntegrationView; onClose: () => vo
   const resume = () => { onClose(); if (paused) togglePause(); };
   const showRoute = (id: string) => { onClose(); setView("routes"); select({ kind: "route", id }); };
   const sim = bridge.getSim?.() ?? null;
+  const outlook = useCashForecast(sim, v.reserveUsd);
+  const pay = sim ? payments30(sim, v.leaseMonthlyUsd) : { balancesUsd: 0, deliveries: 0, leaseUsd: v.leaseMonthlyUsd };
+  const hours = sim ? fleetHoursByTypeBase(sim) : [];
+  const review = sim ? integrationReview(sim) : null;
 
   return (
     <Modal label={`Integrating ${v.rivalName}`} className="dialog deal-review integ" initialFocus="h1" onClose={onClose}>
@@ -95,7 +135,24 @@ function IntegrationBody({ v, onClose }: { v: IntegrationView; onClose: () => vo
         <div><dt>Cash today</dt><dd className={v.cashUsd < v.reserveUsd ? "neg" : ""}>{formatMoney(v.cashUsd)}</dd></div>
         <div><dt>Reserve</dt><dd>{formatMoney(v.reserveUsd)}</dd></div>
         <div><dt>Inherited leases</dt><dd>{formatMoney(v.leaseMonthlyUsd)}/mo</dd></div>
+        <div title="If you change nothing: the whole game run forward 30 days, rivals, deliveries, leases and checks included"><dt>Cash in 30 days</dt><dd className={outlook && outlook !== "pending" && outlook.cash30Usd < v.reserveUsd ? "neg" : ""} data-testid="integ-cash30">{outlook === "pending" ? "…" : outlook ? formatMoney(outlook.cash30Usd) : "–"}</dd></div>
       </dl>
+      <p className="hint integ-outlook" data-testid="integ-outlook">
+        Due in the next 30 days: {pay.deliveries > 0 ? `${formatMoney(pay.balancesUsd)} in delivery balances (${pay.deliveries} aircraft)` : "no delivery balances"} and {formatMoney(pay.leaseUsd)} of inherited leases.
+        {outlook && outlook !== "pending" && outlook.lowUsd < v.cashUsd && ` If nothing changes, cash dips to ${formatMoney(outlook.lowUsd)} on ${formatDate(outlook.lowDay)}.`}
+      </p>
+
+      {review && (
+        <section className="deal-sec integ-review" data-testid="integ-review">
+          <h2>First {REVIEW_DAYS} days</h2>
+          <ul className="integ-list">
+            <li>Inherited routes flew {review.inherited.flown} of {review.inherited.planned} planned round trips last week ({review.inherited.routes} routes).</li>
+            <li>Profit since closing {formatMoney(review.profitUsd, { sign: true })}; cash {formatMoney(review.cashUsd)}, {review.cashUsd >= review.reserveUsd ? `${formatMoney(review.cashUsd - review.reserveUsd)} above` : `${formatMoney(review.reserveUsd - review.cashUsd)} below`} the reserve.</li>
+            <li>{review.commitments.total === 0 ? "No commitments to keep." : `${review.commitments.met} of ${review.commitments.total} commitments met.`}{review.nameUsd !== null && review.nameUsd > 0 ? ` The name change cost ${formatMoney(review.nameUsd)} at closing.` : ""}</li>
+          </ul>
+          <Done item="review" v={v} label="Review read" />
+        </section>
+      )}
 
       <section className="deal-sec">
         <h2>Schedules <span className="chip">{v.duplicates.length + v.trimmed.length}</span></h2>
@@ -108,14 +165,19 @@ function IntegrationBody({ v, onClose }: { v: IntegrationView; onClose: () => vo
                 const typed = Number(val) !== d.frequency;
                 const delta = typed ? change(d.routeId, val) : null;
                 const msg = rowMsg[d.routeId];
+                const per = sim ? routeHoursPerTrip(sim, d.routeId) : null;
+                const mix = sim ? operatingMix(sim.routeReports[d.routeId]?.scheduling ?? null, sim.world.fleet) : [];
+                const hoursDelta = typed && per !== null && Number(val) >= 1 ? (d.frequency - Math.round(Number(val))) * per : null;
                 return (
                   <Fragment key={d.routeId}>
                   <tr>
-                    <th scope="row"><button type="button" className="link-btn" onClick={() => showRoute(d.routeId)}>{d.origin}-{d.destination}</button></th>
+                    <th scope="row"><button type="button" className="link-btn" onClick={() => showRoute(d.routeId)}>{d.origin}-{d.destination}</button>
+                      {(mix.length > 0 || per !== null) && <span className="integ-sub" data-testid={`integ-ops-${d.routeId}`}>{mix.map((m) => `${shortTypeLabel(m.typeId)} ×${m.aircraft}`).join(", ")}{per !== null ? ` · ${per.toFixed(1)} h a round trip` : ""}</span>}</th>
                     <td className="num">{d.playerFrequency}</td>
                     <td className="num">{d.rivalFrequency}</td>
                     <td className="num"><input type="number" min={d.floor ?? 1} step={1} value={val} aria-label={`${d.origin}-${d.destination} weekly frequency`} onChange={(e) => setFreq((f) => ({ ...f, [d.routeId]: e.target.value }))} /></td>
-                    <td className={`num ${delta === null ? "" : delta >= 0 ? "pos" : "neg"}`} data-testid={`integ-delta-${d.routeId}`} title="Change in weekly profit at the typed frequency, this route and the effect on your others">{delta === null ? "–" : formatMoney(delta, { sign: true })}</td>
+                    <td className={`num ${delta === null ? "" : delta >= 0 ? "pos" : "neg"}`} data-testid={`integ-delta-${d.routeId}`} title="Change in weekly profit at the typed frequency, this route and the effect on your others">{delta === null ? "–" : formatMoney(delta, { sign: true })}
+                      {hoursDelta !== null && Math.abs(hoursDelta) >= 0.05 && <span className="integ-sub" data-testid={`integ-hours-${d.routeId}`}>{hoursDelta > 0 ? "frees" : "needs"} {Math.abs(hoursDelta).toFixed(0)} h/wk</span>}</td>
                     <td><button type="button" disabled={!typed || !(Number(val) >= 1)} onClick={() => apply(d.routeId, val)}>Apply</button></td>
                   </tr>
                   {msg && <tr className="integ-msg"><td colSpan={6} className={msg.ok ? "pos" : "neg"} role={msg.ok ? "status" : "alert"} data-testid={`integ-msg-${d.routeId}`}>{msg.text}</td></tr>}
@@ -187,6 +249,28 @@ function IntegrationBody({ v, onClose }: { v: IntegrationView; onClose: () => vo
             </tbody>
           </table>
         )}
+        {hours.length > 0 && (
+          <>
+            <h3 className="integ-h3">Block hours this week</h3>
+            <table className="integ-table integ-hours" data-testid="integ-hours-table">
+              <thead><tr><th scope="col">Type</th><th scope="col">Base</th><th scope="col" className="num">Aircraft</th><th scope="col">Used of available</th></tr></thead>
+              <tbody>
+                {hours.slice(0, 8).map((h) => {
+                  const share = h.availableHours > 0 ? h.usedHours / h.availableHours : 0;
+                  return (
+                    <tr key={`${h.typeId}|${h.base}`}>
+                      <th scope="row">{shortTypeLabel(h.typeId)}</th>
+                      <td>{h.base}</td>
+                      <td className="num">{h.aircraft}</td>
+                      <td><span className="integ-gauge" aria-hidden="true"><span className={share > 0.97 ? "full" : share < 0.6 ? "slack" : ""} style={{ width: `${Math.min(100, share * 100).toFixed(0)}%` }} /></span> {Math.round(h.usedHours)} of {Math.round(h.availableHours)} h/wk</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            {hours.length > 8 && <p className="hint">Busiest 8 of {hours.length} type and base pairs.</p>}
+          </>
+        )}
         <Done item="leases" v={v} label="Fleet reviewed" />
       </section>
 
@@ -196,6 +280,13 @@ function IntegrationBody({ v, onClose }: { v: IntegrationView; onClose: () => vo
         {v.cashMoved && Math.abs(v.cashMoved.closingUsd - v.cashMoved.previewUsd) >= 1000 && (
           <p className="hint" data-testid="integ-cash-moved">Previewed {formatMoney(v.cashMoved.previewUsd)} at signing, {formatMoney(v.cashMoved.closingUsd)} at closing: your cash {formatMoney(v.cashMoved.yoursUsd, { sign: true })} and {v.rivalName}'s {formatMoney(v.cashMoved.theirsUsd, { sign: true })} while both kept flying{Math.abs(v.cashMoved.nameUsd) >= 1000 ? `, the name change ${formatMoney(v.cashMoved.nameUsd, { sign: true })}` : ""}.</p>
         )}
+        {outlook && outlook !== "pending" && (
+          <div className="integ-reserve" data-testid="integ-reserve">
+            <ReserveChart o={outlook} reserveUsd={v.reserveUsd} />
+            <p className="hint">{outlook.weeksBelow === 0 ? `Above the reserve at every week-end for ${outlook.weekly.length} weeks if nothing changes.` : `${outlook.weeksBelow} of the next ${outlook.weekly.length} week-ends below the reserve if nothing changes.`}</p>
+          </div>
+        )}
+        {outlook === "pending" && <p className="hint">Running the next 13 weeks forward…</p>}
         <Done item="cash" v={v} label="Cash checked" />
       </section>
 

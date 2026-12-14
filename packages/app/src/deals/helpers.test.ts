@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { aircraftTypes, airports } from "@arg/data";
 import { applyCommand, brandCostsUsd, combinedCashUsd, DEAL_PARAMS, forceInboundBid, monthlyOwnershipUsd, obsolescenceMultiplier, runDays, startingScenario, stepDay, type SimState } from "@arg/sim";
-import { closingSteps, dealView, integrationFinished, integrationView, offerBlock, offerRisk, previewRisk, RISK_TEXT } from "./helpers";
+import { cashOutlook, closingSteps, dealView, integrationFinished, integrationReview, integrationView, offerBlock, offerRisk, previewRisk, reserveChart, REVIEW_DAYS, RISK_TEXT } from "./helpers";
 
 describe("deal helpers", () => {
   const s0: SimState = runDays(startingScenario(airports, aircraftTypes, 2015, { rivalField: "world" }), 125);
@@ -43,6 +43,37 @@ describe("deal helpers", () => {
   it("Make an offer is blocked while a deal is open", () => {
     const other = bid.rivals!.airlines.find((a) => a.id !== deal.rivalId && a.status === "active" && a.routes.length > 0)!;
     expect(offerBlock(bid, other.id)).toContain(deal.rivalName);
+  });
+
+  it("the 30-day review appears 30 days after closing, adds up the inherited routes and the profit since, and clears when read", () => {
+    let s = applyCommand(bid, { kind: "acceptDeal", brand: "rival" }).state;
+    for (let i = 0; i <= DEAL_PARAMS.closingDays; i++) s = stepDay(s);
+    const close = s.deals!.integration!.day;
+    expect(integrationReview(s)).toBeNull();
+    while (s.world.day < close + REVIEW_DAYS) s = stepDay(s);
+    const r = integrationReview(s)!;
+    const acquired = s.world.routes.filter((x) => s.deals!.acquiredRoutes?.[x.id] === close);
+    expect(r.inherited.routes).toBe(acquired.length);
+    expect(r.inherited.planned).toBe(acquired.reduce((n, x) => n + x.weeklyFrequency, 0));
+    expect(r.inherited.flown).toBeLessThanOrEqual(r.inherited.planned);
+    expect(r.profitUsd).toBeCloseTo(s.snapshots.filter((x) => x.day > close && x.day <= close + REVIEW_DAYS).reduce((n, x) => n + x.profit, 0), 3);
+    expect(r.read).toBe(false);
+    expect(integrationReview(applyCommand(s, { kind: "setIntegrationItem", item: "review", done: true }).state)!.read).toBe(true);
+  });
+
+  it("cash outlook: cash at day 30, the low point, and 13 week-ends against the reserve", () => {
+    const path = Array.from({ length: 91 }, (_, i) => ({ day: 100 + i + 1, cashUsd: 50e6 - i * 1e6 + (i === 10 ? -5e6 : 0) }));
+    const o = cashOutlook(path, 0)!;
+    expect(o.cash30Usd).toBe(50e6 - 29e6);
+    expect(o).toMatchObject({ lowDay: 130, day30: 130 });
+    expect(o.weekly).toHaveLength(13);
+    expect(o.weekly[0]!.day).toBe(107);
+    expect(o.weeksBelow).toBe(o.weekly.filter((w) => w.cashUsd < 0).length);
+    expect(o.weeksBelow).toBeGreaterThan(0);
+    expect(cashOutlook(path.slice(0, 20), 0)).toBeNull();
+    const c = reserveChart(o.weekly, 0, 200, 40);
+    expect(c.points.map((p) => p.tone)).toEqual(o.weekly.map((w) => (w.cashUsd < 0 ? "neg" : "pos")));
+    for (const p of c.points) expect(p.tone === "neg" ? p.y > c.reserveY : p.y <= c.reserveY).toBe(true);
   });
 
   it("after closing, the checklist lists the inherited leases and finishes when every item is ticked", () => {

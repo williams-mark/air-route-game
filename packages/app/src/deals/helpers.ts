@@ -2,7 +2,7 @@
 // In a deal the rival opens its books (due diligence), so the review shows its true cash and fleet; the Competitors list stays fogged.
 import type { Id } from "@arg/contracts";
 import {
-  acceptRefusal, brandCostsUsd, combinedCashUsd, counterRisk, monthlyOwnershipUsd, playerDealValueUsd, playerReserveUsd, proposeRefusal, routeFloor,
+  acceptRefusal, brandCostsUsd, combinedCashUsd, counterRisk, monthlyOwnershipUsd, playerDealValueUsd, playerReserveUsd, proposeRefusal, routeFloor, scheduledBalances,
   type CounterRisk, type Deal, type DealBrand, type DealTerms, type SimState,
   DISPOSAL_PARAMS, obsolescenceMultiplier,
 } from "@arg/sim";
@@ -219,3 +219,74 @@ export function integrationView(sim: SimState): IntegrationView | null {
 
 /** The checklist is finished when every item is ticked. */
 export const integrationFinished = (v: IntegrationView) => INTEGRATION_ITEMS.every((i) => v.done.has(i));
+
+/** The checklist's cash outlook from a forward run (#47, #50): cash in 30 days, the low point, and 13 week-end points against the reserve. */
+export interface CashOutlook {
+  cash30Usd: number; day30: number;
+  lowUsd: number; lowDay: number;
+  weekly: { day: number; cashUsd: number; below: boolean }[];
+  weeksBelow: number;
+}
+
+export function cashOutlook(path: readonly { day: number; cashUsd: number }[], reserveUsd: number): CashOutlook | null {
+  if (path.length < 30) return null;
+  const first30 = path.slice(0, 30);
+  const low = first30.reduce((m, p) => (p.cashUsd < m.cashUsd ? p : m), first30[0]!);
+  const weekly = path.filter((_, i) => i % 7 === 6).slice(0, 13).map((p) => ({ day: p.day, cashUsd: p.cashUsd, below: p.cashUsd < reserveUsd }));
+  return { cash30Usd: path[29]!.cashUsd, day30: path[29]!.day, lowUsd: low.cashUsd, lowDay: low.day, weekly, weeksBelow: weekly.filter((w) => w.below).length };
+}
+
+/** Known payments in the next 30 days: purchase balances on deliveries, and a month of the inherited leases (#47). */
+export function payments30(sim: SimState, leaseMonthlyUsd: number): { balancesUsd: number; deliveries: number; leaseUsd: number } {
+  const due = scheduledBalances(sim).filter((b) => b.day <= sim.world.day + 30);
+  return { balancesUsd: due.reduce((n, b) => n + b.amountUsd, 0), deliveries: due.length, leaseUsd: leaseMonthlyUsd };
+}
+
+/** The review 30 days after closing (#51): what the inherited network flew, the commitments, profit since closing, and cash. */
+export interface IntegrationReview {
+  dueDay: number;
+  inherited: { routes: number; planned: number; flown: number };
+  commitments: { met: number; total: number };
+  profitUsd: number;
+  cashUsd: number;
+  reserveUsd: number;
+  nameUsd: number | null;
+  read: boolean;
+}
+
+export const REVIEW_DAYS = 30;
+
+export function integrationReview(sim: SimState): IntegrationReview | null {
+  const integ = sim.deals?.integration;
+  if (!integ || sim.world.day < integ.day + REVIEW_DAYS) return null;
+  const acquired = sim.deals?.acquiredRoutes ?? {};
+  const inherited = sim.world.routes.filter((r) => acquired[r.id] === integ.day);
+  const floors = Object.entries(integ.floors).flatMap(([id, f]) => { const r = sim.world.routes.find((x) => x.id === id); return r ? [r.weeklyFrequency >= f.min] : []; });
+  const end = integ.day + REVIEW_DAYS;
+  return {
+    dueDay: end,
+    inherited: {
+      routes: inherited.length,
+      planned: inherited.reduce((n, r) => n + r.weeklyFrequency, 0),
+      flown: inherited.reduce((n, r) => n + (sim.routeReports[r.id]?.scheduling?.scheduledFrequency ?? 0), 0),
+    },
+    commitments: { met: floors.filter(Boolean).length, total: floors.length },
+    profitUsd: sim.snapshots.filter((s) => s.day > integ.day && s.day <= end).reduce((n, s) => n + s.profit, 0),
+    cashUsd: sim.world.cash,
+    reserveUsd: playerReserveUsd(sim),
+    nameUsd: integ.closing?.transitionUsd ?? null,
+    read: integ.done.includes("review"),
+  };
+}
+
+/** Week-end cash against the reserve, as SVG points for the reserve chart: x, y and tone per week, and the reserve line's y. */
+export function reserveChart(weekly: readonly { cashUsd: number; below: boolean }[], reserveUsd: number, width: number, height: number) {
+  const vals = [...weekly.map((w) => w.cashUsd), reserveUsd];
+  const min = Math.min(...vals), max = Math.max(...vals), span = max - min || 1;
+  const y = (v: number) => height - 3 - ((v - min) / span) * (height - 6);
+  const step = weekly.length > 1 ? (width - 6) / (weekly.length - 1) : 0;
+  return {
+    points: weekly.map((w, i) => ({ x: 3 + i * step, y: y(w.cashUsd), tone: w.below ? "neg" as const : "pos" as const })),
+    reserveY: y(reserveUsd),
+  };
+}
