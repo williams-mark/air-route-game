@@ -1,4 +1,5 @@
 import type { Aircraft, AircraftType, Airport, Route } from "@arg/contracts";
+import { dealsOf } from "./deals";
 import { benchmarkFareFor } from "./demand/fares";
 import { hasSurfaceAlternative, pairMarket } from "./demand/market";
 import { applyCommand } from "./commands";
@@ -67,6 +68,8 @@ export interface ScenarioOptions {
   campaignYears?: number | null;
   /** Scripted 2020-2023 pandemic demand shock (demand/pandemic.ts). Default: on only for games starting in 1990 or earlier (`pandemicEnabled`); true or false forces it. Stored in `SimState.params.pandemic`. */
   pandemic?: boolean;
+  /** Scenarios: a rival bids for the player this many days after the start (deals `scriptedBidDay`). */
+  takeoverBidDays?: number;
   /** Put the starting fleet in size-class categories (planner/categories startCategories) so new routes default to one. The app's new games do. */
   categories?: boolean;
   /**
@@ -331,6 +334,13 @@ function withDifficulty(sim: SimState, difficulty: Difficulty | undefined): SimS
 }
 
 export function startingScenario(airports: Airport[], aircraftTypes: AircraftType[], seed = 2015, options: ScenarioOptions = {}): SimState {
+  const sim = startingScenarioBase(airports, aircraftTypes, seed, options);
+  if (options.takeoverBidDays === undefined) return sim;
+  // A scripted takeover: a rival bids for the player on this day, ignoring the chance roll and the usual waiting period.
+  return { ...sim, deals: { ...dealsOf(sim), scriptedBidDay: sim.world.day + Math.max(1, Math.round(options.takeoverBidDays)) } };
+}
+
+function startingScenarioBase(airports: Airport[], aircraftTypes: AircraftType[], seed: number, options: ScenarioOptions): SimState {
   // New games in the app start with the fleet in size-class categories, so new routes default to a category (owner request, Dec 2026).
   const sim = buildStart(airports, aircraftTypes, seed, options);
   if (!options.categories) return sim;

@@ -77,6 +77,9 @@ function IntegrationBody({ v, onClose }: { v: IntegrationView; onClose: () => vo
     const p = livePreview(sim, routeId, { weeklyFrequency: n });
     return p ? p.delta.profit + p.otherRoutesDelta : null;
   };
+  // One draft across all the rows: every typed frequency, applied together.
+  const drafts = v.duplicates.filter((d) => freq[d.routeId] !== undefined && Number(freq[d.routeId]) !== d.frequency && Number(freq[d.routeId]) >= 1);
+  const applyAll = () => { for (const d of drafts) apply(d.routeId, freq[d.routeId]!); };
   const resume = () => { onClose(); if (paused) togglePause(); };
   const showRoute = (id: string) => { onClose(); setView("routes"); select({ kind: "route", id }); };
   const sim = bridge.getSim?.() ?? null;
@@ -120,13 +123,25 @@ function IntegrationBody({ v, onClose }: { v: IntegrationView; onClose: () => vo
                 );
               })}
             </tbody>
+            {drafts.length > 1 && (() => {
+              const dFreq = drafts.reduce((n, d) => n + Math.round(Number(freq[d.routeId])) - d.frequency, 0);
+              const dProfit = drafts.reduce((n, d) => n + (change(d.routeId, freq[d.routeId]!) ?? 0), 0);
+              return (
+                <tfoot><tr>
+                  <th scope="row" colSpan={3}>{drafts.length} changes</th>
+                  <td className="num">{dFreq > 0 ? "+" : ""}{dFreq}/wk</td>
+                  <td className={`num ${dProfit >= 0 ? "pos" : "neg"}`} title="Each row's change added up; rows that share passengers can overlap" data-testid="integ-delta-all">{formatMoney(dProfit, { sign: true })}</td>
+                  <td><button type="button" className="primary" onClick={applyAll} data-testid="integ-apply-all">Apply all</button></td>
+                </tr></tfoot>
+              );
+            })()}
           </table>
         )}
         {v.trimmed.length > 0 && (
           <div className="integ-trim">
-            <p className="hint">{v.rivalName} flew its aircraft harder than your maintenance plan allows, so these were cut to fit:</p>
+            <p className="hint">{v.rivalName} flew its aircraft harder than your maintenance plan allows, so these were cut at closing to fit:</p>
             <ul className="chips">
-              {v.trimmed.map((t) => <li key={t.routeId}><button type="button" className="chip link-btn" onClick={() => showRoute(t.routeId)}>{t.origin}-{t.destination} {t.from}→{t.to}/wk</button></li>)}
+              {v.trimmed.map((t) => <li key={t.routeId}><button type="button" className="chip link-btn" onClick={() => showRoute(t.routeId)} data-testid={`integ-trim-${t.routeId}`}>{t.origin}-{t.destination} {t.from}→{t.to}/wk{t.now !== t.to ? ` · now ${t.now}` : ""}</button></li>)}
             </ul>
           </div>
         )}
@@ -178,6 +193,9 @@ function IntegrationBody({ v, onClose }: { v: IntegrationView; onClose: () => vo
       <section className="deal-sec">
         <h2>Cash</h2>
         <p className="hint">{v.cashUsd >= v.reserveUsd ? `${formatMoney(v.cashUsd - v.reserveUsd)} above the reserve.` : `${formatMoney(v.reserveUsd - v.cashUsd)} below the reserve: cut idle capacity or slow orders.`}</p>
+        {v.cashMoved && Math.abs(v.cashMoved.closingUsd - v.cashMoved.previewUsd) >= 1000 && (
+          <p className="hint" data-testid="integ-cash-moved">Previewed {formatMoney(v.cashMoved.previewUsd)} at signing, {formatMoney(v.cashMoved.closingUsd)} at closing: your cash {formatMoney(v.cashMoved.yoursUsd, { sign: true })} and {v.rivalName}'s {formatMoney(v.cashMoved.theirsUsd, { sign: true })} while both kept flying{Math.abs(v.cashMoved.nameUsd) >= 1000 ? `, the name change ${formatMoney(v.cashMoved.nameUsd, { sign: true })}` : ""}.</p>
+        )}
         <Done item="cash" v={v} label="Cash checked" />
       </section>
 

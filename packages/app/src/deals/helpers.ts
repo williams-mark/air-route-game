@@ -4,6 +4,7 @@ import type { Id } from "@arg/contracts";
 import {
   acceptRefusal, brandCostsUsd, combinedCashUsd, counterRisk, monthlyOwnershipUsd, playerDealValueUsd, playerReserveUsd, proposeRefusal, routeFloor,
   type CounterRisk, type Deal, type DealBrand, type DealTerms, type SimState,
+  DISPOSAL_PARAMS, obsolescenceMultiplier,
 } from "@arg/sim";
 
 const pairKey = (a: Id, b: Id) => (a < b ? `${a}|${b}` : `${b}|${a}`);
@@ -34,6 +35,11 @@ export interface DealView {
     aircraft: { typeId: Id; name: string; count: number }[];
     aircraftCount: number;
     onOrder: number;
+    /** Inherited orders arrive as leases: their monthly lease once all are delivered, and the first delivery day. */
+    orderLeaseMonthlyUsd: number;
+    firstDeliveryDay: number | null;
+    /** Early-return fee for one aircraft of each inherited type, largest first. */
+    returnFees: { name: string; feeUsd: number }[];
     leaseMonthlyUsd: number;
     hub: Id | null;
     outstations: Id[];
@@ -72,6 +78,12 @@ export function dealView(sim: SimState): DealView | null {
       aircraft: [...byType].map(([typeId, count]) => ({ typeId, name: types.get(typeId)?.name ?? typeId, count })).sort((a, b) => b.count - a.count || a.typeId.localeCompare(b.typeId)),
       aircraftCount: rival.fleet.length,
       onOrder: (rival.orders ?? []).reduce((n, o) => n + o.count, 0),
+      orderLeaseMonthlyUsd: (rival.orders ?? []).reduce((s, o) => s + (types.has(o.typeId) ? o.count * monthlyOwnershipUsd(types.get(o.typeId)!) : 0), 0),
+      firstDeliveryDay: (rival.orders ?? []).length ? Math.min(...rival.orders!.map((o) => o.deliveryDay)) : null,
+      returnFees: [...byType.keys()].flatMap((id) => {
+        const t = types.get(id);
+        return t ? [{ name: t.name, feeUsd: DISPOSAL_PARAMS.leaseTerminationMonths * monthlyOwnershipUsd(t) * obsolescenceMultiplier(t, sim.world.day) }] : [];
+      }).sort((a, b) => b.feeUsd - a.feeUsd),
       leaseMonthlyUsd: rival.fleet.reduce((s, f) => s + (types.has(f.typeId) ? monthlyOwnershipUsd(types.get(f.typeId)!) : 0), 0),
       hub: rival.bases[0] ?? null,
       outstations: [...(rival.outstations ?? [])],
@@ -146,7 +158,9 @@ export interface IntegrationView {
   duplicates: { routeId: Id; origin: Id; destination: Id; playerFrequency: number; rivalFrequency: number; frequency: number; floor: number | null }[];
   commitments: { routeId: Id; origin: Id; destination: Id; min: number; untilDay: number; frequency: number; met: boolean; weeklyProfitUsd: number | null }[];
   /** Inherited routes cut at closing to fit the inherited aircraft's hours. */
-  trimmed: { routeId: Id; origin: Id; destination: Id; from: number; to: number }[];
+  trimmed: { routeId: Id; origin: Id; destination: Id; from: number; to: number; now: number }[];
+  /** Cash at closing as previewed at signing, and as it came out; null in saves from before both were kept. */
+  cashMoved: { previewUsd: number; closingUsd: number; yoursUsd: number; theirsUsd: number; nameUsd: number } | null;
   leases: { typeId: Id; count: number; monthlyUsd: number; ids: Id[] }[];
   leaseMonthlyUsd: number;
   cashUsd: number;
@@ -186,8 +200,15 @@ export function integrationView(sim: SimState): IntegrationView | null {
     }),
     trimmed: (integ.trimmed ?? []).flatMap((t) => {
       const r = routes.get(t.routeId);
-      return r ? [{ routeId: t.routeId, origin: r.origin, destination: r.destination, from: t.from, to: t.to }] : [];
+      return r ? [{ routeId: t.routeId, origin: r.origin, destination: r.destination, from: t.from, to: t.to, now: r.weeklyFrequency }] : [];
     }),
+    cashMoved: integ.signing && integ.closing ? (() => {
+      // "Yours" and "theirs" from the player's side: inbound, the player is the target.
+      const out = sim.deals!.log.find((l) => l.id === integ.dealId)?.direction !== "inbound";
+      const [a, b] = [integ.signing!, integ.closing!];
+      const buyer = b.buyerCashUsd - a.buyerCashUsd, target = b.targetCashUsd - a.targetCashUsd;
+      return { previewUsd: a.cashUsd, closingUsd: b.cashUsd, yoursUsd: out ? buyer : target, theirsUsd: out ? target : buyer, nameUsd: a.transitionUsd - b.transitionUsd };
+    })() : null,
     leases: leaseRows,
     leaseMonthlyUsd: leaseRows.reduce((s, r) => s + r.monthlyUsd, 0),
     cashUsd: sim.world.cash,

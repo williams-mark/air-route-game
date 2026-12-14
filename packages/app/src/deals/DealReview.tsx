@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { commitmentCostUsd, dealUsd, DEAL_PARAMS, type DealBrand, type DealCommitment, type DealTerms } from "@arg/sim";
+import { commitmentCostUsd, dealUsd, DEAL_PARAMS, DISPOSAL_PARAMS, type DealBrand, type DealCommitment, type DealTerms } from "@arg/sim";
 import { formatDate, formatMoney } from "../sim/format";
 import { bridge, useSimSelector } from "../sim/useSim";
 import { useUi } from "../store";
@@ -127,6 +127,7 @@ function DealReviewBody({ v, onClose }: { v: NonNullable<ReturnType<typeof dealV
           return <p className="hint" data-testid="deal-funding">{gap <= 0 ? `Your cash above the reserve covers the whole price.` : `${own > 0 ? `Your cash above the reserve covers ${dealUsd(own)}, leaving` : `Your cash is not above the reserve, so you have`} a funding gap of ${dealUsd(gap)}. Its cash at closing covers ${dealUsd(theirs)} of that${gap - theirs > 0 ? `; ${dealUsd(gap - theirs)} is still short` : ""}.`}</p>;
         })()}
         <CashWaterfall steps={closingSteps(v, shownBrand)} reserveUsd={v.reserveUsd} />
+        <p className="hint" data-testid="deal-will-move">Both airlines keep flying until closing, so this figure will move; the checklist after closing shows by how much.</p>
       </section>
 
       <section className="deal-sec" aria-label="What the combined airline adds">
@@ -135,8 +136,10 @@ function DealReviewBody({ v, onClose }: { v: NonNullable<ReturnType<typeof dealV
           <li><strong>{v.inherit.routes}</strong> routes{v.inherit.sharedRoutes.length > 0 ? `, ${v.inherit.sharedRoutes.length} shared with yours` : ""}</li>
           <li><strong>{v.inherit.aircraftCount}</strong> aircraft{v.inherit.onOrder > 0 ? ` + ${v.inherit.onOrder} on order` : ""}</li>
           <li><strong>{formatMoney(v.inherit.leaseMonthlyUsd)}</strong> leases a month</li>
+          {v.inherit.onOrder > 0 && <li data-testid="deal-orders"><strong>{v.inherit.onOrder}</strong> arriving as leases from {formatDate(v.inherit.firstDeliveryDay!)}, <strong>{formatMoney(v.inherit.orderLeaseMonthlyUsd)}</strong> a month more</li>}
           {v.inherit.hub && <li>Hub <strong>{v.inherit.hub}</strong>{v.inherit.outstations.length > 0 ? ` · ${v.inherit.outstations.join(", ")}` : ""}</li>}
         </ul>
+        {v.inherit.returnFees.length > 0 && <p className="hint" data-testid="deal-return-fees">Returning an inherited lease early costs {DISPOSAL_PARAMS.leaseTerminationMonths} months of its lease: {v.inherit.returnFees.slice(0, 3).map((f) => `${f.name} ${formatMoney(f.feeUsd)}`).join(", ")}{v.inherit.returnFees.length > 3 ? " and others" : ""}.</p>}
         <ul className="deal-types">
           {v.inherit.aircraft.map((a) => <li key={a.typeId}>{a.count} × {a.name}</li>)}
         </ul>

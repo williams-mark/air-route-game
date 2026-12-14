@@ -305,8 +305,18 @@ interface Sink {
 function emit(ctx: RivalCtx, sink: Sink, air: RivalAirline, kind: RivalNewsKind, text: string, extra: Partial<RivalNewsItem> = {}) {
   const playerMarket = extra.origin && extra.destination ? ctx.player.has(marketKey(extra.origin, extra.destination)) : false;
   sink.news.push({ day: ctx.day, kind, rivalId: air.id, rivalName: air.name, playerMarket, text, ...extra });
-  if (playerMarket || kind === "bankrupt" || kind === "launch") sink.notices.push({ kind: "notice", day: ctx.day, text });
+  // The notice says what the move means for the player's own route; the news item keeps the plain report.
+  const note = playerMarket ? PLAYER_MARKET_NOTE[kind]?.(`${extra.origin}-${extra.destination}`) : undefined;
+  if (playerMarket || kind === "bankrupt" || kind === "launch") sink.notices.push({ kind: "notice", day: ctx.day, text: note ? `${text} ${note}` : text });
 }
+
+/** One sentence per move on a route the player flies: what it does to the player. */
+const PLAYER_MARKET_NOTE: Partial<Record<RivalNewsKind, (pair: string) => string>> = {
+  enter: (p) => `It now competes on your ${p}: expect fewer passengers there.`,
+  exit: (p) => `Its passengers on your ${p} are yours to win: consider more flights.`,
+  fareCut: (p) => `Your ${p} may lose passengers unless you match or add service.`,
+  frequency: (p) => `This changes the competition on your ${p}.`,
+};
 
 // ---------------------------------------------------------------------------
 // Aircraft choice and route creation

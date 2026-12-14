@@ -6,7 +6,7 @@ import { useUi } from "../store";
 import { useOffersUi } from "../offers/store";
 import { closesIn, KIND_BADGE } from "../offers/format";
 import { IconAlert, IconBell, IconChevron, IconGood, IconInfo, IconTag, IconWarn } from "../shell/icons";
-import { clampPos, cornerPos, sortDecisions, unresolvedCount, visibleNotices, type Corner, type Pt, type Rect, type Size } from "./dockLogic";
+import { clampPos, cornerPos, sortDecisions, unresolvedCount, visibleNotices, noticeRouteId, type Corner, type Pt, type Rect, type Size } from "./dockLogic";
 import { useDock } from "./dockStore";
 import { dealUsd } from "@arg/sim";
 import { integrationFinished, integrationView } from "../deals/helpers";
@@ -249,6 +249,14 @@ export function NotificationDock() {
                 <span className={`dock-title ${isOpen ? "full" : ""}`}>{n.text}</span>
                 <time>{formatDay(n.day).slice(4, -5)}</time>
               </button>
+              {isOpen && (() => {
+                const routeId = noticeRouteId(n.text, bridge.getSim?.()?.world.routes ?? []);
+                return routeId ? (
+                  <div className="dock-row-body">
+                    <button type="button" className="link-btn" data-testid="notice-route" onClick={() => { setView("routes"); select({ kind: "route", id: routeId }); }}>Inspect your route</button>
+                  </div>
+                ) : null;
+              })()}
             </li>
           );
         })}

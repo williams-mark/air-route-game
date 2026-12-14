@@ -315,9 +315,15 @@ function validateRoute(state: SimState, spec: RouteSpec, selfId: Id | null, chec
   } else if (!state.params.notionalFleet) {
     const h = routeHourSummary(state, a.id, b.id, type.id, spec.weeklyFrequency, selfId ?? undefined);
     if (h.needed > h.free + 1e-9) {
+      // After a merger other types can fly the route; this check counts only its own type, so say so and point at the fix.
+      const sched = selfId ? state.routeReports[selfId]?.scheduling : undefined;
+      const typeOf = new Map(state.world.fleet.map((f) => [f.id, f.typeId] as const));
+      const others = [...new Set((sched?.aircraftIds ?? []).map((id) => typeOf.get(id)).filter((t): t is string => !!t && t !== type.id))];
+      const names = others.map((t) => state.aircraftTypes.find((x) => x.id === t)?.name ?? t);
       return fail(
         "insufficient_block_hours",
-        `${a.id}-${b.id} at ${spec.weeklyFrequency}/wk on the ${type.name} needs ${h.needed.toFixed(1)} block hours a week from ${a.id}; ${Math.max(0, h.free).toFixed(1)} are free there (${h.available.toFixed(1)} available, ${h.used.toFixed(1)} used).`,
+        `${a.id}-${b.id} at ${spec.weeklyFrequency}/wk on the ${type.name} needs ${h.needed.toFixed(1)} block hours a week from ${a.id}; ${Math.max(0, h.free).toFixed(1)} are free there (${h.available.toFixed(1)} available, ${h.used.toFixed(1)} used).` +
+          (names.length ? ` The ${names.join(" and ")} also fly it today, but only ${type.name} hours count here: put the route in a size category to pool them.` : ""),
       );
     }
   }

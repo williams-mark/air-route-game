@@ -60,3 +60,12 @@ export function parseSaved(raw: string | null): { minimized: boolean; corner: Co
     };
   } catch { return d; }
 }
+
+/** The player's route a notice is about: the first airport pair in its text that the player flies (either direction), else null. */
+export function noticeRouteId(text: string, routes: ReadonlyArray<{ id: string; origin: string; destination: string }>): string | null {
+  for (const m of text.matchAll(/\b([A-Z0-9]{3})-([A-Z0-9]{3})\b/g)) {
+    const r = routes.find((x) => (x.origin === m[1] && x.destination === m[2]) || (x.origin === m[2] && x.destination === m[1]));
+    if (r) return r.id;
+  }
+  return null;
+}

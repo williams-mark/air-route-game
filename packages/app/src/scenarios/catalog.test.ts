@@ -21,6 +21,12 @@ describe("scenario catalog", () => {
       runDays(sim, 7);
     }, 60_000);
   }
+  it("the takeover scenario gets a real bid about three months in", () => {
+    const s = SCENARIOS.find((x) => x.takeoverBidDays !== undefined)!;
+    const sim = startingScenario(airports, aircraftTypes, s.seed, { hub: s.hub, startYear: s.year, presentYear: 2026, campaignYears: s.campaignYears, difficulty: s.difficulty, rivalField: "world", takeoverBidDays: s.takeoverBidDays });
+    const after = runDays(sim, s.takeoverBidDays! + 3);
+    expect(after.deals?.active).toMatchObject({ direction: "inbound", status: "offered" });
+  }, 120_000);
   it("ids are unique", () => expect(new Set(SCENARIOS.map((s) => s.id)).size).toBe(SCENARIOS.length));
   it("each scenario has its own fictional airline name, short enough for the top bar, unlike any rival's", () => {
     expect(new Set(SCENARIOS.map((s) => s.airline)).size).toBe(SCENARIOS.length);

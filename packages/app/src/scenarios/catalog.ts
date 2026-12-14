@@ -30,6 +30,8 @@ export interface Scenario {
   goal: ScenarioGoal;
   /** Forces the scripted 2020-2023 pandemic demand shock on (it is otherwise on only for starts in 1990 or earlier). */
   pandemic?: boolean;
+  /** A larger rival bids for the player this many days in (sim ScenarioOptions.takeoverBidDays). */
+  takeoverBidDays?: number;
 }
 
 export const SCENARIOS: readonly Scenario[] = [
@@ -38,6 +40,7 @@ export const SCENARIOS: readonly Scenario[] = [
   { id: "pacific", title: "Pacific gateway", airline: "Kanto Pacific Airways", brief: "Tokyo, 1988. Japan now lets more than one airline fly abroad. Kanto Pacific, a domestic carrier, buys long-range twins.", year: 1988, hub: "HND", difficulty: "medium", campaignYears: 15, seed: 1988, picture: "B767-300ER", goal: { kind: "profitableYears", years: 5 } },
   { id: "crossroads", title: "Desert crossroads", airline: "Dunes Air International", brief: "Dubai, 2005. The Gulf is building airports for the whole world. Dunes Air, a new carrier, wants to link every continent.", year: 2005, hub: "DXB", difficulty: "medium", campaignYears: 15, seed: 2005, picture: "B777-300ER", goal: { kind: "fleetRank", rank: 1 } },
   { id: "pandemic", title: "Through the storm", airline: "Albion Skyways", brief: "London, 2018. Albion Skyways is a mid-size Heathrow carrier, two years before a pandemic. Be standing and profitable after it.", year: 2018, hub: "LHR", difficulty: "hard", campaignYears: 8, seed: 2018, picture: "A350-900", goal: { kind: "profitableYears", years: 2 }, pandemic: true },
+  { id: "takeover", title: "The bid", airline: "Bayline Air", brief: "San Francisco, 2016. Bayline Air is small and profitable, and a larger rival is about to make an offer for it. Sell, hold out for more, or stay independent.", year: 2016, hub: "SFO", difficulty: "medium", campaignYears: 6, seed: 2016, picture: "A320", goal: { kind: "profitableYears", years: 3 }, takeoverBidDays: 95 },
   { id: "upstart", title: "The upstart", airline: "Mojave Jet", brief: "Las Vegas, 2015. Mojave Jet is a start-up selling cheap seats to a city that never sleeps. Double the money.", year: 2015, hub: "LAS", difficulty: "easy", campaignYears: 10, seed: 2015, picture: "B737-800", goal: { kind: "cashMultiple", multiple: 2 } },
 ];
 

@@ -124,6 +124,12 @@ describe("deal engine", () => {
     s = stepDay(s);
     expect(s.deals!.active).toBeNull();
     expect(s.deals!.log.at(-1)).toMatchObject({ status: "closed", id: accepted.id });
+    // The checklist can compare the preview at signing with closing: both are kept, and each adds up the same way.
+    expect(accepted.signing).toBeDefined();
+    const integ = s.deals!.integration!;
+    expect(integ.signing).toEqual(accepted.signing);
+    for (const c of [integ.signing!, integ.closing!]) expect(c.cashUsd).toBeCloseTo(combinedCashUsd({ buyerCashUsd: c.buyerCashUsd, targetCashUsd: c.targetCashUsd, priceUsd: accepted.terms.priceUsd, transitionUsd: c.transitionUsd }), 4);
+    expect(integ.closing!.targetCashUsd).toBeCloseTo(eve.world.cash, -6);
     const gone = rivalOf(s);
     expect(gone.status).toBe("acquired");
     expect(gone.fleet).toEqual([]);
@@ -354,4 +360,17 @@ describe("merge fits the inherited schedule to the inherited aircraft", () => {
     const covered = new Set(Object.values(s.planner!.categories!).flatMap((c) => c.autoTypeIds));
     expect(s.world.fleet.filter((a) => !covered.has(a.typeId)).map((a) => a.typeId)).toEqual([]);
   }, 60000);
+});
+
+describe("scripted takeover (acquisition scenario)", () => {
+  it("a rival bids on the scripted day (once it can value the player), pausing the clock, and the script clears so it fires once", () => {
+    const s0 = startingScenario(airports, aircraftTypes, 2015, { rivalField: "world", takeoverBidDays: 95 });
+    expect(s0.deals?.scriptedBidDay).toBe(s0.world.day + 95);
+    let s = runDays(s0, 94);
+    expect(s.deals?.active ?? null).toBeNull();
+    s = runDays({ ...s, speed: 1 }, 2);
+    expect(s.deals!.active).toMatchObject({ direction: "inbound", status: "offered" });
+    expect(s.speed).toBe(0);
+    expect(s.deals!.scriptedBidDay).toBeUndefined();
+  });
 });
