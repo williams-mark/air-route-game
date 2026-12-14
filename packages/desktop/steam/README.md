@@ -7,7 +7,7 @@ The game runs fine without Steam. Steam is only switched on when an app id is co
 1. A Steamworks partner account with the Steam Direct fee paid and tax/bank details accepted.
 2. Create the app on partner.steamgames.com (App Admin). Note the **App ID**.
 3. Under *SteamPipe > Depots* create a Windows depot (OS: Windows 64-bit). Note the **Depot ID**. Add it to a package/branch in *SteamPipe > Builds* as needed.
-4. Under *Installation > General* set the launch option: executable `Air Route Game.exe`, OS Windows.
+4. Under *Installation > General* set the launch option: executable `Air.io.exe`, OS Windows.
 5. Install steamcmd (https://developer.valvesoftware.com/wiki/SteamCMD) and put it on PATH. Use a dedicated builder account with the "Edit App Metadata" and "Publish App Changes To Steam" permissions.
 
 ## Auto-Cloud (saves)
@@ -37,7 +37,7 @@ Only do this with your own app id, never with Valve's test id 480: Steam would s
 1. Steam client running and logged in as an account that owns the app (or is the developer).
 2. Put the id in either place (both are gitignored/never committed):
    - env: `$env:ARG_STEAM_APP_ID = "<your id>"` then `pnpm desktop` (dev), or
-   - a file `steam_appid.txt` (just the number) in `packages/desktop` for dev, or next to `Air Route Game.exe` for a packaged build.
+   - a file `steam_appid.txt` (just the number) in `packages/desktop` for dev, or next to `Air.io.exe` for a packaged build.
 3. Start the game. The log shows `[steam] initialised (app id from ...)`; if it says `disabled: init failed: ...` the message is Steam's reason (client not running, not owned, etc.).
 4. Shift+Tab should open the overlay. Unlock an achievement in the game and check it in your Steam profile.
 5. When the app id is configured and the build is packaged, starting the exe outside Steam makes Steam relaunch it (the standard `SteamAPI_RestartAppIfNecessary` check).

@@ -17,7 +17,7 @@ const smokeStatus = { steamworksMissing: false };
 const SMOKE_SHOT = process.env.ARG_SMOKE_SHOT;
 
 // Fixes the user-data folder (and so the saves folder) to %APPDATA%/Air Route Game in dev and packaged builds alike.
-app.setName("Air Route Game");
+app.setName("Air Route Game"); // keeps the saves folder name from before the rename to Air.io; the window and exe show productName
 
 // Steam must start before app "ready" (the overlay helper appends Chromium switches). Disabled unless an app id is configured.
 const steamState = initSteam({

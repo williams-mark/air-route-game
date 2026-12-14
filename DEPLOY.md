@@ -1,4 +1,4 @@
-# Deploying Air Route Game
+# Deploying Air.io
 
 The game is a static site (no server, no network calls at runtime). Two ways to publish it.
 

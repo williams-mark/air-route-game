@@ -1,6 +1,6 @@
 # @arg/desktop
 
-Electron shell for Air Route Game (first step of the Steam desktop port). It wraps the built output of `packages/app` and does not modify it.
+Electron shell for Air.io (first step of the Steam desktop port). It wraps the built output of `packages/app` and does not modify it.
 
 ## Run
 

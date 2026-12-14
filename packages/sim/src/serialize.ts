@@ -46,7 +46,7 @@ export function parseSave<X = unknown>(text: string): ParseResult<X> {
   let raw: unknown;
   try { raw = JSON.parse(text); } catch { return { ok: false, code: "not_json", message: "This file is not a valid save (it could not be read as JSON)." }; }
   if (!raw || typeof raw !== "object" || (raw as { format?: unknown }).format !== SAVE_FORMAT) {
-    return { ok: false, code: "not_a_save", message: "This file is not an Air Route Game save." };
+    return { ok: false, code: "not_a_save", message: "This file is not an Air.io save." };
   }
   const f = raw as Partial<SaveFile<X>>;
   if (typeof f.version !== "number" || !Number.isInteger(f.version) || f.version < OLDEST_READABLE_VERSION || f.version > SAVE_VERSION) {

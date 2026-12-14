@@ -58,7 +58,7 @@ export function latestSlot(metas: SlotMeta[]): SlotMeta | null {
 }
 
 export function exportFileName(save: SaveFile): string {
-  return `air-route-game-${save.state.airlineName.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-day${save.state.world.day}.json`;
+  return `airio-${save.state.airlineName.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-day${save.state.world.day}.json`;
 }
 
 type ClaudeHost = { use?: (name: string) => Promise<{ save(f: { filename: string; data: string }): Promise<unknown> } | null> };

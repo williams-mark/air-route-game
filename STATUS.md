@@ -1,3 +1,8 @@
+## claude/nifty-pasteur-xev7d3: renamed to Air.io (14 Dec 2026)
+- Every name a player sees now reads Air.io: page title, start screen, save-file refusal, export file names (`airio-…json`), desktop product and exe name (`Air.io.exe`, Steam docs and upload script to match).
+- Kept on purpose, so existing saves still load: the save format tag `air-route-game-save`, the IndexedDB name `air-route-game`, the desktop saves folder (`app.setName("Air Route Game")`), package names and the repo name.
+- Gate: exit 0 (desktop 25, data 87, sim 622, app 387).
+
 ## claude/nifty-pasteur-xev7d3: beta build as one HTML file (14 Dec 2026)
 For a few human beta testers, sent as a single file rather than the artifact or the desktop app.
 - `pnpm --filter @arg/app build:single` writes `packages/app/dist-single/index.html` (about 8.9 MB). It now inlines the 125 aircraft side views: in single mode `vite.config.ts` aliases `src/aircraft/imageSource.ts` to `imageSource.single.ts`, an eager `?inline` glob. The normal build still serves `public/aircraft/*.webp` as separate files.

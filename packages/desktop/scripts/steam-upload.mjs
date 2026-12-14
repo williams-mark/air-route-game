@@ -25,9 +25,9 @@ const appId = need("STEAM_APP_ID", /^[0-9]{1,10}$/);
 const depotId = need("STEAM_DEPOT_ID", /^[0-9]{1,10}$/);
 const username = need("STEAM_USERNAME", /^[A-Za-z0-9_.@-]{1,64}$/);
 const version = JSON.parse(readFileSync(path.join(pkgDir, "package.json"), "utf8")).version;
-const description = (process.env.STEAM_BUILD_DESC ?? `Air Route Game ${version}`).replace(/["\\]/g, "");
+const description = (process.env.STEAM_BUILD_DESC ?? `Air.io ${version}`).replace(/["\\]/g, "");
 
-if (!existsSync(path.join(contentRoot, "Air Route Game.exe"))) {
+if (!existsSync(path.join(contentRoot, "Air.io.exe"))) {
   console.error(`Packaged game not found in ${contentRoot}. Run: pnpm desktop:dist`);
   process.exit(1);
 }

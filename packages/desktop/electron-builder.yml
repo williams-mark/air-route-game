@@ -1,5 +1,5 @@
 appId: com.airroutegame.desktop
-productName: Air Route Game
+productName: Air.io
 directories:
   output: release
 files:

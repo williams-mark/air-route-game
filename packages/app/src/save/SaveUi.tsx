@@ -173,7 +173,7 @@ export function StartScreen() {
   return (
     <Modal label="Start screen" scrimClassName="start" className="start-card" closeOnEscape={false} closeOnBackdrop={false} onClose={() => undefined}>
       <>
-        <h1>Air Route Game</h1>
+        <h1>Air.io</h1>
         <p className="start-sub">Build an airline anywhere in the world, starting in any year from {minYear} to {presentYear}.</p>
         {latest ? (
           <button className="start-primary" disabled={slotBusy} onClick={async () => { setSlotBusy(true); begin(await loadFromSlot(bridge, latest.slot)); setSlotBusy(false); }}>

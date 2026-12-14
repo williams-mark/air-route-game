@@ -1,4 +1,4 @@
-# Air Route Game
+# Air.io (repo: air-route-game)
 
 Single-player, pausable real-time airline management game. TypeScript, pnpm workspaces, Vite + React + Zustand. Sim runs in a Web Worker later; it must stay pure, seeded and deterministic.
 

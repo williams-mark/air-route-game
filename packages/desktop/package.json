@@ -2,8 +2,8 @@
   "name": "@arg/desktop",
   "version": "0.1.0",
   "private": true,
-  "description": "Air Route Game desktop shell (Electron)",
-  "author": "Air Route Game",
+  "description": "Air.io desktop shell (Electron)",
+  "author": "Air.io",
   "type": "module",
   "main": "dist/main.cjs",
   "scripts": {
