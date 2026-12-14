@@ -128,11 +128,12 @@ function FuelPanel() {
   const sim = bridge.getSim?.();
   const fx = useMemo(() => (sim ? fuelExposure(sim) : null), [sim]);
   const shown = !!fx && fx.weeklyUsd > 0;
+  // The request is taken on mount whatever happens, so one that finds no Fuel card (day 0) cannot fire on a later visit.
   useEffect(() => {
-    if (!shown || !takeFuelFocus()) return;
+    if (!takeFuelFocus() || !shown) return;
     // After the panels above have laid out (two frames), so the card lands at the top and stays there.
     requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById("fin-fuel")?.scrollIntoView({ block: "start" })));
-  }, [shown]);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (!fx || fx.weeklyUsd <= 0) return null;
   const W = 300, H = 64, P = 4;
   const prices = fx.trend.map((t) => t.price);

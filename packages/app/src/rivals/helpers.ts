@@ -58,7 +58,7 @@ export function trendCell(t: "rising" | "steady" | "falling" | null): { text: st
   if (t === "rising") return { text: "\u2191 Rising", tone: "pos" };
   if (t === "falling") return { text: "\u2193 Falling", tone: "neg" };
   if (t === "steady") return { text: "Steady", tone: "" };
-  return { text: "Too new", tone: "hint" };
+  return { text: "Not yet", tone: "hint" };
 }
 
 export const ARCHETYPE_LABEL: Record<Archetype, string> = {

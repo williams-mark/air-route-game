@@ -73,6 +73,8 @@ export function RouteInspector({ route }: { route: Route }) {
   const preliminary = !liveReport && !!modelReport;
   const projected = useMemo(() => (report ? null : projectRoute(route, wkDay)), [report, route, wkDay]);
   const week = report ? { evaluation: report.evaluation, snapshot: report.market } : projected;
+  // Local passengers one way, the basis of the share ring: a report's local load factor (connecting traffic left out), or the projection's own count.
+  const localOneWay = report ? (report.localLoadFactor ?? report.evaluation.loadFactor) * report.evaluation.seatsPerWeek / 2 : (projected && "playerPassengersOneWay" in projected ? projected.playerPassengersOneWay : 0);
   const sched = report?.scheduling ?? null;
   const ev = week?.evaluation;
   // Aircraft category of the route (planner/categories.ts in the sim); re-read after a change.
@@ -100,7 +102,7 @@ export function RouteInspector({ route }: { route: Route }) {
     const p = previewAmenities(simForLoyalty, { ...amenitiesOf(simForLoyalty), loyalty: "none" });
     const d = p.byRoute[route.id];
     return d === undefined ? null : -d;
-  }, [route.id, loyaltyTier, Math.floor(day / 7), routes.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [route.id, loyaltyTier, Math.floor(day / 7), routes, fleet.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const cabinExpText = (cls: CabinClass) => {
     const e = exp?.byCabin[cls];
     return e ? ` · ${SERVICE_LEVEL_NAME[e.serviceLevel]} service, fares x${e.fareMultiplier.toFixed(2)}` : "";
@@ -195,7 +197,7 @@ export function RouteInspector({ route }: { route: Route }) {
           <Stat label="Break-even load" value={ev.breakEvenLoadFactor === null ? "n/a" : pct(ev.breakEvenLoadFactor)} sub={ev.breakEvenLoadFactor !== null && ev.loadFactor > ev.breakEvenLoadFactor ? "Above break-even" : "Below break-even"} />
           {/* Two different denominators, named: share of the people who fly this market (any carrier), and share of everyone who might. */}
           <Stat label="Share of flyers" value={pct(week.snapshot.playerShare)} title="Your passengers as a share of everyone who flies this market, with you or a rival"
-            sub={`You carry ${pct(week.snapshot.weeklyDemand > 0 ? Math.min(1, ev.passengersPerWeek / 2 / week.snapshot.weeklyDemand) : 0)} of ${Math.round(week.snapshot.weeklyDemand).toLocaleString()} potential/wk each way`} />
+            sub={`You carry ${pct(week.snapshot.weeklyDemand > 0 ? Math.min(1, localOneWay / week.snapshot.weeklyDemand) : 0)} of ${Math.round(week.snapshot.weeklyDemand).toLocaleString()} potential/wk each way`} />
         </section>
         {(substituted || (!report && ownership.owned === 0 && route.typeId)) && (
           // Routine, not an alarm (deep dive #28): a collapsed info chip; rp-alert stays for under-supply and grounding.
@@ -272,7 +274,8 @@ export function RouteInspector({ route }: { route: Route }) {
           <ul className="ledger" aria-label="Cost lines">{costLines.map((l) => <LedgerRow key={l.key} line={l} sign={-1} />)}</ul>
           <div className="ledger-total"><span>Costs</span><span>{"−"}{usd(ev.costs)}</span></div>
           <div className={`ledger-total grand ${ev.profit >= 0 ? "pos" : "neg"}`}><span>Profit</span><span>{usdSigned(ev.profit)}</span></div>
-          <FuelCheck fuelWeekly={fuelCostWeekly(ev)} priceUsdPerGallon={ev.fuelUsdPerGallon} day={day} profit={ev.profit} usd={usd} usdSigned={usdSigned} onOpenFuel={openFuel} />
+          <FuelCheck fuelWeekly={fuelCostWeekly(ev)} priceUsdPerGallon={ev.fuelUsdPerGallon} day={report ? report.day : wkDay} profit={ev.profit} usd={usd} usdSigned={usdSigned}
+            onOpenFuel={report && !dirty ? openFuel : undefined} />
         </section>
 
         <section aria-labelledby="rp-season" className="rp-sec">

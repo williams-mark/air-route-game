@@ -81,10 +81,12 @@ export function FuelCheck({ fuelWeekly, priceUsdPerGallon, day, profit, usd, usd
   return (
     <p className="rc-fuel" data-testid="fuel-check" title={`Fuel is ${usd(fuelWeekly)} a week at ${gal} a gallon, the price on ${date}. At ${pct}% more, with passengers, fares and other costs held, profit is ${usdSigned(adverse)} a week.${trendHint}`}>
       <span className="k">Fuel</span> {usd(fuelWeekly)}/wk at{" "}
-      {onOpenFuel
-        ? <button type="button" className="link-btn" data-testid="fuel-link" onClick={onOpenFuel} title="Open Finance › Fuel: the index and its trend">{gal}/gal</button>
-        : <>{gal}/gal</>}
-      {" "}<span className="dim">({date})</span>
+      <span className="rc-nw">
+        {onOpenFuel
+          ? <button type="button" className="link-btn" data-testid="fuel-link" onClick={onOpenFuel} title="Open Finance › Fuel: the index and its trend">{gal}/gal</button>
+          : <>{gal}/gal</>}
+        {" "}<span className="dim">({date})</span>
+      </span>
       <span className="sep" aria-hidden="true">·</span>
       <span className="rc-nw">+{pct}% fuel: <b className={adverse >= 0 ? "pos" : "neg"}>{usdSigned(adverse)}/wk</b></span>
     </p>

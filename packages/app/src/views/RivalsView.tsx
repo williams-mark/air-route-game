@@ -205,7 +205,7 @@ function AirlinesTab({ selected, select, onAirport, onMap }: { selected: Id | nu
       <div className="table-wrap">
         <p className="hint rv-value-note">Value, trend, margin and cash are outside estimates over the last year: ranges and bands, never exact figures.</p>
         <table className="data">
-          <thead><tr><th scope="col">Airline</th><th scope="col">Hub</th>{anyOutstation && <th scope="col">Outstations</th>}<th scope="col">Fleet</th><th scope="col" className="num">Routes</th><th scope="col" className="num">On order</th><th scope="col">Value (est.)</th><th scope="col" title="Last 13 weeks of profit against the 13 before, compared with the typical airline so the season cancels out; rising or falling when the gap would move the value estimate by more than 10%">Trend vs field</th><th scope="col">Margin</th><th scope="col">Cash</th><th scope="col">Status</th></tr></thead>
+          <thead><tr><th scope="col">Airline</th><th scope="col">Hub</th>{anyOutstation && <th scope="col">Outstations</th>}<th scope="col">Fleet</th><th scope="col" className="num">Routes</th><th scope="col" className="num">On order</th><th scope="col">Value (est.)</th><th scope="col" title="Last 13 weeks of profit against the 13 before, compared with the typical airline so the season cancels out; rising or falling when the gap would move the value estimate by more than 10%. &quot;Not yet&quot; until the game has 26 weeks of results">Trend vs field</th><th scope="col">Margin</th><th scope="col">Cash</th><th scope="col">Status</th></tr></thead>
           <tbody>
             {you && (
               <tr className="rv-you" data-testid="rivals-you">

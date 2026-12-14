@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { fuelSeedOf } from "@arg/sim";
 import type { SimBridge, SimSnapshot, Speed } from "./bridge";
 import { createBridge } from "./create";
 import { useUi } from "../store";
@@ -7,7 +8,7 @@ import { setLiveFuelSeedSource, setLiveRivalsSource } from "../routes/helpers";
 export const bridge: SimBridge = createBridge();
 // Standalone route projections price against the running game's airlines (see projectRoute).
 setLiveRivalsSource(() => bridge.getSim?.()?.rivals);
-setLiveFuelSeedSource(() => bridge.getSim?.()?.world.seed);
+setLiveFuelSeedSource(() => { const s = bridge.getSim?.(); return s ? fuelSeedOf(s) : undefined; });
 // Test hook (e2e/run.mjs): step days at once and open a takeover bid without playing years for one.
 (globalThis as unknown as { __argTest?: object }).__argTest = {
   forceTakeoverBid: () => bridge.forceTakeoverBid?.() ?? false,

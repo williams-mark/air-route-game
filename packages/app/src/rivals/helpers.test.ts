@@ -106,6 +106,6 @@ describe("rival trend cell", () => {
     expect(trendCell("rising")).toEqual({ text: "\u2191 Rising", tone: "pos" });
     expect(trendCell("falling")).toEqual({ text: "\u2193 Falling", tone: "neg" });
     expect(trendCell("steady").tone).toBe("");
-    expect(trendCell(null).text).toBe("Too new");
+    expect(trendCell(null).text).toBe("Not yet");
   });
 });

@@ -353,10 +353,11 @@ function PairSandbox({ originId, destinationId }: { originId: string; destinatio
             <Ring value={lfVal} label="Load" tone={lfVal === null ? undefined : lfVal >= 0.75 ? "pos" : lfVal >= 0.55 ? "mid" : "neg"} title="Load factor" />
             <Ring value={week && !noFlights ? week.snapshot.playerShare : null} label="Share" title="Your share of everyone who flies this market (you and rivals); not of all potential travellers" />
           </div>
-          {/* The same two denominators as the inspector (playtest d296682 #9): share of flyers on the ring, share of potential here. */}
+          {/* The same two denominators as the inspector (playtest d296682 #9): share of flyers on the ring, share of potential here. Both
+              from the same market evaluation and local passengers only, so the carry share can never exceed the ring. */}
           {showProfit && !settling && week && week.snapshot.weeklyDemand > 0 && (
             <p className="hint rc-carry" data-testid="rc-carry">
-              You would carry {Math.round(Math.min(1, ev!.passengersPerWeek / 2 / week.snapshot.weeklyDemand) * 100)}% of {Math.round(week.snapshot.weeklyDemand).toLocaleString()} potential/wk each way
+              You would carry {Math.round(Math.min(1, week.playerPassengersOneWay / week.snapshot.weeklyDemand) * 100)}% of {Math.round(week.snapshot.weeklyDemand).toLocaleString()} potential/wk each way
             </p>
           )}
           <div className="rc-chips">
