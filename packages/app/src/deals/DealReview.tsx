@@ -121,9 +121,10 @@ function DealReviewBody({ v, onClose }: { v: NonNullable<ReturnType<typeof dealV
         {!inbound && (() => {
           // Who pays the price: your cash above the reserve first, then its cash at closing (net of the rebrand).
           const own = Math.min(deal.terms.priceUsd, Math.max(0, v.buyerCashUsd - v.reserveUsd));
-          const gap = deal.terms.priceUsd - own;
+          // Cash already below the reserve has to be made good from its cash too.
+          const gap = deal.terms.priceUsd - own + Math.max(0, v.reserveUsd - v.buyerCashUsd);
           const theirs = Math.min(gap, Math.max(0, v.targetCashUsd - v.brandCost[shownBrand]));
-          return <p className="hint" data-testid="deal-funding">{gap <= 0 ? `Your cash above the reserve covers the whole price.` : `Your cash above the reserve covers ${dealUsd(own)}, leaving a funding gap of ${dealUsd(gap)}. Its cash at closing covers ${dealUsd(theirs)} of that${gap - theirs > 0 ? `; ${dealUsd(gap - theirs)} is still short` : ""}.`}</p>;
+          return <p className="hint" data-testid="deal-funding">{gap <= 0 ? `Your cash above the reserve covers the whole price.` : `${own > 0 ? `Your cash above the reserve covers ${dealUsd(own)}, leaving` : `Your cash is not above the reserve, so you have`} a funding gap of ${dealUsd(gap)}. Its cash at closing covers ${dealUsd(theirs)} of that${gap - theirs > 0 ? `; ${dealUsd(gap - theirs)} is still short` : ""}.`}</p>;
         })()}
         <CashWaterfall steps={closingSteps(v, shownBrand)} reserveUsd={v.reserveUsd} />
       </section>

@@ -97,7 +97,10 @@ export async function exportToFile(bridge: SimBridge): Promise<Outcome> {
 }
 
 export async function importFromFile(bridge: SimBridge, file: File): Promise<Outcome> {
-  return loadText(bridge, await file.text());
+  const o = await loadText(bridge, await file.text());
+  // An imported campaign has no slot yet, so quick save must ask rather than overwrite the last one.
+  if (o.ok) rememberQuickSlot(null);
+  return o;
 }
 
 /** Autosave when the in-game month changes and when the tab is hidden. Returns an uninstall function. */

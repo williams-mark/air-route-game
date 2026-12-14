@@ -259,9 +259,15 @@ export const AirMap = forwardRef<AirMapHandle, AirMapProps>(function AirMap(prop
     if (!map || !ready || fitNonce === 0 || !b) return;
     // cameraForBounds misplaces a box past 180° (a network across the Pacific: Haneda to the US came out centred on
     // Mexico), so fit the box shifted to centre on 0° and put the camera on the real centre.
+    // The preset camera leaves its padding on the map, and cameraForBounds adds that to its own, which put an HND
+    // network off screen; stop any preset flight and clear it first. The returned centre keeps the side-panel offset.
+    map.stop();
+    map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
     const mid = (b[0] + b[2]) / 2;
     const cam = map.cameraForBounds([[b[0] - mid, b[1]], [b[2] - mid, b[3]]], { padding: pad, maxZoom: 6.5 });
-    if (cam) map.jumpTo({ ...cam, center: [((mid + 540) % 360) - 180, cam.center ? maplibregl.LngLat.convert(cam.center).lat : (b[1] + b[3]) / 2] });
+    if (!cam?.center) return;
+    const c = maplibregl.LngLat.convert(cam.center);
+    map.jumpTo({ ...cam, center: [((c.lng + mid + 540) % 360) - 180, c.lat] });
   }, [fitNonce, ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Theme restyle.
