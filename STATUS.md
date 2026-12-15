@@ -62,6 +62,8 @@ The owner's order was: 8966731 leftovers; deep dive #22, the goal panel and map/
 ### Gate
 - At 3c2bbf0: `pnpm typecheck && pnpm test && pnpm build` exit 0. e2e: hall 68/68, classic 68/68.
 - At 7baca72: gate exit 0. e2e: hall 70/70, classic 70/70.
+- At 409795d: gate exit 0; e2e hall 70/70, classic 70/70.
+- At 375257a: gate exit 0; e2e hall 70/70, classic 70/70. The third fresh reviewer found no issues; the one gap it noted, that no unit test covers the "fly" branch of the lapse notice, is left.
 
 ## claude/nifty-pasteur-xev7d3: morning review of the five reports (14 Dec 2026)
 One independent reviewer per report re-checked every item against main (b4caab6). The counts are below; the open items that matter are listed under "Left".
