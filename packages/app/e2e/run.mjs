@@ -737,6 +737,19 @@ for (const theme of themes) {
     await p5.waitForTimeout(800);
     const top = await card.evaluate((el) => el.getBoundingClientRect().top);
     assert(top >= 0 && top < 360, `fuel link should scroll the fuel card into view, top ${Math.round(top)}`);
+    // Followed again while Finance is already open (inspector from the palette), it still scrolls, and leaves nothing pending.
+    await p5.evaluate(() => { document.querySelector("main")?.scrollTo?.(0, 0); document.getElementById("fin-fuel")?.closest("[class*=view], main")?.scrollTo?.(0, 0); window.scrollTo(0, 0); });
+    await p5.waitForTimeout(300);
+    const before = await card.evaluate((el) => el.getBoundingClientRect().top);
+    await p5.evaluate(async () => {
+      const { bridge } = await import("/src/sim/useSim.ts");
+      const { useUi } = await import("/src/store.ts");
+      useUi.getState().select({ kind: "route", id: bridge.getState().routes[0].id });
+    });
+    await p5.locator("[data-testid=fuel-link]").first().click({ timeout: 8000 });
+    await p5.waitForTimeout(800);
+    const again = await card.evaluate((el) => el.getBoundingClientRect().top);
+    assert(before > 360 && again >= 0 && again < 360, `second fuel link should scroll too: ${Math.round(before)} -> ${Math.round(again)}`);
     await nav(p5, "Finance");
     const ct = await card.innerText();
     assert(/\/gal today/.test(ct) && /fuel \+20%/.test(ct), "fuel card text: " + ct.slice(0, 200));

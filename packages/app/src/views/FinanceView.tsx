@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { clearFuelFocus, peekFuelFocus } from "./financeFocus";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { fuelFocusPending, fuelFocusSeq, markFuelFocusHandled, subscribeFuelFocus } from "./financeFocus";
 import { ADVERSE_FUEL_SHOCK, CREDIT_PARAMS, DIVERSITY_PARAMS, dayToDate, daysInMonth, fuelExposure, maintenanceEnabled, valuationBridge, VALUATION_PARAMS, type ValuationPoint } from "@arg/sim";
 import { monthly, type CostKey, type DayRecord, type MonthRecord } from "../sim/finance";
 import { formatDate, formatMoney, formatMonthYear } from "../sim/format";
@@ -123,17 +123,17 @@ function CreditPanel() {
 }
 
 /** Fuel: today's quote and its trend, the company's weekly bill, the routes that burn it, and the +20% adverse case. */
-function FuelPanel({ focus }: { focus: boolean }) {
+function FuelPanel({ req, focus }: { req: number; focus: boolean }) {
   useSimSelector((s) => s.ledger); // re-render as days pass
   const sim = bridge.getSim?.();
   const fx = useMemo(() => (sim ? fuelExposure(sim) : null), [sim]);
   const shown = !!fx && fx.weeklyUsd > 0;
-  // The request is taken by FinanceView on mount whatever it shows, so one that finds no Fuel card cannot fire on a later visit.
+  // FinanceView marks each request answered whatever it shows, so one that finds no Fuel card cannot fire on a later visit.
   useEffect(() => {
     if (!focus || !shown) return;
     // After the panels above have laid out (two frames), so the card lands at the top and stays there.
     requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById("fin-fuel")?.scrollIntoView({ block: "start" })));
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [req]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!fx || fx.weeklyUsd <= 0) return null;
   const W = 300, H = 64, P = 4;
   const prices = fx.trend.map((t) => t.price);
@@ -353,9 +353,11 @@ function DepositsPanel() {
 }
 
 export default function FinanceView() {
-  // Taken before the empty state can return early (day 0), so a link followed then leaves nothing pending (review D #8).
-  const [fuelFocus] = useState(peekFuelFocus);
-  useEffect(clearFuelFocus, []);
+  // Read before the empty state can return early (day 0), and answered in an effect (after FuelPanel's), so a link followed then
+  // leaves nothing pending (review D #8), and one followed while Finance is already open still scrolls (review G).
+  const fuelReq = useSyncExternalStore(subscribeFuelFocus, fuelFocusSeq);
+  const fuelFocus = fuelFocusPending(fuelReq);
+  useEffect(() => markFuelFocusHandled(fuelReq), [fuelReq]);
   const ledger = useSimSelector((s) => s.ledger);
   const cash = useSimSelector((s) => s.cash);
   const months = useMemo(() => monthly(ledger), [ledger]);
@@ -384,7 +386,7 @@ export default function FinanceView() {
       </section>
       <CreditPanel />
       <CompanyValuePanel />
-      <FuelPanel focus={fuelFocus} />
+      <FuelPanel req={fuelReq} focus={fuelFocus} />
       <DiversityPanel />
       <DepositsPanel />
       <section className="panel-box" aria-label="Profit by month"><h2>Profit by month</h2><ProfitChart months={months} /></section>

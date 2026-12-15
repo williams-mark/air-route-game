@@ -293,7 +293,7 @@ export class RealSimBridge implements SimBridge {
         // An option with no command is what happens anyway (a delivery card's "fly" when the scheduler already uses the aircraft,
         // else its "spare"); name the first such option so the player knows the outcome.
         const stays = p.options.find((o) => o.id in p.commands && p.commands[o.id] === null);
-        this.say(this.sim.world.day, "info", `${p.title.replace(/\.$/, "")}: no answer in ${DECISION_PARAMS.expiryDays} days, so the card closed.${stays ? ` The default holds: ${stays.label.toLowerCase()}.` : ""}`);
+        this.say(this.sim.world.day, "info", `${p.title.replace(/\.$/, "")}: no answer in ${DECISION_PARAMS.expiryDays} days, so the card closed.${stays ? ` The default holds: ${stays.label.charAt(0).toLowerCase()}${stays.label.slice(1)}.` : ""}`);
       }
       this.pending = this.pending.filter((p) => !expired.includes(p));
       }

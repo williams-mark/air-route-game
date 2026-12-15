@@ -37,6 +37,10 @@ The owner's order was: 8966731 leftovers; deep dive #22, the goal panel and map/
     - Goal copy: routes at 0 weeks "start counting at the next weekly check" rather than "building". A losing route with no streak has nothing to restart. A finished route losing today is flagged. Acquired routes in their wait count toward what is reachable.
     - A lapsed delivery card names the option that needs no command ("fly" when the scheduler already uses the aircraft), and cards for several aircraft use plural labels.
     - The integration table's "Profit /wk" column, blank until a frequency is typed, is now "Change /wk" with a tooltip.
+  - Second re-check (fresh reviewer on 6e175f9) confirmed the cache key, reserve copy and goal copy. Fixed after it:
+    - A fuel link followed while Finance was already open did nothing and fired on the next visit. Requests are now a counter Finance subscribes to; e2e covers both cases.
+    - Ticking a checklist box restarted the forecast (the key held the checklist). The key now holds only the deal and its floors.
+    - The lapse notice lowercased whole labels ("hnl–lax"); now only the first letter.
   - Noted, not fixed: goal leaders are picked by exact fleet size but shown in bands; rival exit and fare-cut notices still give advice; the profit streak samples one noisy day a week.
 - **HND −$915K first week**: a calibration gap, not a bug (see the morning section). The write-up is item 5 in the owner notes.
 

@@ -169,7 +169,7 @@ describe("RealSimBridge", () => {
     const lapse = b.getState().notices.find((n) => n.text.startsWith(`${card.title.replace(/\.$/, "")}: no answer in 45 days, so the card closed. The default holds: `));
     expect(lapse).toBeDefined();
     const held = lapse!.text.replace(/^.*The default holds: (.*)\.$/, "$1");
-    expect(card.options.map((o) => o.label.toLowerCase())).toContain(held);
+    expect(card.options.map((o) => o.label.charAt(0).toLowerCase() + o.label.slice(1))).toContain(held);
   });
 
   // Low-load and rival fare-cut cards were removed by owner request: an overpriced route raises no card and no pause.

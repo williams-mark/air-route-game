@@ -16,7 +16,7 @@ let forecastCache: { key: string; path: { day: number; cashUsd: number }[]; rese
 
 /**
  * Everything the forward run reads that a player can change: the whole world (routes, fleet, fare policies, terminals, service
- * levels, hubs) less its cash log, plus aircraft meta, planner, amenities, orders, credit, outstations and the integration floors.
+ * levels, hubs) less its cash log, plus aircraft meta, planner, amenities, orders, credit, outstations and the integration's deal and floors (not its checklist ticks, which change nothing ahead).
  * Memoised per state, since the panel re-renders often and the state object only changes when something does.
  */
 const keyMemo = new WeakMap<SimState, string>();
@@ -25,7 +25,7 @@ function forecastKey(sim: SimState): string {
   if (k === undefined) {
     const { cashLog: _log, cash, ...world } = sim.world;
     k = JSON.stringify([Math.round(cash), world, sim.fleetMeta, sim.planner ?? null, sim.amenities ?? null, sim.orders,
-      sim.credit ?? null, sim.outstations ?? null, sim.deals?.integration ?? null]);
+      sim.credit ?? null, sim.outstations ?? null, sim.deals?.integration?.dealId ?? null, sim.deals?.integration?.floors ?? null]);
     keyMemo.set(sim, k);
   }
   return k;
