@@ -725,9 +725,19 @@ for (const theme of themes) {
     await p5.keyboard.press("5");
     await p5.waitForTimeout(2500);
     await p5.keyboard.press("Space");
-    await nav(p5, "Finance");
+    // The inspector's $/gal link opens Finance scrolled to the fuel card (in dev too, where StrictMode renders twice).
+    await p5.evaluate(async () => {
+      const { bridge } = await import("/src/sim/useSim.ts");
+      const { useUi } = await import("/src/store.ts");
+      useUi.getState().select({ kind: "route", id: bridge.getState().routes[0].id });
+    });
+    await p5.locator("[data-testid=fuel-link]").first().click({ timeout: 8000 });
     const card = p5.locator("section[aria-label=Fuel]");
     await card.waitFor({ timeout: 8000 });
+    await p5.waitForTimeout(800);
+    const top = await card.evaluate((el) => el.getBoundingClientRect().top);
+    assert(top >= 0 && top < 360, `fuel link should scroll the fuel card into view, top ${Math.round(top)}`);
+    await nav(p5, "Finance");
     const ct = await card.innerText();
     assert(/\/gal today/.test(ct) && /fuel \+20%/.test(ct), "fuel card text: " + ct.slice(0, 200));
     assert((await card.locator(".fuel-bars li").count()) > 0, "fuel card should list routes by fuel bill");
@@ -796,6 +806,11 @@ for (const theme of themes) {
     await shot(p7, theme, "deal-integration-plan");
     await p7.locator("[data-testid=integ-hours-table]").scrollIntoViewIfNeeded();
     await shot(p7, theme, "deal-integration-hours");
+    // The Cash section names which reserve each figure uses: today's, and the combined airline's on the chart.
+    await p7.locator("[data-testid=integ-reserve]").scrollIntoViewIfNeeded();
+    const cashText = await p7.locator("[data-testid=integ-reserve]").locator("xpath=..").innerText();
+    assert(/today's reserve/.test(cashText), "cash section names today's reserve: " + cashText.slice(0, 200));
+    await shot(p7, theme, "deal-integration-cash");
     for (const item of ["duplicates", "commitments", "leases", "cash"]) await p7.click(`[data-testid=integ-done-${item}]`);
     await p7.click("[data-testid=integ-resume]");
     assert((await p7.locator("[data-testid=dock-integration]").count()) === 0, "finished checklist leaves the dock");

@@ -1,4 +1,4 @@
-import { campaignOf, countedRoutes, dayToDate, DEAL_PARAMS, routeProfitWeeks, type SimState } from "@arg/sim";
+import { campaignOf, countedRoutes, dayToDate, DEAL_PARAMS, type SimState } from "@arg/sim";
 import type { ScenarioGoal } from "./catalog";
 import { fleetBand } from "../rivals/helpers";
 
@@ -88,8 +88,10 @@ export function goalProgress(sim: SimState, goal: ScenarioGoal, startCashUsd: nu
         return { name: `${r.origin}-${r.destination}`, weeks: rep?.profitWeeks ?? 0, losing: !!rep && rep.evaluation.profit <= 0 };
       });
       const done = rows.filter((r) => r.weeks >= goal.weeks).length;
-      const building = rows.filter((r) => !r.losing && r.weeks < goal.weeks).sort((x, y) => y.weeks - x.weeks);
-      const losing = rows.filter((r) => r.losing);
+      const building = rows.filter((r) => !r.losing && r.weeks > 0 && r.weeks < goal.weeks).sort((x, y) => y.weeks - x.weeks);
+      const starting = rows.filter((r) => !r.losing && r.weeks === 0);
+      const losing = rows.filter((r) => r.losing && r.weeks < goal.weeks);
+      const losingDone = rows.filter((r) => r.losing && r.weeks >= goal.weeks).length;
       const parts: string[] = [];
       if (building.length) {
         const top = building[0]!;
@@ -97,13 +99,20 @@ export function goalProgress(sim: SimState, goal: ScenarioGoal, startCashUsd: nu
           ? `${top.name} is building a streak, at ${top.weeks} of ${goal.weeks} weeks.`
           : `${building.length}${done ? " more" : ""} routes are building streaks; the closest, ${top.name}, is at ${top.weeks} of ${goal.weeks} weeks.`);
       }
-      if (losing.length) {
-        parts.push(losing.length === 1
-          ? `${losing[0]!.name} is losing money; if it still is at the next weekly check, its streak restarts.`
-          : `${losing.length} routes are losing money; any still losing at the next weekly check restarts its streak.`);
+      if (starting.length) parts.push(starting.length === 1 ? `${starting[0]!.name} starts counting at the next weekly check.` : `${starting.length} routes start counting at the next weekly check.`);
+      if (losing.length === 1) {
+        const l = losing[0]!;
+        parts.push(l.weeks > 0
+          ? `${l.name} is losing money; if it still is at the next weekly check, its ${l.weeks}-week streak restarts.`
+          : `${l.name} is losing money; its streak starts once it makes money at a weekly check.`);
+      } else if (losing.length > 1) {
+        parts.push(`${losing.length} routes are losing money; none counts until it makes money at a weekly check, and any streak it has restarts.`);
       }
-      if (done < goal.routes && done + building.length < goal.routes) {
-        parts.push(`Even with every streak finished you would have ${done + building.length}: open routes or fix losing ones.`);
+      if (losingDone) parts.push(`${losingDone === 1 ? "1 finished route is" : `${losingDone} finished routes are`} losing money today and would drop out if still losing at the next weekly check.`);
+      // Acquired routes keep their streaks during the wait, so they can join already complete.
+      const reachable = done + building.length + starting.length + pendingAcquired;
+      if (done < goal.routes && reachable < goal.routes) {
+        parts.push(`Even with every streak finished you would have ${reachable}: open routes or fix losing ones.`);
       }
       if (pendingAcquired > 0) parts.push(`${pendingAcquired} acquired ${pendingAcquired === 1 ? "route joins" : "routes join"} the count after ${DEAL_PARAMS.acquiredCountWeeks} weeks under you.`);
       return {

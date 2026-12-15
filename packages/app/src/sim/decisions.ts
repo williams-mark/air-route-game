@@ -113,13 +113,15 @@ export class DecisionEngine {
     }
     const options: Decision["options"] = [];
     const commands: PendingDecision["commands"] = {};
+    const n = ids.length;
+    const it = n > 1 ? "them" : "it";
     if (best) {
       const missing = sim.routeReports[best.r.id]?.scheduling?.underSupplied ?? 0;
       const sameType = best.r.typeId === type.id;
       if (missing > 0) {
         const prefs = sim.planner?.routeTypes?.[best.r.id] ?? [];
         options.push({
-          id: "fly", label: `Fly it on ${routeName(best.r)}${sameType ? "" : ` alongside the ${best.r.typeId}`}`,
+          id: "fly", label: `Fly ${it} on ${routeName(best.r)}${sameType ? "" : ` alongside the ${best.r.typeId}`}`,
           effect: `Covers about ${best.extra} of the ${missing} weekly flights the route cannot staff; frequency stays ${best.r.weeklyFrequency} a week`,
         });
         commands.fly = sameType || prefs.includes(type.id) ? null : { kind: "setRouteTypes", routeId: best.r.id, preferredTypeIds: [...prefs, type.id] };
@@ -134,9 +136,8 @@ export class DecisionEngine {
         commands.fly = { kind: "updateRoute", id: best.r.id, patch: { weeklyFrequency: newFreq } };
       }
     }
-    options.push({ id: "spare", label: "Keep it as a spare", effect: "Covers heavy checks; costs lease while idle" });
+    options.push({ id: "spare", label: n > 1 ? "Keep them as spares" : "Keep it as a spare", effect: "Covers heavy checks; costs lease while idle" });
     commands.spare = null;
-    const n = ids.length;
     return {
       key: `delivery-${ac.id}`,
       card: {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { takeFuelFocus } from "./financeFocus";
+import { clearFuelFocus, peekFuelFocus } from "./financeFocus";
 import { ADVERSE_FUEL_SHOCK, CREDIT_PARAMS, DIVERSITY_PARAMS, dayToDate, daysInMonth, fuelExposure, maintenanceEnabled, valuationBridge, VALUATION_PARAMS, type ValuationPoint } from "@arg/sim";
 import { monthly, type CostKey, type DayRecord, type MonthRecord } from "../sim/finance";
 import { formatDate, formatMoney, formatMonthYear } from "../sim/format";
@@ -354,7 +354,8 @@ function DepositsPanel() {
 
 export default function FinanceView() {
   // Taken before the empty state can return early (day 0), so a link followed then leaves nothing pending (review D #8).
-  const [fuelFocus] = useState(takeFuelFocus);
+  const [fuelFocus] = useState(peekFuelFocus);
+  useEffect(clearFuelFocus, []);
   const ledger = useSimSelector((s) => s.ledger);
   const cash = useSimSelector((s) => s.cash);
   const months = useMemo(() => monthly(ledger), [ledger]);

@@ -14,17 +14,28 @@ import { cashOutlook, integrationFinished, integrationReview, integrationView, p
 const FORECAST_DAYS = 91;
 let forecastCache: { key: string; path: { day: number; cashUsd: number }[]; reserveUsd: number } | null = null;
 
-/** Everything the forward run depends on besides the day: schedules, fares, types, categories and service (all on the routes), amenities, planner, orders. */
+/**
+ * Everything the forward run reads that a player can change: the whole world (routes, fleet, fare policies, terminals, service
+ * levels, hubs) less its cash log, plus aircraft meta, planner, amenities, orders, credit, outstations and the integration floors.
+ * Memoised per state, since the panel re-renders often and the state object only changes when something does.
+ */
+const keyMemo = new WeakMap<SimState, string>();
 function forecastKey(sim: SimState): string {
-  return JSON.stringify([sim.deals?.integration?.dealId, sim.world.day, Math.round(sim.world.cash), sim.world.routes, sim.world.fleet.length,
-    sim.amenities ?? null, sim.planner ?? null, sim.orders.length, sim.outstations ?? null]);
+  let k = keyMemo.get(sim);
+  if (k === undefined) {
+    const { cashLog: _log, cash, ...world } = sim.world;
+    k = JSON.stringify([Math.round(cash), world, sim.fleetMeta, sim.planner ?? null, sim.amenities ?? null, sim.orders,
+      sim.credit ?? null, sim.outstations ?? null, sim.deals?.integration ?? null]);
+    keyMemo.set(sim, k);
+  }
+  return k;
 }
 
 export interface CashForecast { outlook: CashOutlook; reserveUsd: number }
 
 /**
  * Cash over the next 13 weeks if nothing changes, from the full sim run forward on a copy (#47, #50). It takes about a second, so
- * it runs a week at a time between frames (the page stays responsive) and again only when something it depends on changes. The
+ * it runs about 30 ms at a time between frames (the page stays responsive) and again only when something it depends on changes. The
  * reserve is the one the airline will need at its combined costs: measured on the run's last 30 days, not today's, which still
  * average mostly pre-merger days (review D #15).
  */
@@ -39,7 +50,8 @@ function useCashForecast(sim: SimState | null): CashForecast | null | "pending" 
     const path: { day: number; cashUsd: number }[] = [];
     let t: ReturnType<typeof setTimeout>;
     const chunk = () => {
-      for (let i = 0; i < 7 && path.length < FORECAST_DAYS; i++) { s = stepDay(s); path.push({ day: s.world.day, cashUsd: s.world.cash }); }
+      const t0 = performance.now();
+      do { s = stepDay(s); path.push({ day: s.world.day, cashUsd: s.world.cash }); } while (path.length < FORECAST_DAYS && performance.now() - t0 < 30);
       if (path.length < FORECAST_DAYS) { t = setTimeout(chunk, 0); return; }
       forecastCache = { key, path, reserveUsd: playerReserveUsd(s) };
       setRes(forecastCache);
@@ -143,6 +155,10 @@ function IntegrationBody({ v, onClose }: { v: IntegrationView; onClose: () => vo
   const forecast = useCashForecast(sim);
   const outlook = forecast && forecast !== "pending" ? forecast.outlook : forecast;
   const aheadReserve = forecast && forecast !== "pending" ? forecast.reserveUsd : v.reserveUsd;
+  // Today's reserve averages the last 30 days of costs; right after closing most of them are from before the merger.
+  const closedDay = sim?.deals?.integration?.day;
+  const preMergerDays = sim && closedDay !== undefined ? sim.snapshots.slice(-30).filter((x) => x.day < closedDay).length : 0;
+  const showAhead = aheadReserve > v.reserveUsd * 1.05;
   const pay = sim ? payments30(sim, v.leaseMonthlyUsd) : { balancesUsd: 0, deliveries: 0, leaseUsd: v.leaseMonthlyUsd };
   const hours = sim ? fleetHoursByTypeBase(sim) : [];
   const review = sim ? integrationReview(sim) : null;
@@ -156,7 +172,7 @@ function IntegrationBody({ v, onClose }: { v: IntegrationView; onClose: () => vo
 
       <dl className="deal-figs">
         <div><dt>Cash today</dt><dd className={v.cashUsd < v.reserveUsd ? "neg" : ""}>{formatMoney(v.cashUsd)}</dd></div>
-        <div><dt>Reserve</dt><dd>{formatMoney(v.reserveUsd)}</dd></div>
+        <div title="Three months of costs at the last 30 days' average, or the minimum reserve if higher"><dt>Reserve today</dt><dd>{formatMoney(v.reserveUsd)}</dd></div>
         <div><dt>Inherited leases</dt><dd>{formatMoney(v.leaseMonthlyUsd)}/mo</dd></div>
         <div title="If you change nothing: the whole game run forward 30 days, rivals, deliveries, leases and checks included"><dt>Cash in 30 days</dt><dd className={outlook && outlook !== "pending" && outlook.cash30Usd < aheadReserve ? "neg" : ""} data-testid="integ-cash30">{outlook === "pending" ? "…" : outlook ? formatMoney(outlook.cash30Usd) : "–"}</dd></div>
       </dl>
@@ -181,7 +197,7 @@ function IntegrationBody({ v, onClose }: { v: IntegrationView; onClose: () => vo
         <h2>Schedules <span className="chip">{v.duplicates.length + v.trimmed.length}</span></h2>
         {v.duplicates.length === 0 ? <p className="hint">No route was flown by both airlines.</p> : (
           <table className="integ-table">
-            <thead><tr><th scope="col">Flown by both</th><th scope="col" className="num">Yours</th><th scope="col" className="num">Theirs</th><th scope="col" className="num">Now /wk</th><th scope="col" className="num">Profit /wk</th><th scope="col"><span className="sr-only">Set</span></th></tr></thead>
+            <thead><tr><th scope="col">Flown by both</th><th scope="col" className="num">Yours</th><th scope="col" className="num">Theirs</th><th scope="col" className="num">Now /wk</th><th scope="col" className="num" title="Weekly profit change, this route and the ones it competes with, if you apply the frequency you type">Change /wk</th><th scope="col"><span className="sr-only">Set</span></th></tr></thead>
             <tbody>
               {v.duplicates.map((d) => {
                 const val = freq[d.routeId] ?? String(d.frequency);
@@ -299,7 +315,7 @@ function IntegrationBody({ v, onClose }: { v: IntegrationView; onClose: () => vo
 
       <section className="deal-sec">
         <h2>Cash</h2>
-        <p className="hint">{v.cashUsd >= v.reserveUsd ? `${formatMoney(v.cashUsd - v.reserveUsd)} above the reserve.` : `${formatMoney(v.reserveUsd - v.cashUsd)} below the reserve: cut idle capacity or slow orders.`}</p>
+        <p className="hint">{v.cashUsd >= v.reserveUsd ? `${formatMoney(v.cashUsd - v.reserveUsd)} above today's reserve${showAhead ? `; ${v.cashUsd >= aheadReserve ? `${formatMoney(v.cashUsd - aheadReserve)} above` : `${formatMoney(aheadReserve - v.cashUsd)} below`} the ${formatMoney(aheadReserve)} the combined airline will need` : ""}.` : `${formatMoney(v.reserveUsd - v.cashUsd)} below the reserve: cut idle capacity or slow orders.`}</p>
         {v.cashMoved && Math.abs(v.cashMoved.closingUsd - v.cashMoved.previewUsd) >= 1000 && (
           <p className="hint" data-testid="integ-cash-moved">Previewed {formatMoney(v.cashMoved.previewUsd)} at signing, {formatMoney(v.cashMoved.closingUsd)} at closing: your cash {formatMoney(v.cashMoved.yoursUsd, { sign: true })} and {v.rivalName}'s {formatMoney(v.cashMoved.theirsUsd, { sign: true })} while both kept flying{Math.abs(v.cashMoved.nameUsd) >= 1000 ? `, the name change ${formatMoney(v.cashMoved.nameUsd, { sign: true })}` : ""}.</p>
         )}
@@ -307,7 +323,7 @@ function IntegrationBody({ v, onClose }: { v: IntegrationView; onClose: () => vo
           <div className="integ-reserve" data-testid="integ-reserve">
             <ReserveChart o={outlook} reserveUsd={aheadReserve} />
             <p className="hint">{outlook.weeksBelow === 0 ? `Above the reserve at every week-end for ${outlook.weekly.length} weeks if nothing changes.` : `${outlook.weeksBelow} of the next ${outlook.weekly.length} week-ends below the reserve if nothing changes.`}
-              {aheadReserve > v.reserveUsd * 1.05 && ` The reserve here is ${formatMoney(aheadReserve)}, three months of the combined airline's costs; today's ${formatMoney(v.reserveUsd)} still averages mostly days before the merger.`}</p>
+              {showAhead && ` The line is the ${formatMoney(aheadReserve)} reserve the combined airline will need, from its costs in the run's last 30 days${preMergerDays > 0 ? `; today's ${formatMoney(v.reserveUsd)} still counts ${preMergerDays} of 30 days from before the merger` : ""}.`}</p>
           </div>
         )}
         {outlook === "pending" && <p className="hint">Running the next 13 weeks forward…</p>}

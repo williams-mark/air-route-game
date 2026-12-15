@@ -290,8 +290,9 @@ export class RealSimBridge implements SimBridge {
       // A card that lapses unanswered says so (deep dive #32), so it does not just vanish from the dock.
       for (const p of expired) {
         this.engine.resolved(p.id, this.sim.world.day);
-        // A delivery card's "spare" option is what happens anyway (it has no command); name it so the player knows the outcome.
-        const stays = p.commands.spare === null ? p.options.find((o) => o.id === "spare") : undefined;
+        // An option with no command is what happens anyway (a delivery card's "fly" when the scheduler already uses the aircraft,
+        // else its "spare"); name the first such option so the player knows the outcome.
+        const stays = p.options.find((o) => o.id in p.commands && p.commands[o.id] === null);
         this.say(this.sim.world.day, "info", `${p.title.replace(/\.$/, "")}: no answer in ${DECISION_PARAMS.expiryDays} days, so the card closed.${stays ? ` The default holds: ${stays.label.toLowerCase()}.` : ""}`);
       }
       this.pending = this.pending.filter((p) => !expired.includes(p));

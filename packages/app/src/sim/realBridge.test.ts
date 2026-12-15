@@ -165,7 +165,11 @@ describe("RealSimBridge", () => {
       if (b.getState().speed === 0) b.setSpeed(5);
       b.advance(250);
     }
-    expect(b.getState().notices.some((n) => n.text === `${card.title.replace(/\.$/, "")}: no answer in 45 days, so the card closed. The default holds: keep it as a spare.`)).toBe(true);
+    // The notice names the option that needs no command: "spare", or "fly" when the scheduler already uses the aircraft there.
+    const lapse = b.getState().notices.find((n) => n.text.startsWith(`${card.title.replace(/\.$/, "")}: no answer in 45 days, so the card closed. The default holds: `));
+    expect(lapse).toBeDefined();
+    const held = lapse!.text.replace(/^.*The default holds: (.*)\.$/, "$1");
+    expect(card.options.map((o) => o.label.toLowerCase())).toContain(held);
   });
 
   // Low-load and rival fare-cut cards were removed by owner request: an overpriced route raises no card and no pause.

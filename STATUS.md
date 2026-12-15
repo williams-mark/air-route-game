@@ -30,6 +30,13 @@ The owner's order was: 8966731 leftovers; deep dive #22, the goal panel and map/
   - Finance: a fuel link opened on day 0 or with notices pending now lands on the fuel card. The inspector offers the link only for a stored, current route.
   - Map: thin routes are at least 1.5 px with a lighter casing, so a red losing route at 3/wk keeps its colour in the light look.
   - Integration plan: the forward run no longer blocks the page. Its cache now sees fares, types, categories, service, amenities, planner and orders. The reserve line uses three months of the combined airline's costs (measured on the run's last 30 days), not today's mostly pre-merger average, and the hint gives both figures.
+  - Re-check (fresh reviewer on 409795d): commitment notices and the map were confirmed. Fixed after it (next commit):
+    - The fuel link scrolled in a production build but not in dev, because StrictMode ran the one-shot read twice. It now reads in render and clears in an effect, and a new e2e step clicks the link and checks the card is in view.
+    - The forecast cache key now covers the whole world (fare policies, terminals, service levels, fleet contents), fleet meta and credit. Chunks run on a 30 ms budget.
+    - Two reserves are reconciled: the tile reads "Reserve today", the Cash line gives both margins, and the chart note counts the days that predate the merger instead of saying "mostly".
+    - Goal copy: routes at 0 weeks "start counting at the next weekly check" rather than "building". A losing route with no streak has nothing to restart. A finished route losing today is flagged. Acquired routes in their wait count toward what is reachable.
+    - A lapsed delivery card names the option that needs no command ("fly" when the scheduler already uses the aircraft), and cards for several aircraft use plural labels.
+    - The integration table's "Profit /wk" column, blank until a frequency is typed, is now "Change /wk" with a tooltip.
   - Noted, not fixed: goal leaders are picked by exact fleet size but shown in bands; rival exit and fare-cut notices still give advice; the profit streak samples one noisy day a week.
 - **HND −$915K first week**: a calibration gap, not a bug (see the morning section). The write-up is item 5 in the owner notes.
 

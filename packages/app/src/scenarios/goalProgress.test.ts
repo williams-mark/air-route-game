@@ -45,15 +45,25 @@ describe("goal progress during the run", () => {
     expect(p.status).toBe("behind");
     expect(p.standing).toBe("2 routes have made money 12 weeks running; you need 3.");
     // Route 4 has a streak but loses money today: it is named as losing, not as building.
-    expect(p.detail).toBe(`${names[2]} is building a streak, at 5 of 12 weeks. ${names[3]} is losing money; if it still is at the next weekly check, its streak restarts.`);
+    const fresh = ids.length - 4;
+    const startText = fresh === 0 ? "" : fresh === 1 ? ` ${names[4]} starts counting at the next weekly check.` : ` ${fresh} routes start counting at the next weekly check.`;
+    expect(p.detail).toBe(`${names[2]} is building a streak, at 5 of 12 weeks.${startText} ${names[3]} is losing money; if it still is at the next weekly check, its 3-week streak restarts.`);
     expect(goalProgress(st, { kind: "sustainedRoutes", routes: 2, weeks: 12 }, 150e6, []).status).toBe("met");
     const far = goalProgress(st, { kind: "sustainedRoutes", routes: 8, weeks: 12 }, 150e6, []);
-    expect(far.detail).toContain("Even with every streak finished you would have 3: open routes or fix losing ones.");
+    expect(far.detail).toContain(`Even with every streak finished you would have ${3 + fresh}: open routes or fix losing ones.`);
+    // A losing route with no streak has nothing to restart; a finished route losing today is at risk of dropping out.
+    const zero = { ...reports, [ids[3]!]: { profitWeeks: 0, evaluation: { profit: -5 } }, [ids[1]!]: { profitWeeks: 15, evaluation: { profit: -5 } } } as unknown as SimState["routeReports"];
+    const pz = goalProgress({ ...st, routeReports: zero }, { kind: "sustainedRoutes", routes: 3, weeks: 12 }, 150e6, []);
+    expect(pz.detail).toContain(`${names[3]} is losing money; its streak starts once it makes money at a weekly check.`);
+    expect(pz.detail).toContain("1 finished route is losing money today and would drop out if still losing at the next weekly check.");
     // An acquired route in its wait is left out of every count.
     const acq: SimState = { ...st, deals: { ...(s.deals ?? { active: null, log: [], integration: null }), acquiredRoutes: { [ids[0]!]: s.world.day } } as SimState["deals"] };
     const pa = goalProgress(acq, { kind: "sustainedRoutes", routes: 3, weeks: 12 }, 150e6, []);
     expect(pa.standing).toBe("1 route has made money 12 weeks running; you need 3.");
     expect(pa.detail).toContain("1 acquired route joins the count after 12 weeks under you.");
+    // It keeps its streak while it waits, so it counts toward what is still reachable.
+    const pfar = goalProgress(acq, { kind: "sustainedRoutes", routes: 8, weeks: 12 }, 150e6, []);
+    expect(pfar.detail).toContain(`would have ${3 + fresh}:`);
   });
 
   it("fleet rank and cash multiple read today's state", () => {
