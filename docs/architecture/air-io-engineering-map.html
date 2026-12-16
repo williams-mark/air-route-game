@@ -1,0 +1,1934 @@
+<!doctype html>
+<html lang="en" data-visualize-standalone>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Air.io Engineering Map</title>
+<style>:root {
+  color-scheme: light dark;
+  background-color: var(
+    --background,
+    var(--color-background-primary, light-dark(rgb(255 255 255), rgb(24 24 24)))
+  ) !important;
+
+  /* Agent-facing contract; keep in sync with SKILL.md. */
+  --background: var(
+    --color-background-primary,
+    light-dark(rgb(255 255 255), rgb(24 24 24))
+  );
+  --foreground: var(
+    --color-text-primary,
+    light-dark(rgb(26 28 31), rgb(255 255 255))
+  );
+  --card: color-mix(in oklab, var(--foreground) 5%, var(--background));
+  --card-foreground: var(
+    --color-text-primary,
+    light-dark(rgb(26 28 31), rgb(255 255 255))
+  );
+  --popover: var(
+    --color-background-secondary,
+    light-dark(rgb(255 255 255), rgb(45 45 45))
+  );
+  --popover-foreground: var(
+    --color-text-primary,
+    light-dark(rgb(26 28 31), rgb(255 255 255))
+  );
+  --primary: var(
+    --color-text-info,
+    light-dark(rgb(51 156 255), rgb(131 195 255))
+  );
+  --primary-foreground: var(
+    --color-text-inverse,
+    light-dark(rgb(255 255 255), rgb(13 13 13))
+  );
+  --secondary: var(
+    --color-background-secondary,
+    light-dark(rgb(255 255 255 / 96%), rgb(54 54 54 / 96%))
+  );
+  --secondary-foreground: var(
+    --color-text-primary,
+    light-dark(rgb(26 28 31), rgb(255 255 255))
+  );
+  --muted: color-mix(in srgb, var(--foreground) 10%, transparent);
+  --muted-foreground: var(
+    --color-text-secondary,
+    light-dark(rgb(26 28 31 / 49.4%), rgb(255 255 255 / 49.8%))
+  );
+  --accent: var(
+    --color-background-info,
+    light-dark(rgb(229 242 255), rgb(13 39 63))
+  );
+  --accent-foreground: var(
+    --color-text-info,
+    light-dark(rgb(51 156 255), rgb(131 195 255))
+  );
+  --destructive: var(
+    --color-text-warning,
+    light-dark(rgb(226 85 7), rgb(255 133 73))
+  );
+  --border: var(
+    --color-border-secondary,
+    light-dark(rgb(26 28 31 / 8%), rgb(255 255 255 / 8.2%))
+  );
+  --input: var(
+    --color-border-primary,
+    light-dark(
+      rgb(26 28 31 / 11.8%),
+      color-mix(in oklab, rgb(0 0 0) 10%, transparent)
+    )
+  );
+  --ring: var(
+    --color-ring-primary,
+    light-dark(rgb(51 156 255), rgb(131 195 255 / 76%))
+  );
+  --font-size-base: var(--font-text-md-size, 16px);
+  --blue: light-dark(rgb(51 156 255), rgb(51 156 255));
+  --orange: light-dark(rgb(226 85 7), rgb(251 106 34));
+  --green: light-dark(rgb(0 162 64), rgb(64 201 119));
+  --red: light-dark(rgb(224 46 42), rgb(255 103 100));
+  --purple: light-dark(rgb(146 79 247), rgb(173 123 249));
+  --yellow: light-dark(rgb(255 195 0), rgb(255 210 64));
+  --viz-series-1: light-dark(rgb(51 156 255), rgb(131 195 255));
+  --viz-series-2: light-dark(rgb(243 136 59), rgb(245 154 86));
+  --viz-series-3: light-dark(rgb(93 201 119), rgb(116 213 139));
+  --viz-series-4: light-dark(rgb(235 119 177), rgb(240 143 192));
+  --viz-series-5: light-dark(rgb(155 121 236), rgb(170 145 239));
+  --viz-series-6: light-dark(rgb(58 185 177), rgb(90 203 194));
+
+  /* Internal implementation variables; not part of the agent contract. */
+  --font-sans:
+    -apple-system-body, ui-sans-serif, -apple-system, system-ui, "Segoe UI",
+    Helvetica, "Apple Color Emoji", Arial, sans-serif, "Segoe UI Emoji",
+    "Segoe UI Symbol";
+  --font-mono:
+    ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono",
+    monospace;
+  --font-size-normal: max(11px, var(--font-size-base));
+  --font-size-tooltip: calc(var(--font-size-base) - 1px);
+  --font-size-small: max(11px, calc(var(--font-size-base) - 2px));
+  --font-size-h1: calc(var(--font-size-normal) * 1.7142857143);
+  --font-size-h2: calc(var(--font-size-normal) * 1.4285714286);
+  --font-size-h3: calc(var(--font-size-normal) * 1.2857142857);
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --icon-size: 16px;
+  --line-height-normal: calc(var(--font-size-normal) * 1.5);
+  --line-height-tooltip: calc(var(--font-size-tooltip) * 1.4285714286);
+  --line-height-small: calc(var(--font-size-small) + 4px);
+  --corner-shape: round;
+  --radius: var(--border-radius-lg, 8px);
+  --radius-sm: calc(var(--radius) * 0.5);
+  --radius-md: calc(var(--radius) * 0.75);
+  --radius-lg: var(--radius);
+  --radius-2xl: calc(var(--radius) * 2);
+  --radius-full: 9999px;
+  --shadow-sm: 0 1px 2px -1px rgb(0 0 0 / 8%);
+  --checkmark-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 17'%3E%3Cpath d='M12.8961 3.64101C13.1297 3.41418 13.4984 3.37523 13.7779 3.56581C14.0571 3.75635 14.1554 4.11331 14.0299 4.41347L13.9615 4.53847L7.71151 13.7045C7.59411 13.8767 7.4063 13.9877 7.19881 14.0072C6.99136 14.0267 6.78564 13.9533 6.63826 13.806L2.88826 10.056L2.79842 9.9457C2.6192 9.67407 2.64927 9.30496 2.88826 9.06581C3.12738 8.82669 3.49647 8.79676 3.76815 8.97597L3.8785 9.06581L7.03084 12.2182L12.8053 3.74941L12.8961 3.64101Z'/%3E%3C/svg%3E");
+
+  /* Legacy aliases; not part of the current agent contract. */
+  --viz-bg: transparent;
+  --viz-panel: var(--card);
+  --viz-border: var(--border);
+  --viz-text: var(--foreground);
+  --viz-muted: var(--muted-foreground);
+  --viz-accent: var(--primary);
+  --viz-accent-text: var(--primary-foreground);
+  --viz-accent-bg: var(--accent);
+  --viz-font-size: var(--font-size-base);
+  --viz-warning: var(--destructive);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* Keep the floating Page header's clearance inside the scrolling document. */
+html[data-visualize-page-header] {
+  padding-block-start: var(--page-header-clearance);
+  scroll-padding-block-start: var(--page-header-clearance);
+}
+
+html[data-visualize-page-inline-inset] > body {
+  padding-inline: var(--page-content-inline-inset);
+}
+
+html > body {
+  /* Preserve MCP aliases for older inline renderers without creating :root cycles. */
+  --color-background-primary: var(
+    --background,
+    light-dark(rgb(255 255 255), rgb(24 24 24))
+  );
+  --color-text-primary: var(
+    --foreground,
+    light-dark(rgb(26 28 31), rgb(255 255 255))
+  );
+  --color-border-secondary: var(
+    --border,
+    light-dark(rgb(26 28 31 / 8%), rgb(255 255 255 / 8.2%))
+  );
+
+  margin: 0;
+  padding: var(--visualize-paint-gutter, 0px);
+  color: var(--foreground);
+  background: transparent !important;
+  font-family: var(--font-sans) !important;
+  -webkit-font-smoothing: antialiased;
+  font-size: var(--font-size-base);
+  line-height: calc(var(--font-size-base) * 1.625);
+  font-weight: var(--font-weight-normal);
+}
+
+.cursor-interaction {
+  cursor: var(--cursor-interaction, pointer);
+}
+
+a {
+  color: color-mix(in srgb, var(--viz-accent) 80%, var(--viz-text) 20%);
+  cursor: var(--cursor-interaction, pointer);
+  text-decoration: none;
+  text-underline-offset: 2px;
+  font-weight: inherit;
+}
+
+a:is(:hover, :focus-visible) {
+  text-decoration-line: underline;
+  text-decoration-style: dashed;
+  text-decoration-thickness: 0.5px;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+p {
+  margin-block: 0;
+}
+p,
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+li,
+.table {
+  font-family: var(--font-sans);
+}
+
+h1 {
+  font-size: calc(var(--font-size-base) * 1.5);
+  line-height: 1.3333333333;
+}
+
+h2 {
+  font-size: calc(var(--font-size-base) * 1.25);
+  line-height: 1.4;
+}
+h3 {
+  font-size: calc(var(--font-size-base) * 1.125);
+  line-height: 1.5555555556;
+}
+h4 {
+  font-size: var(--font-size-base);
+  line-height: 1.5;
+}
+h5,
+h6 {
+  font-size: var(--font-size-base);
+  line-height: calc(var(--font-size-base) * 1.625);
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+b,
+strong,
+th {
+  font-weight: 600;
+}
+
+code:not(pre code) {
+  display: inline;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  corner-shape: var(--corner-shape);
+  background: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  overflow-wrap: anywhere;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  word-break: break-word;
+}
+pre,
+pre code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.table-responsive {
+  width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.table {
+  width: 100%;
+  color: var(--foreground);
+  font: inherit;
+  text-align: start;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: calc(var(--font-size-base) * 0.875);
+  line-height: calc(var(--font-size-base) * 1.625);
+  font-family: var(--font-sans);
+}
+
+.table :is(th, td) {
+  padding-block: 10px;
+  padding-inline: 0 24px;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--border);
+  text-align: start;
+  vertical-align: top;
+  border-bottom-color: color-mix(in srgb, var(--foreground) 5%, transparent);
+}
+.table :is(th, td):not(:last-child) {
+  padding-inline-end: calc(var(--font-size-base) * 1.5);
+}
+
+.table-responsive > .table :is(th, td) {
+  overflow-wrap: break-word;
+}
+
+.table :is(th, td):last-child {
+  padding-inline-end: 0;
+}
+
+.table :is(caption, thead th) {
+  font-weight: 600;
+}
+
+.table thead :is(th, td) {
+  border-bottom-color: var(--border-strong, var(--input));
+  padding-block: calc(var(--font-size-base) / 2);
+  line-height: var(--font-size-base);
+}
+
+.table tbody tr:last-child :is(th, td) {
+  border-bottom: 0;
+}
+.table tbody :is(th, td) {
+  padding-block: calc(var(--font-size-base) * 0.625);
+}
+
+.table.table-sm :is(th, td) {
+  padding-block: 8px;
+}
+
+.table.table-sm :is(th, td):not(:last-child) {
+  padding-inline-end: 16px;
+}
+
+.table :is(.text-end, [align="right"]) {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.table :is(.text-center, [align="center"]) {
+  text-align: center;
+}
+
+.table .text-nowrap {
+  white-space: nowrap;
+}
+
+#widget {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  padding: 0;
+  background: transparent !important;
+}
+
+.card {
+  min-width: 0;
+  padding: 12px;
+  overflow: hidden;
+  overflow-wrap: break-word;
+  border-radius: var(--radius-2xl);
+  corner-shape: var(--corner-shape);
+  color: var(--card-foreground);
+  background: var(--card);
+}
+
+.widget {
+  min-width: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-lg);
+  corner-shape: var(--corner-shape);
+  box-shadow: 0 0 0 0.5px var(--border-strong, var(--border));
+  color: var(--foreground);
+  background: var(--background);
+}
+
+#widget > :not(.card, .widget, .progress) {
+  width: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+[data-codex-dashboard-annotation-hover],
+[data-codex-dashboard-annotation-hover] * {
+  cursor: var(--codex-dashboard-review-cursor, crosshair) !important;
+}
+
+@supports not (top: anchor(top)) {
+  [data-codex-dashboard-annotation-hover] {
+    outline: 2px dashed var(--blue) !important;
+    outline-offset: -2px;
+  }
+}
+
+[data-codex-dashboard-review-overlay]:popover-open,
+[data-codex-dashboard-note-marker] {
+  all: initial;
+}
+
+[data-dashboard-inspection="available"]:not(:focus-visible) {
+  outline: none;
+}
+
+[data-dashboard-inspection="current"],
+[data-codex-dashboard-review-overlay]:popover-open {
+  outline: 2px solid var(--blue);
+  outline-offset: min(
+    3px,
+    calc(var(--dashboard-gap, 16px) / 4),
+    calc(var(--visualize-paint-gutter, 5px) - 2px)
+  );
+}
+
+[data-codex-dashboard-review-overlay]:popover-open {
+  position: fixed;
+  position-anchor: auto;
+  left: anchor(left);
+  top: anchor(top);
+  width: anchor-size(width);
+  height: anchor-size(height);
+  position-visibility: anchors-visible;
+  pointer-events: none;
+  /* Annotation targets range from individual table cells to whole blocks. */
+  border-radius: min(var(--radius-2xl), 20%);
+  outline-style: dashed;
+}
+
+[data-codex-dashboard-note-marker] {
+  position: absolute;
+  left: 100%;
+  top: 0;
+  transform: translate(-50%, -50%);
+  width: 26px;
+  height: 26px;
+  border-radius: 50% 50% 50% 3px;
+  background: var(--color-background-info-solid, var(--blue));
+  box-shadow:
+    0 0 0 1px white,
+    0 4px 8px -2px rgb(0 0 0 / 16%);
+}
+
+[data-codex-dashboard-note-marker]:enabled {
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+[data-codex-dashboard-note-marker]:enabled:is(:hover, :focus-visible) {
+  scale: 1.08;
+  transform-origin: bottom left;
+}
+
+[data-dashboard-direct-editing]
+  > :is(experimental-dash-block, dash-block)::part(header) {
+  touch-action: auto;
+  user-select: auto;
+}
+
+.tooltip {
+  position: fixed;
+  z-index: 50;
+  top: 0;
+  left: 0;
+  width: max-content;
+  max-width: min(
+    20rem,
+    var(--tooltip-available-width, calc(100vw - 10px)),
+    calc(100vw - 10px)
+  );
+  max-height: min(
+    var(--tooltip-available-height, calc(100vh - 10px)),
+    calc(100vh - 10px)
+  );
+  border: 1px solid var(--border);
+  corner-shape: var(--corner-shape);
+  overflow-wrap: break-word;
+  white-space: normal;
+  pointer-events: none;
+  user-select: none;
+  font-family: var(--font-sans);
+  padding: 5px 12px;
+  border-color: color-mix(
+    in oklab,
+    light-dark(var(--primary-foreground), var(--foreground)) 5%,
+    transparent
+  );
+  border-radius: var(--radius-2xl);
+  color: light-dark(var(--primary-foreground), var(--foreground));
+  background: light-dark(var(--foreground), var(--popover));
+  box-shadow: 0 8px 18px rgb(15 23 42 / 20%);
+  letter-spacing: -0.15px;
+  font-size: calc(var(--font-size-base) * 14 / 16);
+  font-size: round(nearest, calc(var(--font-size-base) * 14 / 16), 1px);
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+}
+
+.viz-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(max(180px, 24%), 1fr));
+  gap: 10px;
+}
+
+.viz-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.viz-stat-value {
+  font-size: var(--font-size-h2);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.25;
+}
+
+.viz-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+hr {
+  width: 100%;
+  height: 1px;
+  margin-block: 6px;
+  border: 0;
+  background: var(--border);
+}
+
+.nav {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+}
+
+.progress {
+  display: flex;
+  height: 8px;
+  margin-block: calc((var(--line-height-normal, 1.5em) - 8px) / 2);
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--muted);
+}
+
+.progress-bar:only-child {
+  border-radius: var(--radius-full);
+}
+
+.progress-bar {
+  height: 100%;
+  flex-shrink: 0;
+  border: 0;
+  background: var(--viz-series-1);
+}
+
+.viz-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  color: color-mix(in srgb, var(--foreground) 40%, var(--muted-foreground));
+  background: color-mix(in srgb, var(--foreground) 5%, transparent);
+  font-family: var(--font-sans);
+  font-size: calc(var(--font-size-base) * 14 / 16);
+  font-size: round(nearest, calc(var(--font-size-base) * 14 / 16), 1px);
+  font-weight: var(--font-weight-normal);
+  line-height: 1;
+}
+
+small,
+.text-small {
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+}
+
+.text-muted {
+  color: var(--muted-foreground);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.viz-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.viz-controls > .form-label {
+  display: grid;
+  min-width: min(100%, 260px);
+  flex: 1 1 280px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px 12px;
+  margin-bottom: 0;
+}
+
+.viz-controls > .form-label > :is(.form-control, .form-range, .form-select) {
+  grid-column: 1 / -1;
+}
+
+.btn,
+.nav-link,
+.form-check-input,
+.form-control,
+.form-range,
+.form-select {
+  font: inherit;
+}
+
+/* Match inline alignment without overriding a containing flex or grid layout. */
+.btn,
+.nav-link,
+.form-control,
+.form-select,
+.form-range,
+.form-check {
+  vertical-align: middle;
+}
+
+.btn,
+.nav-link {
+  --btn-size: calc(12px + 2 * var(--control-spacing, 12px));
+  appearance: button;
+  display: inline-flex;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0 8px;
+  -webkit-app-region: no-drag;
+  border: 1px solid var(--input);
+  corner-shape: var(--corner-shape);
+  cursor: var(--cursor-interaction, pointer);
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  user-select: none;
+  -webkit-font-smoothing: inherit;
+  font-family: var(--font-sans);
+  height: fit-content;
+  min-height: var(--btn-size);
+  padding-inline: var(--control-spacing, 12px);
+  border-color: transparent;
+  border-radius: var(--radius-full);
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--foreground) 5%, transparent);
+  font-size: calc(var(--font-size-base) * 14 / 16);
+  font-size: round(nearest, calc(var(--font-size-base) * 14 / 16), 1px);
+  font-weight: var(--font-weight-normal);
+  line-height: 18px;
+}
+
+.btn {
+  border-color: var(--border);
+  color: var(--secondary-foreground);
+  background: var(--secondary);
+}
+
+/* Codex Button size="compact"; appearance stays with the button variant. */
+.btn-sm {
+  --btn-size: 24px;
+  padding-inline: 8px;
+  font-size: calc(var(--font-size-base) * 12 / 16);
+  font-size: round(nearest, calc(var(--font-size-base) * 12 / 16), 1px);
+  line-height: 16px;
+}
+
+.btn:is(.btn-block, .viz-tile) {
+  inline-size: 100%;
+}
+
+.btn.viz-tile {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+a.btn {
+  cursor: var(--cursor-interaction, pointer);
+  text-decoration: none;
+}
+
+.btn:not(:disabled):hover {
+  background: light-dark(
+    color-mix(in srgb, var(--foreground) 5.5%, transparent),
+    color-mix(in srgb, var(--foreground) 8%, transparent)
+  );
+}
+
+.nav-link:not(:disabled):not([aria-disabled="true"]):hover {
+  background: color-mix(in srgb, var(--foreground) 10%, transparent);
+}
+
+.btn-primary {
+  border-color: var(--border);
+  color: var(--primary-foreground);
+  background: var(--foreground);
+  background-clip: border-box;
+}
+
+.btn-primary .text-muted {
+  color: color-mix(in srgb, var(--primary-foreground) 50%, transparent);
+}
+
+.btn-primary:not(:disabled):hover {
+  background: color-mix(in srgb, var(--foreground) 80%, transparent);
+  background-clip: border-box;
+}
+
+.btn-ghost {
+  border-color: transparent;
+  color: var(--muted-foreground);
+  background: transparent;
+}
+
+.btn-ghost:not(:disabled):hover {
+  color: var(--muted-foreground);
+  background: light-dark(
+    color-mix(in srgb, var(--foreground) 5.5%, transparent),
+    color-mix(in srgb, var(--foreground) 8%, transparent)
+  );
+}
+
+.nav-pills .nav-link {
+  min-width: 0;
+  border-color: transparent;
+  color: var(--muted-foreground);
+  background: transparent;
+}
+
+.nav-justified .nav-link {
+  flex: 1 1 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.nav-pills .nav-link.active {
+  color: var(--foreground);
+  background: var(--muted);
+}
+
+/* Shared preview chrome; product styles stay inside each variant. */
+.viz-dotted-background {
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--foreground) 14%, transparent) 0.8px,
+    transparent 0.8px
+  );
+  background-position: center;
+  background-size: 16px 16px;
+}
+
+.viz-carousel {
+  position: relative;
+  min-width: 0;
+}
+
+.viz-carousel:has(> .viz-carousel-controls) {
+  min-height: calc(60px + var(--viz-carousel-picker-height, 0px));
+  padding-bottom: 60px;
+}
+
+.viz-carousel > [data-variant][hidden] {
+  display: none !important;
+}
+
+.viz-carousel > [data-variant] {
+  isolation: isolate;
+}
+
+.viz-carousel-controls {
+  --viz-carousel-hover: light-dark(
+    color-mix(in srgb, var(--foreground) 5.4%, transparent),
+    color-mix(in srgb, var(--foreground) 7.8%, transparent)
+  );
+  position: absolute;
+  z-index: 2;
+  bottom: 8px;
+  left: 50%;
+  display: flex;
+  width: max-content;
+  /* Leave room for the host's design-controls launcher at the trailing edge. */
+  max-width: calc(100% - 96px);
+  align-items: center;
+  gap: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  color: var(--foreground);
+  background: var(--background);
+  font-family: var(--font-sans);
+  /* Match the settings dropdown chrome independently of the content font size. */
+  font-size: 13px;
+  font-weight: var(--font-weight-normal);
+  line-height: 18px;
+  transform: translateX(-50%);
+  user-select: none;
+}
+
+/* Keep authored mockup button styles out of the shared carousel chrome. */
+.viz-carousel-controls button,
+.viz-carousel-picker > summary {
+  display: flex !important;
+  height: auto !important;
+  min-height: 30px;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 4px;
+  padding: 0 6px !important;
+  -webkit-app-region: no-drag;
+  border: 0 !important;
+  border-radius: 14px !important;
+  color: inherit !important;
+  background: transparent !important;
+  font: inherit !important;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.viz-carousel-controls > button,
+.viz-carousel-picker > summary {
+  position: relative;
+  isolation: isolate;
+}
+
+.viz-carousel-controls > button {
+  --icon-size: 16px;
+  width: 30px !important;
+  padding: 0 !important;
+}
+
+.viz-carousel-picker > summary {
+  padding-inline: 12px !important;
+}
+
+.viz-carousel-controls .viz-carousel-caret {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  margin: 0;
+  color: inherit;
+  transform: rotate(180deg);
+}
+
+.viz-carousel-controls > button > svg,
+.viz-carousel-controls .viz-carousel-caret,
+.viz-carousel-count {
+  opacity: 0.5;
+}
+
+.viz-carousel-controls > button::before,
+.viz-carousel-picker > summary::before {
+  position: absolute;
+  z-index: -1;
+  inset: 3px;
+  border-radius: 12px;
+  content: "";
+  pointer-events: none;
+}
+
+.viz-carousel-controls > button:hover::before,
+.viz-carousel-picker > summary:hover::before {
+  background: var(--viz-carousel-hover);
+}
+
+.viz-carousel-controls > button,
+.viz-carousel-controls [data-lucide],
+.viz-carousel-controls .lucide {
+  flex-shrink: 0;
+}
+
+.viz-carousel-picker {
+  min-width: 0;
+}
+
+.viz-carousel-picker > summary {
+  min-width: 0;
+  list-style: none;
+}
+
+.viz-carousel-picker > summary::-webkit-details-marker {
+  display: none;
+}
+
+.viz-carousel-count {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.viz-carousel-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.viz-carousel-options {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 4px);
+  left: 0;
+  display: flex;
+  max-height: 240px;
+  flex-direction: column;
+  gap: 2px;
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--background);
+  box-shadow: 0 4px 12px light-dark(rgb(0 0 0 / 6%), rgb(0 0 0 / 25%));
+}
+
+.viz-carousel-options > button {
+  border-radius: max(0px, calc(var(--radius-lg) - 5px)) !important;
+  width: 100% !important;
+  min-height: 28px;
+  justify-content: flex-start !important;
+  padding: 4px 8px !important;
+  font-size: var(--font-size-small) !important;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.viz-carousel-options > [aria-current="true"],
+.viz-carousel-options > button:hover {
+  background: var(--viz-carousel-hover) !important;
+}
+
+.btn:disabled,
+.nav-link:disabled,
+.nav-link[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+[data-lucide] {
+  stroke-width: 1.6;
+}
+
+.form-label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--foreground);
+}
+
+.form-control {
+  display: block;
+  width: 100%;
+  padding: 0 8px;
+  outline: none;
+  border: 1px solid var(--input);
+  corner-shape: var(--corner-shape);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  height: calc(12px + 2 * var(--control-spacing, 12px));
+  min-height: calc(12px + 2 * var(--control-spacing, 12px));
+  padding-inline: calc(4px + var(--control-spacing, 12px) / 2);
+  border-color: var(--input);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--popover) 96%, transparent);
+  font-size: calc(var(--font-size-base) * 14 / 16);
+  font-size: round(nearest, calc(var(--font-size-base) * 14 / 16), 1px);
+  font-weight: var(--font-weight-normal);
+  line-height: 1.4285714286;
+}
+.form-control:is(
+  [type="file"],
+  [type="date"],
+  [type="datetime-local"],
+  [type="month"],
+  [type="week"],
+  [type="color"]
+) {
+  height: calc(12px + 2 * var(--control-spacing, 12px));
+  min-height: calc(12px + 2 * var(--control-spacing, 12px));
+  line-height: 18px;
+}
+.form-control:is(
+  [type="date"],
+  [type="datetime-local"],
+  [type="month"],
+  [type="week"]
+) {
+  padding-inline: var(--control-spacing, 12px);
+}
+
+.form-control::placeholder {
+  color: var(--muted-foreground);
+}
+
+.form-control[type="file"] {
+  overflow: hidden;
+  cursor: var(--cursor-interaction, pointer);
+  padding: 0;
+}
+
+.form-control[type="file"]::file-selector-button {
+  padding: 0 8px;
+  border: 0;
+  border-right: 1px solid var(--input);
+  color: var(--secondary-foreground);
+  background: var(--secondary);
+  cursor: inherit;
+  font: inherit;
+  min-height: calc(10px + 2 * var(--control-spacing, 12px));
+  padding-inline: var(--control-spacing, 12px);
+  margin-inline-end: var(--control-spacing, 12px);
+}
+
+.form-control[type="file"]:not(:disabled):hover::file-selector-button {
+  background: color-mix(in srgb, var(--foreground) 6%, var(--secondary));
+}
+
+.form-control-color[type="color"] {
+  width: 40px;
+  height: calc(12px + 2 * var(--control-spacing, 12px));
+  padding: 3px;
+  cursor: var(--cursor-interaction, pointer);
+}
+
+.form-control-color[type="color"]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.form-control-color[type="color"]::-webkit-color-swatch {
+  border: 0;
+  border-radius: calc(var(--radius-lg) - 4px);
+  corner-shape: var(--corner-shape);
+}
+
+textarea.form-control {
+  height: auto;
+  resize: vertical;
+  min-height: 96px;
+  padding: 8px 10px;
+}
+
+.form-control:focus-visible {
+  border-color: var(--ring);
+  box-shadow: none;
+}
+.form-control:disabled {
+  color: var(--muted-foreground);
+  background: color-mix(in srgb, var(--foreground) 5%, transparent);
+  opacity: 1;
+}
+.form-control[aria-invalid="true"] {
+  border-color: var(--red);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--red) 20%, transparent);
+}
+
+.form-control:disabled,
+.form-select:disabled {
+  cursor: not-allowed;
+}
+
+.form-select {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: fit-content;
+  min-height: calc(12px + 2 * var(--control-spacing, 12px));
+  margin: 0;
+  /* The secondary icon role is 14px at compact density and 16px at web density. */
+  --icon-size: calc(10px + var(--control-spacing, 12px) / 2);
+  /* Settings dropdowns retain a 12px inset and a 4px text-to-chevron gap. */
+  padding: 0 calc(16px + var(--icon-size)) 0 12px;
+  outline: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  corner-shape: var(--corner-shape);
+  color: var(--foreground);
+  background-color: var(--secondary);
+  background-image:
+    linear-gradient(
+      45deg,
+      transparent calc(50% - 0.6px),
+      var(--muted-foreground) calc(50% - 0.6px) calc(50% + 0.6px),
+      transparent calc(50% + 0.6px)
+    ),
+    linear-gradient(
+      135deg,
+      transparent calc(50% - 0.6px),
+      var(--muted-foreground) calc(50% - 0.6px) calc(50% + 0.6px),
+      transparent calc(50% + 0.6px)
+    );
+  background-position:
+    calc(100% - 12px - var(--icon-size) / 2) 50%,
+    calc(100% - 12px - var(--icon-size) * 0.18) 50%;
+  background-repeat: no-repeat;
+  background-size: calc(var(--icon-size) * 0.32) calc(var(--icon-size) * 0.32);
+  cursor: var(--cursor-interaction, default);
+  font-size: calc(var(--font-size-base) * 14 / 16);
+  font-size: round(nearest, calc(var(--font-size-base) * 14 / 16), 1px);
+  font-weight: var(--font-weight-normal);
+  line-height: 18px;
+}
+
+.form-select :is(option, optgroup) {
+  color: var(--popover-foreground);
+  background-color: var(--popover);
+}
+
+.form-select :is(option, optgroup):disabled {
+  color: var(--muted-foreground);
+}
+
+.form-select:not(:disabled):hover {
+  background-color: light-dark(
+    color-mix(in srgb, var(--foreground) 5.5%, transparent),
+    color-mix(in srgb, var(--foreground) 8%, transparent)
+  );
+}
+
+.form-select:focus-visible {
+  box-shadow: 0 0 0 2px var(--ring);
+}
+.form-select:disabled {
+  opacity: 0.4;
+}
+
+.form-check {
+  display: flex;
+  min-height: calc(12px + 2 * var(--control-spacing, 12px));
+  align-items: center;
+  gap: 6px;
+}
+
+.form-check-input {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  margin: 0;
+  border: 1px solid var(--input);
+  color: var(--primary-foreground);
+  background-color: transparent;
+  cursor: var(--cursor-interaction, default);
+  transition:
+    background-color 150ms,
+    border-color 150ms,
+    box-shadow 150ms;
+}
+
+.form-check:not(.form-switch) .form-check-input[type="checkbox"] {
+  corner-shape: round;
+  box-shadow: var(--shadow-sm);
+  position: relative;
+  width: calc(10px + var(--control-spacing, 12px) / 2);
+  height: calc(10px + var(--control-spacing, 12px) / 2);
+  border-color: var(--border-strong, var(--input));
+  border-radius: calc(var(--radius-sm) / 2);
+  background-color: transparent;
+  color: var(--foreground);
+}
+
+.form-check:not(.form-switch)
+  .form-check-input:not(:disabled):not(:checked):hover {
+  background-color: var(--card);
+}
+
+.form-check:not(.form-switch)
+  .form-check-input[type="checkbox"]:is(:checked, :indeterminate) {
+  border-color: var(--border-strong, var(--input));
+  background-color: color-mix(in srgb, var(--popover) 96%, transparent);
+}
+
+.form-check:not(.form-switch)
+  .form-check-input[type="checkbox"]:checked::before {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--primary-foreground);
+  content: "";
+  mask: var(--checkmark-image) center / 12px 12px no-repeat;
+  background-color: var(--foreground);
+}
+.form-check:not(.form-switch)
+  .form-check-input[type="checkbox"]:indeterminate::before {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 65%;
+  height: 6.65%;
+  margin: auto;
+  border-radius: var(--radius-full);
+  background: var(--foreground);
+  mask: none;
+  content: "";
+}
+
+.form-check-input[type="radio"] {
+  border-radius: var(--radius-full);
+  width: 16px;
+  height: 16px;
+  border: 0;
+  box-shadow: inset 0 0 0 1px var(--input);
+}
+
+.form-check-input[type="radio"]:checked {
+  border: 0;
+  background: radial-gradient(
+    circle,
+    var(--primary-foreground) 0 3px,
+    var(--foreground) 3px
+  );
+  box-shadow: none;
+}
+
+.form-check:not(.form-switch) .form-check-input:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.form-check:not(.form-switch) .form-check-input[type="checkbox"]:focus-visible {
+  border-color: var(--ring);
+  outline: none;
+  box-shadow: 0 0 0 2px var(--ring);
+}
+
+.form-check:not(.form-switch) .form-check-input:disabled {
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.form-check:not(.form-switch) .form-check-input:disabled + .form-check-label {
+  cursor: not-allowed;
+}
+.form-check:not(.form-switch) .form-check-input[type="radio"]:disabled,
+.form-check:not(.form-switch)
+  .form-check-input[type="radio"]:disabled
+  + .form-check-label {
+  opacity: 0.5;
+}
+
+.form-switch .form-check-input:disabled,
+.form-switch .form-check-input:disabled + .form-check-label {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.form-check-label {
+  color: var(--foreground);
+  cursor: var(--cursor-interaction, default);
+}
+
+.form-switch .form-check-input {
+  position: relative;
+  width: 32px;
+  height: 20px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--muted);
+  box-shadow: none;
+  transition: background-color 200ms cubic-bezier(0, 0, 0.2, 1);
+}
+
+.form-switch .form-check-input::before {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border: 1px solid light-dark(var(--primary-foreground), var(--foreground));
+  border-radius: var(--radius-full);
+  box-shadow: var(--shadow-sm);
+  content: "";
+  transform: translate(2px, -50%);
+  transition: transform 200ms cubic-bezier(0, 0, 0.2, 1);
+  border-color: #fff;
+  background: #fff;
+}
+
+.form-switch .form-check-input:checked {
+  background: var(--blue);
+}
+
+.form-switch .form-check-input:checked::before {
+  transform: translate(14px, -50%);
+}
+
+.form-switch .form-check-input:focus-visible {
+  box-shadow: 0 0 0 2px var(--ring);
+  outline: none;
+}
+
+.form-range {
+  appearance: none;
+  display: block;
+  width: 100%;
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  accent-color: var(--primary);
+  height: calc(12px + 2 * var(--control-spacing, 12px));
+  min-height: calc(12px + 2 * var(--control-spacing, 12px));
+  outline: none;
+  border-radius: var(--radius-full);
+  color: var(--foreground);
+  background: transparent;
+}
+
+.form-range::-webkit-slider-runnable-track {
+  background: var(--form-range-track, var(--border));
+  height: 2px;
+  border-radius: var(--radius-full);
+}
+
+.form-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  margin-top: -9px;
+  border-color: transparent;
+  background: currentColor;
+  box-shadow: var(--shadow-sm);
+}
+
+/* Outline the native track and thumb, preserving the larger input hit area. */
+.form-range:focus-visible::-webkit-slider-runnable-track {
+  outline: 2px auto Highlight;
+  outline-color: -webkit-focus-ring-color;
+}
+
+.form-range::-moz-range-track {
+  background: var(--form-range-track, var(--border));
+  height: 2px;
+  border-radius: var(--radius-full);
+}
+
+.form-range::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  border-color: transparent;
+  background: currentColor;
+  box-shadow: var(--shadow-sm);
+}
+
+.form-range:focus-visible::-moz-range-thumb {
+  outline: 2px solid Highlight;
+  outline-offset: 2px;
+}
+
+.form-range:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.btn:not(.btn-primary, .viz-tile):is(
+  [aria-pressed="true"],
+  [aria-selected="true"],
+  .is-selected
+) {
+  border-color: transparent;
+  color: var(--primary-foreground);
+  background: var(--blue);
+}
+
+.btn.viz-tile:is([aria-pressed="true"], [aria-selected="true"], .is-selected) {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.btn:focus-visible,
+.nav-link:focus-visible {
+  outline-offset: 2px;
+  outline: none;
+  box-shadow: 0 0 0 2px var(--ring);
+}
+
+.viz-carousel-controls :is(button, summary):focus-visible {
+  outline: 2px solid var(--ring) !important;
+  outline-offset: 2px !important;
+}
+
+/* Web recipes are the default, including on renderers without inline style queries. */
+@supports (border-radius: if(style(--corner-shape: round): 1px; else: 2px)) {
+  /* Match the host's proportional text-sm scale at every text preference. */
+  .tooltip,
+  .viz-badge,
+  .btn,
+  .nav-link,
+  .form-control,
+  .form-select {
+    font-size: if(
+      style(--corner-shape: round): round(
+          nearest,
+          calc(var(--font-size-base) * 14 / 16),
+          1px
+        );
+        else: round(nearest, calc(var(--font-size-base) * 13 / 14), 1px)
+    );
+  }
+
+  .btn-sm {
+    font-size: if(
+      style(--corner-shape: round): round(
+          nearest,
+          calc(var(--font-size-base) * 12 / 16),
+          1px
+        );
+        else: round(nearest, calc(var(--font-size-base) * 12 / 14), 1px)
+    );
+  }
+
+  .btn,
+  .nav-link,
+  .form-select {
+    border-radius: if(
+      style(--corner-shape: round): var(--radius-full); else: var(--radius-lg)
+    );
+  }
+
+  .form-check:not(.form-switch) .form-check-input[type="checkbox"] {
+    border-radius: if(
+      style(--corner-shape: round): calc(var(--radius-sm) / 2);
+        else: calc(var(--radius-lg) * 0.4)
+    );
+  }
+
+  .tooltip {
+    font-weight: if(
+      style(--corner-shape: round): 600; else: var(--font-weight-normal)
+    );
+  }
+}
+
+@media (pointer: coarse) {
+  .viz-carousel:has(> .viz-carousel-controls) {
+    min-height: calc(76px + var(--viz-carousel-picker-height, 0px));
+    padding-bottom: 76px;
+  }
+
+  .btn,
+  .nav-link,
+  .viz-carousel-controls button,
+  .viz-carousel-picker > summary,
+  .form-control,
+  .form-select {
+    --btn-size: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* Keep small-screen WebKit from zooming when a text field receives focus. */
+  .form-control,
+  .form-select {
+    font-size: max(16px, calc(var(--font-size-base) * 14 / 16));
+    font-size: max(
+      16px,
+      round(nearest, calc(var(--font-size-base) * 14 / 16), 1px)
+    );
+  }
+  .form-control:is(
+    [type="file"],
+    [type="date"],
+    [type="datetime-local"],
+    [type="month"],
+    [type="week"],
+    [type="time"],
+    [type="color"]
+  ) {
+    height: 44px;
+    min-height: 44px;
+    font-size: max(16px, calc(var(--font-size-base) * 14 / 16));
+    font-size: max(
+      16px,
+      round(nearest, calc(var(--font-size-base) * 14 / 16), 1px)
+    );
+  }
+
+  .form-control[type="file"]::file-selector-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .form-control-color[type="color"] {
+    width: 44px;
+    height: 44px;
+  }
+
+  .form-control:is(
+    [type="date"],
+    [type="datetime-local"],
+    [type="month"],
+    [type="time"],
+    [type="week"]
+  ) {
+    min-width: 0;
+    max-width: 100%;
+    padding-block: 8px;
+  }
+
+  .form-check {
+    min-height: 44px;
+    padding-inline: 15px;
+  }
+
+  .form-check-input {
+    position: relative;
+  }
+
+  .form-check-input::after {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 44px;
+    height: 44px;
+    content: "";
+    transform: translate(-50%, -50%);
+  }
+
+  .form-check-label {
+    display: inline-flex;
+    min-width: 44px;
+    min-height: 44px;
+    align-items: center;
+  }
+
+  .form-range {
+    height: 44px;
+    touch-action: pan-y;
+  }
+}
+
+svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+#widget > svg {
+  width: 100%;
+}
+
+/* Model-authored chart rules can otherwise stretch icons after these styles load. */
+svg.lucide {
+  display: block;
+  width: var(--icon-size) !important;
+  height: var(--icon-size) !important;
+  flex: none;
+  margin: 0 !important;
+  stroke-width: 1.6;
+}
+
+.text-warning,
+.text-destructive {
+  color: var(--destructive);
+}
+
+html:where([data-visualize-live]) > body {
+  line-height: var(--font-line-height-base);
+}
+
+:where(html[data-visualize-live]) table,
+:where(html[data-visualize-live]) .table {
+  font: inherit;
+}
+
+:where(html[data-visualize-live]) small,
+:where(html[data-visualize-live]) .text-small {
+  font-size: inherit;
+  line-height: inherit;
+}
+
+:where(html[data-visualize-live]) .table thead :is(th, td) {
+  line-height: inherit;
+}
+
+html>body{padding:0}</style>
+<style>body{box-sizing:border-box;max-width:72rem;margin-inline:auto;padding:clamp(1rem,3vw,2rem)}[hidden]{display:none!important}</style>
+</head>
+<body>
+
+
+<section id="arg-map" aria-labelledby="arg-map-title">
+  <header class="arg-header">
+    <h2 id="arg-map-title">Air.io engineering map</h2>
+    <p class="arg-meta text-small text-muted"><a href="https://github.com/williams-mark/air-route-game">williams-mark/air-route-game</a> <span aria-hidden="true">·</span> <a href="https://github.com/williams-mark/air-route-game/commit/b4caab683671a6d4ba57a34634cae855a5fef757"><code>main @ b4caab6</code></a> <span aria-hidden="true">·</span> Dec 14, 2026</p>
+    <p>Base new work on <code>main</code>. Use an existing branch when the task explicitly targets its review or prototype.</p>
+  </header>
+
+  <div class="nav nav-pills" role="tablist" aria-label="Repository map">
+    <button class="nav-link active" id="arg-arch-tab" role="tab" aria-controls="arg-arch" aria-selected="true" type="button">Architecture</button>
+    <button class="nav-link" id="arg-work-tab" role="tab" aria-controls="arg-work" aria-selected="false" type="button">Where to work</button>
+    <button class="nav-link" id="arg-build-tab" role="tab" aria-controls="arg-build" aria-selected="false" type="button">Builds</button>
+    <button class="nav-link" id="arg-branches-tab" role="tab" aria-controls="arg-branches" aria-selected="false" type="button">Branches</button>
+  </div>
+
+  <section id="arg-arch" role="tabpanel" aria-labelledby="arg-arch-tab">
+    <p class="arg-deps text-small"><code>app → sim → data → contracts</code> <span class="text-muted">·</span> <code>app → data + contracts</code> <span class="text-muted">·</span> <code>sim → contracts</code> <span class="text-muted">·</span> <code>desktop loads app/dist</code></p>
+    <ul class="arg-tree" aria-label="Workspace package tree">
+      <li><details open><summary><code>@arg/app</code><span>React renderer and in-process game driver</span></summary>
+        <div class="arg-detail">
+          <ul class="arg-leaves">
+            <li><b>Startup and shell</b><p><code>main.tsx → App.tsx → Shell.tsx</code>. The shell mounts the map, view panels, keyboard handling, notifications, saves, tutorial and deals. <code>shell/views.ts</code> registers navigation. Zustand in <code>store.ts</code> owns UI state and preferences. <a data-src="packages/app/src/main.tsx#L27">Entry</a> · <a data-src="packages/app/src/Shell.tsx#L101">Shell</a> · <a data-src="packages/app/src/shell/views.ts#L5">View registry</a> · <a data-src="packages/app/src/store.ts#L100">UI store</a></p></li>
+            <li><b>Clock and command adapter</b><p><code>sim/useSim.ts</code> exposes the singleton bridge and React subscriptions. <code>create.ts</code> selects <code>RealSimBridge</code> by default or a fixture driver with <code>?mock=1</code>. The real bridge advances game time in the renderer, calls the engine and emits snapshots. <a data-src="packages/app/src/sim/useSim.ts#L7">Subscriptions</a> · <a data-src="packages/app/src/sim/create.ts#L11">Bridge selection</a> · <a data-src="packages/app/src/sim/realBridge.ts#L217">Driver</a></p></li>
+            <li><b>View and feature modules</b><p><code>views/</code> contains screen composition. <code>routes/</code> owns route creation, inspection and previews. <code>map/</code> builds the MapLibre globe and deck.gl layers. Other feature folders include fleet, cabin, deals, notifications and tutorials. The Planner page is disabled by <code>PLANNER_ENABLED</code>. <a data-src="packages/app/src/views/">Views</a> · <a data-src="packages/app/src/routes/">Routes</a> · <a data-src="packages/app/src/map/AirMap.tsx#L70">Globe</a> · <a data-src="packages/app/src/shell/views.ts#L5">Planner flag</a></p></li>
+            <li><b>Saves and platform services</b><p><code>save/</code> handles slot and import/export workflows. <code>platform/</code> picks the web or Electron adapter. Web slots use IndexedDB with a memory fallback when IndexedDB is unavailable. Fullscreen, quit capability and Steam achievements also cross this interface. <a data-src="packages/app/src/save/saves.ts#L26">Save workflow</a> · <a data-src="packages/app/src/platform/index.ts#L6">Platform interface</a> · <a data-src="packages/app/src/platform/web.ts#L5">Web adapter</a></p></li>
+          </ul>
+        </div>
+      </details></li>
+      <li><details><summary><code>@arg/sim</code><span>Seeded simulation, gameplay rules and save schema</span></summary>
+        <div class="arg-detail">
+          <ul class="arg-leaves">
+            <li><b>State and mutation</b><p><code>state.ts</code> defines <code>SimState</code>. <code>index.ts</code> exports <code>newSim</code> and the daily <code>stepDay</code> loop. <code>commands.ts</code> validates and applies player actions. Keep gameplay math deterministic and platform-independent. <a data-src="packages/sim/src/state.ts">State</a> · <a data-src="packages/sim/src/index.ts#L99">Factory and daily step</a> · <a data-src="packages/sim/src/commands.ts">Commands</a></p></li>
+            <li><b>Network economics</b><p><code>route/liveModel.ts</code> feeds the daily route simulation and live projections. <code>route/</code> owns policy, connectivity, loads and congestion. <code>demand/</code> owns market size, fares, itinerary choice and metro effects. <a data-src="packages/sim/src/index.ts#L252">Daily caller</a> · <a data-src="packages/sim/src/route/liveModel.ts">Live route model</a> · <a data-src="packages/sim/src/demand/">Demand</a></p></li>
+            <li><b>Fleet, finance and competition</b><p><code>fleet/</code> handles availability, basing, scheduling, maintenance and disposal. <code>finance/</code> owns ledger, fuel, credit and valuation. <code>rivals/</code> runs competitors, <code>deals/</code> handles takeovers and <code>offers/</code> handles aircraft offers. <a data-src="packages/sim/src/fleet/">Fleet</a> · <a data-src="packages/sim/src/finance/">Finance</a> · <a data-src="packages/sim/src/rivals/">Rivals</a> · <a data-src="packages/sim/src/deals/">Deals</a> · <a data-src="packages/sim/src/offers/">Offers</a></p></li>
+            <li><b>Daily order</b><p>Deliveries and checks → schedule and evaluate routes → utilization and costs → finance and valuation → deal closing and rival activity. <code>serialize.ts</code> defines the save envelope and validates and migrates older saves. <a data-src="packages/sim/src/index.ts#L147">Daily loop</a> · <a data-src="packages/sim/src/serialize.ts#L14">Save format</a></p></li>
+          </ul>
+        </div>
+      </details></li>
+      <li><details><summary><code>@arg/data</code><span>Sourced catalogs and shared aircraft feasibility</span></summary>
+        <div class="arg-detail"><p>Airports, aircraft, metros and terminals come from this workspace. <code>geo.ts</code> and <code>overwater.ts</code> own distance, runway and overwater feasibility. Keep catalog changes paired with the accepted source notes. Aircraft drawing inputs live with the catalog. Rendered assets ship from <code>app/public/aircraft</code>. <a data-src="packages/data/src/index.ts">Exports</a> · <a data-src="packages/data/src/geo.ts">Feasibility</a> · <a data-src="packages/data/SOURCES.md">Sources</a> · <a data-src="packages/app/public/aircraft/">Rendered assets</a></p></div>
+      </details></li>
+      <li><details><summary><code>@arg/contracts</code><span>Shared domain types</span></summary>
+        <div class="arg-detail"><p><code>src/index.ts</code> defines the shared types for aircraft, airports, routes, fares, cabins, world state and base commands. Sim-specific commands and richer state live in <code>@arg/sim</code>. The repository asks for a contracts-only PR when changing this package. <a data-src="packages/contracts/src/index.ts">Types</a> · <a data-src="CLAUDE.md">Repo rules</a></p></div>
+      </details></li>
+      <li><details><summary><code>@arg/desktop</code><span>Electron host, file saves and Steam integration</span></summary>
+        <div class="arg-detail"><p><code>main.ts</code> serves the normal web bundle from <code>app://game/</code>. <code>preload.ts</code> exposes <code>window.argDesktop</code> through IPC. <code>saves.ts</code> writes slot JSON files atomically. <code>steam.ts</code> handles optional Steamworks startup, overlay and achievements. Keep both copies of the preload contract aligned. <a data-src="packages/desktop/src/main.ts#L29">Electron main</a> · <a data-src="packages/desktop/src/preload.ts">Preload</a> · <a data-src="packages/desktop/src/saves.ts#L57">File saves</a> · <a data-src="packages/desktop/src/steam.ts">Steamworks</a> · <a data-src="packages/app/src/platform/desktopBridge.ts">Renderer contract</a></p></div>
+      </details></li>
+    </ul>
+    <h3>Follow a change through the runtime</h3>
+    <ol class="arg-flows">
+      <li><b>Player action</b><p>View reads a snapshot → <code>bridge.dispatch</code> → <code>applyCommand</code> → bridge publishes a new snapshot → React subscribers update. <a data-src="packages/app/src/sim/realBridge.ts#L342">Dispatch</a> · <a data-src="packages/sim/src/commands.ts">Command handling</a></p></li>
+      <li><b>Time tick</b><p>Renderer frame → game clock grants days → <code>stepDay</code> → bridge collects reports and notices → subscribers update. <a data-src="packages/app/src/sim/realBridge.ts#L218">Clock driver</a> · <a data-src="packages/sim/src/index.ts#L148">Engine step</a></p></li>
+      <li><b>Save and load</b><p>Save UI → slot workflow → bridge serializes sim state and extras → browser storage or Electron IPC. On load, validation and migration run before the bridge replaces state. <a data-src="packages/app/src/save/saves.ts#L26">Slot workflow</a> · <a data-src="packages/app/src/sim/realBridge.ts#L154">Bridge save envelope</a> · <a data-src="packages/sim/src/serialize.ts#L45">Validation</a></p></li>
+    </ol>
+  </section>
+
+  <section id="arg-work" role="tabpanel" aria-labelledby="arg-work-tab" hidden>
+    <p class="text-small text-muted">Open the surface where the symptom appears, then follow the rule it depends on. Source paths are pinned to <code>b4caab6</code>.</p>
+    <div class="arg-work-items">
+      <ul class="arg-tree" aria-label="Task to code lookup">
+        <li><details><summary><span>Navigation, screens and appearance</span><code>app/src/Shell.tsx</code></summary><div class="arg-detail"><p>Start with <code>Shell.tsx</code> and <code>shell/views.ts</code> for navigation and shortcuts, the active view for layout, and <code>theme.css</code> or <code>skins/hall.css</code> for styling and tokens. Check Hall and Classic in light and dark as relevant. <a data-src="packages/app/src/Shell.tsx">Shell</a> · <a data-src="packages/app/src/shell/views.ts">Navigation</a> · <a data-src="packages/app/src/theme.css">Theme</a> · <a data-src="packages/app/src/skins/hall.css">Hall CSS</a> · <a data-src="packages/app/e2e/run.mjs#L1">Browser smoke</a></p></div></details></li>
+        <li><details><summary><span>Globe, markers and route lines</span><code>app/src/map/</code></summary><div class="arg-detail"><p>Start at <code>MapView.tsx</code> for view state, filters and airport click behavior. Follow camera or rendering behavior to <code>AirMap.tsx</code>, line styling and label density to <code>layers.ts</code>, and seams at ±180° to <code>antimeridian.ts</code>. <a data-src="packages/app/src/views/MapView.tsx">View</a> · <a data-src="packages/app/src/map/AirMap.tsx">Camera and renderer</a> · <a data-src="packages/app/src/map/layers.ts">Layers</a> · <a data-src="packages/app/src/map/antimeridian.test.ts">Date-line tests</a></p></div></details></li>
+        <li><details><summary><span>Create, edit or inspect a route</span><code>app/src/routes/</code></summary><div class="arg-detail"><p>Start at <code>RouteCreator.tsx</code>, <code>RouteInspector.tsx</code> or <code>RoutesView.tsx</code>. A rejected command usually leads to <code>validateRoute</code> in <code>sim/src/commands.ts</code>. Aircraft feasibility uses <code>data/src/geo.ts</code>. <a data-src="packages/app/src/routes/RouteCreator.tsx">Creator</a> · <a data-src="packages/app/src/routes/RouteInspector.tsx">Inspector</a> · <a data-src="packages/app/src/views/RoutesView.tsx">Routes list</a> · <a data-src="packages/sim/src/commands.ts">Validation</a> · <a data-src="packages/sim/src/commands.test.ts">Command tests</a></p></div></details></li>
+        <li><details><summary><span>Fares, load factor, forecasts or connections</span><code>sim/src/route/liveModel.ts</code></summary><div class="arg-detail"><p>Compare preview inputs in <code>app/src/routes/helpers.ts</code> with the daily inputs assembled by <code>stepDay</code>. Follow actual pricing and load changes into <code>route/liveModel.ts</code>, <code>route/farePolicy.ts</code>, <code>route/network.ts</code> and <code>demand/</code>. <a data-src="packages/app/src/routes/helpers.ts">Preview inputs</a> · <a data-src="packages/sim/src/index.ts#L252">Daily inputs</a> · <a data-src="packages/sim/src/route/liveModel.ts">Shared model</a> · <a data-src="packages/sim/src/route/preview.test.ts">Preview tests</a></p></div></details></li>
+        <li><details><summary><span>Fleet, orders, leases or categories</span><code>app/src/views/FleetView.tsx</code></summary><div class="arg-detail"><p>Start in <code>FleetView.tsx</code>, <code>OrdersView.tsx</code> or <code>app/src/fleet/</code> for display and selection. Follow delivered aircraft, capacity and ordering into <code>sim/src/fleet/</code> and <code>commands.ts</code>. Route category rules live in <code>sim/src/planner/categories.ts</code> even with the Planner page disabled. <a data-src="packages/app/src/views/FleetView.tsx">Fleet</a> · <a data-src="packages/app/src/views/OrdersView.tsx">Orders</a> · <a data-src="packages/sim/src/fleet/">Fleet rules</a> · <a data-src="packages/sim/src/planner/categories.ts">Categories</a> · <a data-src="packages/sim/src/fleet/fleet.test.ts">Fleet tests</a></p></div></details></li>
+        <li><details><summary><span>Airports, aircraft specifications or imagery</span><code>data/src/</code></summary><div class="arg-detail"><p>Edit sourced specs in <code>data/src/airports.ts</code> or <code>data/src/aircraft/</code>. For drawings, trace <code>app/scripts/sideviews/</code> to <code>public/aircraft/</code> and both image loaders. Range, runway and overwater constraints belong in <code>data/src/geo.ts</code> and <code>overwater.ts</code>. <a data-src="packages/data/src/aircraft/">Aircraft catalog</a> · <a data-src="packages/data/SOURCES.md">Sources</a> · <a data-src="packages/app/scripts/sideviews/">Image pipeline</a> · <a data-src="packages/app/src/aircraft/images.test.ts">Image tests</a> · <a data-src="packages/data/src/data.test.ts">Data tests</a></p></div></details></li>
+        <li><details><summary><span>Hubs, outstations or block hours</span><code>sim/src/fleet/hubs.ts</code></summary><div class="arg-detail"><p>Use <code>HubsView.tsx</code> and <code>hubboard/hubBoard.ts</code> for display. Use <code>fleet/hubs.ts</code>, <code>fleet/scheduler.ts</code> and <code>commands.ts</code> for basing and capacity. Terminal data is in <code>data/src/terminals.ts</code>, while slot costs and congestion are in <code>sim/src/route/congestion.ts</code>. <a data-src="packages/app/src/views/HubsView.tsx">Hubs</a> · <a data-src="packages/app/src/hubboard/hubBoard.ts">Hub Board</a> · <a data-src="packages/sim/src/fleet/hubs.ts">Basing rules</a> · <a data-src="packages/sim/src/fleet/outstations.test.ts">Outstation tests</a></p></div></details></li>
+        <li><details><summary><span>Cabin, service or loyalty</span><code>app/src/views/ServiceView.tsx</code></summary><div class="arg-detail"><p>Start with <code>CabinView.tsx</code>, <code>cabin/</code> or <code>ServiceView.tsx</code>. Seating, deck rules and refits are in <code>sim/src/cabin/</code>. Onboard amenities, loyalty, lounges and card economics are in <code>sim/src/amenities/</code>. <a data-src="packages/app/src/views/CabinView.tsx">Cabin view</a> · <a data-src="packages/app/src/views/ServiceView.tsx">Service view</a> · <a data-src="packages/sim/src/cabin/">Cabin rules</a> · <a data-src="packages/sim/src/amenities/amenities.test.ts">Amenities tests</a></p></div></details></li>
+        <li><details><summary><span>Cash, fuel, credit or company value</span><code>sim/src/finance/</code></summary><div class="arg-detail"><p>Start in <code>FinanceView.tsx</code> for labels and charts, <code>app/src/sim/finance.ts</code> for bridge-side finance summaries, and <code>sim/src/finance/</code> for ledger, fuel, credit and valuation. Triage a value bridge mismatch against both the sim valuation and the view’s term breakdown. <a data-src="packages/app/src/views/FinanceView.tsx#L178">Value display</a> · <a data-src="packages/app/src/sim/finance.ts">Finance adapter</a> · <a data-src="packages/sim/src/finance/valuation.ts">Valuation</a> · <a data-src="packages/app/src/views/valueTerms.test.ts">Value bridge tests</a></p></div></details></li>
+        <li><details><summary><span>Competitor behavior or takeovers</span><code>sim/src/rivals/ + deals/</code></summary><div class="arg-detail"><p><code>RivalsView.tsx</code> shows the model’s competitors. Their behavior lives in <code>rivals/engine.ts</code> and <code>rivals/config.ts</code>. <code>app/src/deals/</code> handles the offer, review and integration UI. Closing economics and merge mutations belong in <code>sim/src/deals/</code>. See PR #32 for the current unmerged deal changes. <a data-src="packages/app/src/views/RivalsView.tsx">Competitors</a> · <a data-src="packages/sim/src/rivals/engine.ts">Rival engine</a> · <a data-src="packages/app/src/deals/">Deal UI</a> · <a data-src="packages/sim/src/deals/deals.test.ts">Deal tests</a> · <a href="https://github.com/williams-mark/air-route-game/pull/32">PR #32</a></p></div></details></li>
+        <li><details><summary><span>New game, starts, tutorial or time</span><code>app/src/save/SaveUi.tsx</code></summary><div class="arg-detail"><p><code>StartScreen</code> collects settings and the bridge calls <code>newSim</code>. Look in <code>scenarios/catalog.ts</code> for scenario definitions, <code>tutorial/</code> for guided play, <code>sim/src/campaign/</code> for campaign review, and <code>sim/src/time/</code> for calendar and speed semantics. <a data-src="packages/app/src/save/SaveUi.tsx#L129">Start screen</a> · <a data-src="packages/app/src/scenarios/catalog.ts">Scenarios</a> · <a data-src="packages/app/src/tutorial/">Tutorial</a> · <a data-src="packages/sim/src/time/clock.ts">Clock</a> · <a data-src="packages/sim/src/campaign/campaign.test.ts">Campaign tests</a></p></div></details></li>
+        <li><details><summary><span>Quick Save, import or old saves</span><code>app/src/save/ → sim/src/serialize.ts</code></summary><div class="arg-detail"><p>Start with <code>SaveUi.tsx</code> for slot selection and <code>saves.ts</code> for autosave and file workflows. Schema, migrations and snapshot validation live in <code>serialize.ts</code>. For slot isolation, compare the Quick Save changes in PR #32 against the build being tested. <a data-src="packages/app/src/save/SaveUi.tsx#L120">Quick Save</a> · <a data-src="packages/app/src/save/saves.ts">Slot workflow</a> · <a data-src="packages/sim/src/serialize.test.ts">Compatibility tests</a> · <a href="https://github.com/williams-mark/air-route-game/pull/32">PR #32</a></p></div></details></li>
+        <li><details><summary><span>Desktop-only behavior and achievements</span><code>app/src/platform/ → desktop/src/</code></summary><div class="arg-detail"><p>Trace renderer calls through <code>platform/desktop.ts</code>, the preload bridge and Electron main. File persistence lives in <code>desktop/src/saves.ts</code>. Achievement criteria are evaluated in <code>app/src/achievements/</code> and the Steam API call lives in <code>desktop/src/steam.ts</code>. <a data-src="packages/app/src/platform/desktop.ts">Adapter</a> · <a data-src="packages/desktop/src/preload.ts">Preload</a> · <a data-src="packages/app/src/achievements/">Achievement rules</a> · <a data-src="packages/desktop/src/steam.test.ts">Steam tests</a> · <a data-src="packages/desktop/src/saves.test.ts">File save tests</a></p></div></details></li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="arg-build" role="tabpanel" aria-labelledby="arg-build-tab" hidden>
+    <p>Use Node 22 and pnpm 10.28.0, then run <code>pnpm install --frozen-lockfile</code>. For a screenshot or tester report, read the SHA and date in Settings. Hall and Classic are two runtime skins of the same build. <a data-src="package.json">Toolchain</a> · <a data-src="packages/app/src/views/SettingsView.tsx#L99">Build stamp</a> · <a data-src="packages/app/src/store.ts#L84">Skin selection</a></p>
+    <ul class="arg-tree" aria-label="Build target tree">
+      <li><details open><summary><span>Web</span><span>Vite dev server and static site bundle</span></summary>
+        <div class="arg-detail">
+          <p><b>Run locally</b> <code>pnpm dev</code>. Root delegates to <code>@arg/app</code>, which starts Vite.</p>
+          <p><b>Build</b> <code>pnpm --filter @arg/app build</code> writes <code>packages/app/dist/</code>. JS and styles are bundled, with assets such as aircraft images shipped alongside the HTML. Cloudflare Pages is configured for <code>main</code> pushes and eligible pull requests. Netlify has a separate build configuration for the same output.</p>
+          <p class="arg-status"><b>Observed</b> Main CI passed. The Cloudflare publish step was skipped on both the main run and the PR #32 run checked here. Netlify hosting was unverified. <a data-src="packages/app/vite.config.ts">Vite</a> · <a data-src=".github/workflows/deploy.yml">Workflow</a> · <a data-src="netlify.toml">Netlify</a> · <a href="https://github.com/williams-mark/air-route-game/actions/runs/49196408820">Main deploy run</a> · <a href="https://github.com/williams-mark/air-route-game/actions/runs/49365571136">PR deploy run</a></p>
+        </div>
+      </details></li>
+      <li><details><summary><span>Single-file web</span><span>One HTML file for offline or hosted play</span></summary>
+        <div class="arg-detail"><p><b>Build</b> <code>pnpm --filter @arg/app build:single</code> writes <code>packages/app/dist-single/index.html</code>. Single mode inlines resources and switches the aircraft image loader to <code>imageSource.single.ts</code>. Open the file directly or use <code>pnpm --filter @arg/app preview:single</code>. The checked-in status records a Chromium <code>file://</code> playtest. The documented Claude artifact is another delivery surface. <a data-src="packages/app/vite.config.ts#L10">Single mode</a> · <a data-src="packages/app/src/aircraft/imageSource.single.ts">Inlined images</a> · <a data-src="STATUS.md#L6">Beta verification</a> · <a data-src="STATUS.md#L258">Artifact history</a></p></div>
+      </details></li>
+      <li><details><summary><span>Windows desktop</span><span>Electron wraps the same normal web bundle</span></summary>
+        <div class="arg-detail">
+          <p><b>Run locally</b> <code>pnpm desktop</code>. The launcher builds the renderer if its output is missing, so rebuild <code>@arg/app</code> after UI changes or run <code>pnpm --filter @arg/desktop dev</code> against a running Vite server. Use <code>pnpm --filter @arg/desktop smoke</code> for the packaged-renderer launch path from the checkout.</p>
+          <p><b>Package</b> <code>pnpm desktop:dist</code> rebuilds the renderer, bundles main and preload, and packages the Windows directory under <code>packages/desktop/release/win-unpacked/</code>. Electron Builder separately configures an NSIS target. Branch <code>main</code> already includes the port from PR #1. <a data-src="packages/desktop/README.md">Run and package</a> · <a data-src="packages/desktop/scripts/start.mjs">Launcher</a> · <a data-src="packages/desktop/electron-builder.yml">Packaging</a> · <a href="https://github.com/williams-mark/air-route-game/pull/1">PR #1</a></p>
+        </div>
+      </details></li>
+      <li><details><summary><span>Steam delivery</span><span>Optional Steamworks on the Windows desktop target</span></summary>
+        <div class="arg-detail"><p>The same Windows build uses Steamworks when an app ID is configured. <code>pnpm --filter @arg/desktop steam:upload</code> prepares SteamPipe VDFs and prints the upload command by default. Upload and selection of a Steam branch happen through Steam tooling. Live Steam availability was unverified. <a data-src="packages/desktop/steam/README.md">Steam release notes</a> · <a data-src="packages/desktop/scripts/steam-upload.mjs">Upload script</a> · <a data-src="packages/desktop/src/steam.ts">Runtime integration</a></p></div>
+      </details></li>
+    </ul>
+    <h3>Verification targets</h3>
+    <ul class="arg-leaves">
+      <li><b>Workspace gate</b><p><code>pnpm typecheck &amp;&amp; pnpm test &amp;&amp; pnpm build</code>. Root build creates the normal renderer and the Electron main/preload bundles. Single-file output and Windows packaging use the commands above. <a data-src="package.json">Root scripts</a> · <a data-src="packages/desktop/package.json">Desktop scripts</a></p></li>
+      <li><b>Runtime checks</b><p>CI runs a six-game sim soak and a Playwright browser smoke suite. For UI changes, the runner accepts <code>--skin hall</code> or <code>--skin classic</code>. For Electron changes, use the desktop smoke command and the platform or desktop Vitest coverage. <a data-src=".github/workflows/ci.yml">CI definition</a> · <a data-src="packages/app/e2e/run.mjs#L1">E2E runner</a> · <a href="https://github.com/williams-mark/air-route-game/actions/runs/49196408883">Main CI</a> · <a href="https://github.com/williams-mark/air-route-game/actions/runs/49365570707">PR #32 CI</a></p></li>
+    </ul>
+  </section>
+
+  <section id="arg-branches" role="tabpanel" aria-labelledby="arg-branches-tab" hidden>
+    <p class="text-small text-muted">73 remote branches. Counts are commits ahead of and behind the pinned <code>main</code>. Groups describe work status. Stacked PR history appears where it affects branch choice.</p>
+    <ul class="arg-tree" aria-label="Branch inventory">
+      <li><details open><summary><code>main</code><span>Default integration branch · <code>b4caab6</code></span></summary>
+        <div class="arg-detail"><p>Use as the base for new work. Includes the desktop port, the default Departure hall skin with Classic still selectable, and the current service, finance and deals implementations. PR #31 merged at this tip. CI, soak and browser smoke passed at this SHA. <a href="https://github.com/williams-mark/air-route-game/pull/31">Merged PR #31</a> · <a href="https://github.com/williams-mark/air-route-game/actions/runs/49196408883">Main CI</a></p></div>
+      </details></li>
+      <li><details open><summary><span>Open review</span><span>1 branch with changes on top of main</span></summary>
+        <div class="arg-detail"><p><code>claude/nifty-pasteur-xev7d3</code> · <code>33d90a7</code> · <b>9 ahead / 0 behind</b></p><p>PR #32 begins with Quick Save slot isolation, Pacific/date-line map fit, deal funding and valuation review fixes. Later commits add integration and takeover changes, notice and order fixes, the Routes table layout, and a Goal and standing panel. Use this branch when continuing PR #32 or reproducing its review build. CI passed at the branch tip. <a href="https://github.com/williams-mark/air-route-game/pull/32">Open PR #32</a> · <a data-compare="claude/nifty-pasteur-xev7d3">Tip comparison</a> · <a href="https://github.com/williams-mark/air-route-game/actions/runs/49365570707">PR CI</a></p></div>
+      </details></li>
+      <li><details><summary><span>Diverged references</span><span>3 branches with branch-only commits</span></summary>
+        <div class="arg-detail"><ul class="arg-leaves">
+          <li><b><code>claude/eager-heisenberg-23plhs</code></b><p><code>1cabd4e</code> · <b>16 ahead / 61 behind</b>. PR #30 closed without merging. It prototyped service fees, Markets, acquisitions and a ten-year rival ramp under its own <code>policy/</code> and <code>market/</code> modules. The tutorial landed earlier through PR #28. For current service, valuation and M&amp;A work, follow the corresponding features on <code>main</code>. <a href="https://github.com/williams-mark/air-route-game/pull/30">Closed PR #30</a> · <a href="https://github.com/williams-mark/air-route-game/pull/28">Merged PR #28</a> · <a data-compare="claude/eager-heisenberg-23plhs">Tip comparison</a></p></li>
+          <li><b><code>lane/outstations</code></b><p><code>c49e4f4</code> · <b>1 ahead / 100 behind</b>. PR #11 brought outstations to <code>main</code>. The branch subsequently merged stacked PR #12 and reports 13 changed paths from its merge base. Rival-world work reached <code>main</code> through PR #14. <a href="https://github.com/williams-mark/air-route-game/pull/11">PR #11</a> · <a href="https://github.com/williams-mark/air-route-game/pull/12">Stacked PR #12</a> · <a href="https://github.com/williams-mark/air-route-game/pull/14">Main integration</a> · <a data-compare="lane/outstations">Tip comparison</a></p></li>
+          <li><b><code>lane/rival-world</code></b><p><code>76365f6</code> · <b>1 ahead / 102 behind</b>. The stacked PR #13 merge commit has the same Git tree as its merge base. PR #14 records how both the rival world and Competitors screen reached <code>main</code>. <a href="https://github.com/williams-mark/air-route-game/pull/14">Main integration</a> · <a data-compare="lane/rival-world">Tip comparison</a></p></li>
+        </ul></div>
+      </details></li>
+      <li><details><summary><span>Historical references</span><span>68 branch tips already in main history</span></summary>
+        <div class="arg-detail"><p><code>claude/game-steam-desktop-port-096ccc</code> · <code>f4cd8f1</code> · <b>0 ahead / 138 behind</b>. It documents the port’s origin. Use <code>packages/desktop</code> on <code>main</code> for desktop changes. <a href="https://github.com/williams-mark/air-route-game/pull/1">Port PR #1</a></p></div>
+      </details></li>
+      <li><details><summary><span>All branch refs</span><span>Browse by subsystem, then open a tip or comparison</span></summary>
+        <div class="arg-detail" id="arg-branch-index"></div>
+      </details></li>
+    </ul>
+    <p class="text-small text-muted">Snapshot scope is the GitHub refs and workflow records checked on Dec 14, 2026. The repository returned zero Git tags and GitHub releases at review time. <a href="https://github.com/williams-mark/air-route-game/branches">Live branch list</a> · <a href="https://github.com/williams-mark/air-route-game/releases">Releases</a></p>
+  </section>
+</section>
+
+<style>
+  #arg-map { --arg-space: var(--font-size-base, 14px); }
+  #arg-map .arg-header { display: grid; gap: calc(var(--arg-space) * .35); padding-inline-end: min(90px, 12vw); }
+  #arg-map .arg-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: calc(var(--arg-space) * .35); }
+  #arg-map [role="tablist"] { margin-block: var(--arg-space); flex-wrap: wrap; }
+  #arg-map [role="tabpanel"] > p + ul, #arg-map [role="tabpanel"] > ul + p, #arg-map .arg-work-items { margin-block-start: calc(var(--arg-space) * .75); }
+  #arg-map h3 { margin-block: var(--arg-space) calc(var(--arg-space) * .5); }
+  #arg-map p, #arg-map code, #arg-map a { overflow-wrap: anywhere; }
+  #arg-map summary { padding-block: calc(var(--arg-space) * .42); color: var(--foreground); overflow-wrap: anywhere; }
+  #arg-map summary::marker { color: var(--viz-series-1, var(--muted-foreground)); }
+  #arg-map summary > :first-child { font-weight: 500; }
+  #arg-map summary > :nth-child(2) { color: var(--muted-foreground); display: block; margin-inline-start: calc(var(--arg-space) * 1.05); margin-block-start: calc(var(--arg-space) * .08); }
+  #arg-map .arg-detail { margin-inline-start: calc(var(--arg-space) * 1.05); padding-block: calc(var(--arg-space) * .2) calc(var(--arg-space) * .55); }
+  #arg-map .arg-detail > p + p { margin-block-start: calc(var(--arg-space) * .45); }
+  #arg-map .arg-tree, #arg-map .arg-refs, #arg-map .arg-leaves { list-style: none; margin-block: 0; padding-inline-start: 0; }
+  #arg-map .arg-tree { border-inline-start: 1px solid var(--border); margin-inline-start: calc(var(--arg-space) * .35); }
+  #arg-map .arg-tree > li { position: relative; padding-inline-start: var(--arg-space); }
+  #arg-map .arg-tree > li::before { content: ''; position: absolute; inset-inline-start: 0; inset-block-start: calc(var(--arg-space) * 1.1); width: calc(var(--arg-space) * .72); border-block-start: 1px solid var(--border); }
+  #arg-map .arg-leaves > li + li, #arg-map .arg-flows > li + li { margin-block-start: calc(var(--arg-space) * .55); }
+  #arg-map .arg-leaves > li > b, #arg-map .arg-flows > li > b, #arg-map p > b { font-weight: 500; }
+  #arg-map .arg-flows { padding-inline-start: calc(var(--arg-space) * 1.8); margin-block: 0; }
+  #arg-map .arg-deps { display: flex; flex-wrap: wrap; align-items: baseline; gap: calc(var(--arg-space) * .35); }
+  #arg-map .arg-refs li { padding-block: calc(var(--arg-space) * .4); border-block-end: 1px solid var(--border); }
+  #arg-map .arg-refs li p + p { margin-block-start: calc(var(--arg-space) * .12); }
+  #arg-map .arg-group { padding-inline-start: calc(var(--arg-space) * .55); }
+  #arg-map .arg-group > ul { padding-inline-start: calc(var(--arg-space) * .6); }
+  @media (min-width: 680px) {
+    #arg-map summary > :nth-child(2) { display: inline; margin-inline-start: calc(var(--arg-space) * .8); }
+  }
+  @media (pointer: coarse) {
+    #arg-map summary { min-block-size: 44px; box-sizing: border-box; }
+  }
+</style>
+
+<script type="application/json" id="arg-branch-data">[{"label":"Integration and Claude work","branches":[{"name":"main","sha":"b4caab683671a6d4ba57a34634cae855a5fef757","ahead":0,"behind":0,"prs":[31],"note":"Default integration tip. Merged the Departure hall overhaul and playtest follow-ups in PR #31."},{"name":"claude/eager-heisenberg-23plhs","sha":"1cabd4ee1686f683440bf5e216eaa703e499fd64","ahead":16,"behind":61,"prs":[30,28],"note":"Closed PR #30 prototype for Markets, service fees and rival ramp. Earlier tutorial changes landed in PR #28."},{"name":"claude/game-steam-desktop-port-096ccc","sha":"f4cd8f13d082b0430df53c100dfb8af5e899c6c1","ahead":0,"behind":138,"prs":[1],"note":"Original Electron and Steamworks port. Merged through PR #1."},{"name":"claude/nifty-pasteur-xev7d3","sha":"33d90a7630491b528a169da5910ff1c4d41c3d93","ahead":9,"behind":0,"prs":[32,31],"note":"Open PR #32. Quick Save, map fit, value bridge, deals, route layout and Goal panel. The earlier PR #31 was merged."},{"name":"lane/integration-globe","sha":"1260191c3b2fd24e3727aac9a3fee8dc5b41019b","ahead":0,"behind":208,"prs":[],"note":"Historical integration of worldwide data and globe app work."},{"name":"lane/integration-policy","sha":"dee61b7c1b30fe4a626b3364b3b29a11541935b1","ahead":0,"behind":212,"prs":[],"note":"Historical integration of terminals, policy and supporting lanes."},{"name":"lane/owner-backlog","sha":"e915b4adb92026ab82fb30ad39c33befd4970d0d","ahead":0,"behind":132,"prs":[2],"note":"Owner backlog spanning connecting demand, globe, hub analysis, two-deck seat maps and aircraft images."},{"name":"lane/reconcile","sha":"a0ce2717856b63b2085822b627584e648d80c5d0","ahead":0,"behind":297,"prs":[],"note":"Merge lane/balance: metros, hub passengers, recalibrated economy, bots (conflicts resolved; rivals interplay tests pending fix)"},{"name":"lane/world-int","sha":"288d7a08a2c8bdbb4ebd2560da6e3006bba9fcfe","ahead":0,"behind":235,"prs":[],"note":"Integration of the early world-scale app, data and simulation work."}]},{"label":"Aircraft catalog, visuals and fleet","branches":[{"name":"lane/aircraft-747-8","sha":"647c8b3da34d5eab8864a261b51630e530a785d6","ahead":0,"behind":130,"prs":[3],"note":"Add Boeing 747-8 Intercontinental; globe opens on the player's network; round map markers"},{"name":"lane/aircraft-airbus","sha":"f3ada87790e6e5e91115c0a75676f2a5ce54e0f4","ahead":0,"behind":151,"prs":[],"note":"Data: A300B2, A300B4-100, A300-600, A310-200, A310-300 (flagged family figures); era tests updated for new 1970s types"},{"name":"lane/aircraft-base","sha":"60294071fda19937eae60b6eae7c9f20e06acb6a","ahead":0,"behind":154,"prs":[],"note":"Data: propeller flag in the drawing schema"},{"name":"lane/aircraft-boeing","sha":"18c5b7e3a44f3c0d429e189e54e743421a9e3a18","ahead":0,"behind":152,"prs":[],"note":"data: add Boeing 737-600"},{"name":"lane/aircraft-categories","sha":"cade697eafda3d069ca7e374cfcc14feb9f03004","ahead":0,"behind":123,"prs":[6],"note":"Fleet: filter row wraps on narrow screens (fixes the 390px horizontal-scroll e2e check)"},{"name":"lane/aircraft-classics","sha":"724ad5028110036c681396a555af7af61f75d08e","ahead":0,"behind":153,"prs":[],"note":"Data: classic jets 1959-1999 (DC-8, DC-9, MD-80/90/11, DC-10-10/-40, L-1011, Convair 880/990, One-Eleven, Trident, Caravelle, F28/F100, BAe 146, Concorde)"},{"name":"lane/aircraft-merge","sha":"882a248348a86bdd4ec878eed3499000bb24c7ff","ahead":0,"behind":141,"prs":[],"note":"Integrated the expanded aircraft catalog and updated STATUS.md."},{"name":"lane/aircraft-photos","sha":"4b2577166212f22e01664db2512174b9298438ad","ahead":0,"behind":127,"prs":[4],"note":"Replace aircraft tile photos: whole aircraft, side view, mostly white"},{"name":"lane/aircraft-sideviews","sha":"dad48b4cecd94d769102ac7d845c0fa4d8ff86b9","ahead":0,"behind":62,"prs":[29],"note":"Side views: rework trijet intakes, high-wing types, rear pods and Concorde"},{"name":"lane/aircraft-ui","sha":"099edfd07fb972ceb714594f53457ad0ade82b40","ahead":0,"behind":152,"prs":[],"note":"Picker: make .ap the CSS container so the narrow layout collapses manufacturers to a row"},{"name":"lane/categories-hub-filter","sha":"91b30490c60dce59189c884f959044ac2291226b","ahead":0,"behind":113,"prs":[9],"note":"Fleet categories open by default and respect the selected hub."},{"name":"lane/category-followups","sha":"67132beea60617a712a862d957d1f9f0c01628fb","ahead":0,"behind":119,"prs":[7],"note":"Category follow-ups: category in the Routes list, category-aware previews; DC-8-10 photo; globe refresh capped at 30 Hz"},{"name":"lane/econ-fleet","sha":"00c2aaf1a82d05af474735d4ee5c5b71a1597ece","ahead":0,"behind":201,"prs":[],"note":"Aircraft economics: purchase vs lease, 30-year cap, obsolescence, age penalty"},{"name":"lane/fleet-app","sha":"6b757a1a1a24a95c01554dcf9291e2f93a140014","ahead":0,"behind":231,"prs":[],"note":"app: fleet type table with hub filter; route sandbox owned types and block hours"},{"name":"lane/fleet-fix","sha":"467f3c7be34fdade4bab8336330924b602826f47","ahead":0,"behind":229,"prs":[],"note":"fleet-fix: banner ownership, table-only fleet, delivery-only notices"},{"name":"lane/fleet-sim","sha":"418c8ba4dc2d6e6e9bf3c074087524822df02a0a","ahead":0,"behind":233,"prs":[],"note":"sim: block-hour pools per hub, hub-based scheduling, insufficient_block_hours check"},{"name":"lane/new-types","sha":"59104141a1a1969412f4ff991fd337f48f38ec0c","ahead":0,"behind":69,"prs":[26],"note":"Added 777-9, A321LR, A321XLR, E190-E2 and E195-E2."},{"name":"lane/nomaint","sha":"b80f1cffa485c756ad14a0b0bec7cd8cf466f255","ahead":0,"behind":269,"prs":[],"note":"Suspend aircraft maintenance behind MAINTENANCE_ENABLED switch"},{"name":"lane/order-details","sha":"15ed1d097dbb08cfa1c692a46b46c91bbcd19e99","ahead":0,"behind":94,"prs":[16],"note":"Orders: order aircraft into a category; each order lists its aircraft with seats, category, delivery hub and date; aircraft on order can change delivery hub"},{"name":"lane/start-fleet-menu","sha":"6626646fa64cb74a6942bd4b07f7f80a65f06c61","ahead":0,"behind":126,"prs":[5],"note":"Choose your own starting fleet; Game menu with save, load and quit; A300 seat limits"}]},{"label":"Globe, airports and geography","branches":[{"name":"lane/city-click-route","sha":"615737195ebc3745a027f54eda7bd7dc9fdca490","ahead":0,"behind":94,"prs":[21],"note":"Map: clicking a city opens a new route (hub or outstation as origin, else destination from the home hub); airport info panel removed"},{"name":"lane/globe-antimeridian","sha":"c74d40e0577e7b204b790f3dd728c58d04ee7c83","ahead":0,"behind":94,"prs":[15],"note":"Globe: split land polygons at the 180th meridian so no ring of ocean is shaded as land"},{"name":"lane/globe-app","sha":"266e9e17a32f5d8ae155a35a5bc53f37ef7d6942","ahead":0,"behind":210,"prs":[],"note":"lane/globe-app: regional cost and fare tiers, continents, world camera presets, worldwide start hubs"},{"name":"lane/globe-data","sha":"3822c69332b4c013dabda2a8e15491b7ab9bb41d","ahead":0,"behind":211,"prs":[],"note":"data: whole-globe airport set (508 airports, OurAirports-sourced), land-joined overwater blocks, metros, tests"},{"name":"lane/map-routes","sha":"783aa941b0b64d8594d98f35dfdda1ab6811d09a","ahead":0,"behind":93,"prs":[27],"note":"Map: no far-zoom corridors, route lines a third as wide, clicking a city shows only its routes"},{"name":"lane/map-views","sha":"af958e582aff09e339c939f006f9a0746975083b","ahead":0,"behind":201,"prs":[],"note":"Hubs: home hub gets a terminal card and an airport schematic"},{"name":"lane/orwa","sha":"28d44aab0e7d3c787494a2ad5f97a147486d5aac","ahead":0,"behind":268,"prs":[],"note":"Add Oregon and Washington airports, land/overwater region rule, Seattle metro, PNW rivals, map preset"},{"name":"lane/runway-sector","sha":"844304a4cdfe8c6449620aaab922ac802b709271","ahead":0,"behind":101,"prs":[25],"note":"Runway: every type gets the short-sector allowance, so E175s and 737s can use Salem; block reasons name the short runway"},{"name":"lane/secondary-airports","sha":"4d6a88b098d6f5c0610b763d1f9f895eea539389","ahead":0,"behind":94,"prs":[22],"note":"Secondary airports: SBD, CLD, CCR, JRF and same-population pairs join metro groups, taking a small slice of the metro instead of a whole metro each"},{"name":"lane/world-app","sha":"748072f7be34df467a0fa49e4341c2b8fa18e78f","ahead":0,"behind":249,"prs":[],"note":"World-scale map and pickers: whole-US and Europe land, camera presets and memory, marker LOD, antimeridian-safe arcs, searchable airport picker with filters, rivals table cap"},{"name":"lane/world-data","sha":"cff51b9e48cc9e8a4fb876356a3fcb976206a415","ahead":0,"behind":249,"prs":[],"note":"Data changes for the US and Europe expansion. The tip records lane notes."}]},{"label":"Route modeling, policy and competition","branches":[{"name":"lane/connecting-scale","sha":"5786a3bd5c883a6762899c59a8816e6bd8d9e120","ahead":0,"behind":116,"prs":[8],"note":"Removed the fixed connecting-market cap so traffic scales with the hub."},{"name":"lane/contracts-policy","sha":"af5672e6c0d8b0b96c62c132aaaec83fa0afdfd7","ahead":0,"behind":216,"prs":[],"note":"contracts: terminals, hub congestion, fare policies, setFarePolicy/removeFarePolicy/setHubTerminal commands"},{"name":"lane/difficulty","sha":"4475830d44033ef658571662eab2c02ee7aff276","ahead":0,"behind":94,"prs":[23],"note":"Difficulty: easy, medium and hard set starting cash and the world field's size, pace, entry size, overheads and airlines at the home hub"},{"name":"lane/fare-policy-target","sha":"0ced571a60c5d46ffb0b10ee4144e60b4e025589","ahead":0,"behind":94,"prs":[18],"note":"Fare policy targets hold on hub routes: connecting passengers capped at the target, fares rise for connecting demand, through fares follow the legs' fare level"},{"name":"lane/fare-preview-fixes","sha":"3ebc2efe200a6f8576416dac8398a4145e6de3e1","ahead":0,"behind":163,"prs":[],"note":"App: honest frequency cap in route creator, opening fare at 85% load, fare floor and full-route warnings, profit basis labels"},{"name":"lane/lf-sim","sha":"12741174e3a6331d47f12b5fb45fba15c03e86e5","ahead":0,"behind":227,"prs":[],"note":"sim: weekly fare solve toward Route.targetLoadFactor"},{"name":"lane/passive-margin","sha":"473e48e56056e05c22605e8fdd21a3979b31a2f4","ahead":0,"behind":93,"prs":[24],"note":"Passive start: rival incumbents on the starting markets and the player's indirect cost in the world field"},{"name":"lane/range-msg","sha":"cf89a5f8edf2559338c3b3f7ed695518d680f376","ahead":0,"behind":204,"prs":[],"note":"sim: target load factor range message in percent"},{"name":"lane/rival-world","sha":"76365f681f2b4690ef48691be50d02a30ab12780","ahead":1,"behind":102,"prs":[12],"note":"Generated competitor world. Tip merges PR #13 with an identical tree to its merge base. Integrated on main through PR #14."},{"name":"lane/rivals-screen","sha":"61f0a090f7dd4878f1d68fbd19a1483bc013b704","ahead":0,"behind":95,"prs":[14,13],"note":"Competitors screen with airport, route and airline views. Historical integration through PR #14."},{"name":"lane/route-competitors","sha":"c00ada2add321acf872d985863047b8492395650","ahead":0,"behind":94,"prs":[17],"note":"Route creator and standalone projections use the real competitors in the world field, not the classic stand-in rival"},{"name":"lane/route-ui","sha":"2c1732bcbf5967e6a2b291ea406b0b3b0a185f28","ahead":0,"behind":229,"prs":[],"note":"Route creation: fit the sandbox on one screen"},{"name":"lane/sim-policy","sha":"7988dd35ca2ed624e493015e2503d0df9dcec235","ahead":0,"behind":214,"prs":[],"note":"Fare policies, hub connections, slots and terminal fees. The tip updates fuzz handling."},{"name":"lane/world-sim","sha":"ec3b0dc16699ccbc35b6a644d2b1a2945efeafe8","ahead":0,"behind":245,"prs":[],"note":"World-scale regional economics, competitor field and balance."}]},{"label":"Hubs, cabins and operations","branches":[{"name":"lane/contracts-cabin-deck","sha":"b6a5c1256bca709ff1432f4d061b3597abc6af37","ahead":0,"behind":101,"prs":[19],"note":"Contracts: optional upper deck on cabin sections"},{"name":"lane/hub-board","sha":"304db2def4ec5521f28cd947d9f7799a2a689437","ahead":0,"behind":220,"prs":[],"note":"Hub board view (T15): routes board, block hours per type, connecting share"},{"name":"lane/hub-fleet","sha":"0f30d1e87062c6c60ac711ba1d2bddfc1a192305","ahead":0,"behind":200,"prs":[],"note":"Hub rules and fleet selection follow-ups. The tip records its verification run."},{"name":"lane/hub-move","sha":"d23add08d3e28eff597294c4b5ea739841f417fb","ahead":0,"behind":169,"prs":[],"note":"Aircraft or hub assistance when a route’s origin lacks a base or aircraft. The tip is a status update."},{"name":"lane/hubs-ui","sha":"3b7d40352beb1bd18d2fb4682b92cb8a835e782e","ahead":0,"behind":210,"prs":[],"note":"app: Hubs and Fare policy panels, toolbar/palette/shortcuts, terminals attached to sim airports, e2e check"},{"name":"lane/outstations","sha":"c49e4f4ce9ad5e48d678668d71d7fc9528dacf11","ahead":1,"behind":100,"prs":[11],"note":"Outstation rules reached main through PR #11. This old stack also merged PR #12."},{"name":"lane/pax-cabin","sha":"781f657036a05bca0f96ae972b7ae9dc4ea8307d","ahead":0,"behind":201,"prs":[],"note":"Passenger experience, cabin load factor and connecting share (lane/pax-cabin)"},{"name":"lane/terminals","sha":"bb10f162a3d5489d1d1c6e0a1b3fdf054f723032","ahead":0,"behind":215,"prs":[],"note":"data: terminal fee tiers for 52 major airports (all estimates)"},{"name":"lane/upper-deck","sha":"8d0814a511899b4f0252cb5d36e743ba34c581dc","ahead":0,"behind":92,"prs":[20],"note":"Upper decks: 747 business 2-2 or 1-1 and economy 3-3 upstairs, A380 twin-aisle upper deck with economy 8 across; per-deck validation, comfort, defaults, presets, designer and seat map"}]},{"label":"Start, saves, QA and cleanup","branches":[{"name":"lane/fixes","sha":"3ce15a95a27c942f41fdb564f2ba83c032fde2ea","ahead":0,"behind":267,"prs":[],"note":"Historical fixes lane. The tip ignores the Claude session directory."},{"name":"lane/half-speed","sha":"6ad6bbce20593baf31ffe858526662afebe28bcb","ahead":0,"behind":109,"prs":[10],"note":"e2e: pause/resume check waits long enough at the halved speed 2"},{"name":"lane/open-tickets","sha":"70535ca15bb0c31eef1491662cd9e98cdd8e5607","ahead":0,"behind":220,"prs":[],"note":"Route inspector target load factor; remove auto-pause setting"},{"name":"lane/qa-forecast","sha":"077013fd7760382f55ed361dbd6703263e879262","ahead":0,"behind":259,"prs":[],"note":"Forecasts use the live route model; substituted aircraft use their own economics"},{"name":"lane/qa-playtest-fixes","sha":"882a248348a86bdd4ec878eed3499000bb24c7ff","ahead":0,"behind":141,"prs":[],"note":"Two scripted 15-year playthroughs and app/sim follow-ups. Shares its tip with lane/aircraft-merge."},{"name":"lane/qa-save","sha":"246fa4d909cccc765613fd1d1dc86085f954d473","ahead":0,"behind":259,"prs":[],"note":"Fix save validation, cabin rule consistency, order discount economics and no-op refits (SQA B01, B05, B06, B10)"},{"name":"lane/qa-ui","sha":"75fc5737ee645eb3ee6dd0e67f7222f042c3332f","ahead":0,"behind":259,"prs":[],"note":"QA UI lane: narrow layouts, reserved pill strip, shared Modal, fare-cut card context, docs refresh"},{"name":"lane/save-safe","sha":"2f81ab3fd452dacb9b87abf5d4fc1c9acb20ab4a","ahead":0,"behind":220,"prs":[],"note":"save-safe: tests that damaged or invalid saves never replace the running game (B01)"},{"name":"lane/start-year","sha":"0394b4814283c52da39b94687de8ad6e7abd7e40","ahead":0,"behind":200,"prs":[],"note":"app: start year field in new game form; order list uses canOrderNew"},{"name":"lane/ui-cleanup","sha":"2cca193099bf2756a680dcf1e93d051564fdea14","ahead":0,"behind":201,"prs":[],"note":"ui-cleanup: map land, map screen, planner flag, hub board, picker crumbs"}]}]</script>
+<script>
+  (() => {
+    const root = document.getElementById('arg-map');
+    const repo = 'https://github.com/williams-mark/air-route-game';
+    const main = 'b4caab683671a6d4ba57a34634cae855a5fef757';
+    const groups = JSON.parse(document.getElementById('arg-branch-data').textContent);
+    const branchIndex = new Map(groups.flatMap(group => group.branches.map(branch => [branch.name, branch])));
+    root.querySelectorAll('[data-src]').forEach(link => {
+      const [path, anchor] = link.dataset.src.split('#');
+      const tree = path.endsWith('/');
+      const encoded = path.replace(/\/$/, '').split('/').map(encodeURIComponent).join('/');
+      link.href = `${repo}/${tree ? 'tree' : 'blob'}/${main}/${encoded}${anchor ? '#' + anchor : ''}`;
+    });
+    const comparison = branch => `${repo}/compare/${main}...${branch.sha}`;
+    root.querySelectorAll('[data-compare]').forEach(link => {
+      const branch = branchIndex.get(link.dataset.compare);
+      if (branch) link.href = comparison(branch);
+    });
+
+    const make = (tag, value) => {
+      const el = document.createElement(tag);
+      if (value !== undefined) el.textContent = value;
+      return el;
+    };
+    const index = root.querySelector('#arg-branch-index');
+    const frag = document.createDocumentFragment();
+    for (const group of groups) {
+      const details = make('details');
+      details.className = 'arg-group';
+      const summary = make('summary');
+      summary.append(make('span', group.label), ' ', make('span', `${group.branches.length} refs`));
+      const list = make('ul');
+      list.className = 'arg-refs';
+      for (const branch of group.branches) {
+        const entry = make('li');
+        const metadata = make('p');
+        const tip = make('a');
+        tip.href = `${repo}/commit/${branch.sha}`;
+        tip.append(make('code', branch.name));
+        const stats = branch.name === 'main' ? 'default branch' : `${branch.ahead} ahead / ${branch.behind} behind`;
+        metadata.append(tip, ' · ', make('code', branch.sha.slice(0, 7)), ' · ', stats);
+        if (branch.name !== 'main') {
+          const compare = make('a', 'Compare');
+          compare.href = comparison(branch);
+          compare.setAttribute('aria-label', `Compare ${branch.name} with main`);
+          metadata.append(' · ', compare);
+        }
+        if (branch.prs.length) {
+          for (const pr of branch.prs) {
+            const link = make('a', `#${pr}`);
+            link.href = `${repo}/pull/${pr}`;
+            link.setAttribute('aria-label', `Pull request ${pr}`);
+            metadata.append(' · ', link);
+          }
+        }
+        const tipSummary = make('p', branch.note);
+        tipSummary.className = 'text-small text-muted';
+        entry.append(metadata, tipSummary);
+        list.append(entry);
+      }
+      details.append(summary, list);
+      frag.append(details);
+    }
+    index.append(frag);
+    root.querySelectorAll('a[href]').forEach(link => {
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+    });
+  })();
+</script>
+
+
+<script id="codex-visualization-tabs">
+(() => {
+  const selector = '.nav[role="tablist"] [role="tab"]';
+  const disabled = ':disabled,[aria-disabled="true"]';
+  const selectTab = (selected) => {
+    const panelId = selected.getAttribute("aria-controls");
+    for (const tab of selected.closest('[role="tablist"]').querySelectorAll('[role="tab"]')) {
+      const active = tab === selected;
+      tab.classList.toggle("active", active);
+      tab.setAttribute("aria-selected", String(active));
+      const id = tab.getAttribute("aria-controls");
+      const panel = id && document.getElementById(id);
+      if (panel != null) {
+        panel.hidden = id !== panelId;
+        if (!panel.hidden && selected.id) {
+          panel.setAttribute("aria-labelledby", selected.id);
+        }
+      }
+    }
+  };
+  const interact = (event) => {
+    const tab = event.target?.closest?.(selector);
+    if (event.defaultPrevented || tab == null || tab.matches(disabled)) {
+      return;
+    }
+    if (event.type === "click") {
+      selectTab(tab);
+      return;
+    }
+    const tabs = Array.from(
+      tab.closest('[role="tablist"]').querySelectorAll('[role="tab"]'),
+    ).filter((candidate) => !candidate.matches(disabled));
+    const current = tabs.indexOf(tab);
+    let next;
+    if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+      next = (current + 1) % tabs.length;
+    } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+      next = (current + tabs.length - 1) % tabs.length;
+    } else if (event.key === "Home") {
+      next = 0;
+    } else if (event.key === "End") {
+      next = tabs.length - 1;
+    } else {
+      return;
+    }
+    event.preventDefault();
+    tabs[next].focus();
+    selectTab(tabs[next]);
+  };
+
+  for (const list of document.querySelectorAll('.nav[role="tablist"]')) {
+    const selected =
+      list.querySelector('[role="tab"][aria-selected="true"]') ??
+      list.querySelector('[role="tab"].active') ??
+      list.querySelector('[role="tab"]');
+    if (selected != null) {
+      selectTab(selected);
+    }
+  }
+  document.addEventListener("click", interact);
+  document.addEventListener("keydown", interact);
+  window.addEventListener("pagehide", () => {
+    document.removeEventListener("click", interact);
+    document.removeEventListener("keydown", interact);
+  }, { once: true });
+})();
+</script>
+
+
+
+</body>
+</html>
