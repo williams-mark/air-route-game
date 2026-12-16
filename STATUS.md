@@ -1,3 +1,16 @@
+## claude/elegant-thompson-qk0zmk: five graphics directions (16 Dec 2026)
+The owner asked for five graphics overhaul directions to choose from, each one consistent system. No game code changed.
+
+- Canvas: "Air.io: five graphics directions", https://claude.ai/artifact/SJcnxR7ZCXhHZpah49YXFS. Each artboard has a light/dark tweak.
+  1. Sectional: an aeronautical chart. Barlow Condensed, Barlow, IBM Plex Mono.
+  2. Jet Age: a 1960s travel poster. Archivo with the width axis.
+  3. The Ledger: a business broadsheet. Newsreader, Public Sans.
+  4. Tower: a radar scope with paper flight strips. B612, B612 Mono. Dark first.
+  5. Model Airport: a tabletop diorama of outlined toy pieces. Fredoka, Nunito.
+- All five show the real new-game state (Skybridge Pacific, LAX, 1 Jan 2015) on map geometry projected from `packages/app/src/map/land.json`. Every font is OFL and can be bundled offline.
+- Each one groups the 12 views as Network, Commercial and Company.
+- Open: the owner picks a direction. Recommended: Sectional, borrowing The Ledger's annotation callouts.
+
 ## claude/nifty-pasteur-xev7d3: the open items from the morning review (14 Dec 2026, evening)
 The owner's order was: 8966731 leftovers; deep dive #22, the goal panel and map/nav style; markets, loyalty and d296682 items; the integration planning screen; then deep dive #31–37. Each batch had the gate, e2e in both looks and a fresh reviewer, and the reviewer's findings were fixed in a follow-up commit.
 
