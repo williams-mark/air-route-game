@@ -1,3 +1,33 @@
+## claude/elegant-thompson-qk0zmk: Model Airport built as the default look (16 Dec 2026)
+The owner picked direction 5, Model Airport, and asked that everything keep working. It is a new skin, `model`, and the new default. `hall` and `classic` stay in Settings > Look as the way back; screenshots of both match the previous commit pixel for pixel (map, routes, fleet, finance and hubs, light and dark), except that Settings lists the third look.
+
+- **Look**: `packages/app/src/skins/model.css`.
+  - Tokens: sky-blue table, outlined toy pieces with a solid lip, a coral on-state, and navy as the accent (the owner's classic blue).
+  - Fonts: Fredoka for headings and figures, Nunito for text. Both are OFL and bundled from @fontsource.
+  - Layout: the 12 views sit in a rounded tray, with a bottom dock of raised keys. The top bar is pills with coins; the hub sign is inverted.
+  - Map: the globe gets a diorama edge (a solid land side and a sand coast). Load factor is a small pie.
+  - Dark is a "night table" with the same parts.
+- **Shared plumbing**, which the hall and classic screenshots confirm unchanged:
+  - theme.css buttons read optional `--btn-*` and `--on-*` hooks.
+  - The text-budget rules moved from hall.css to `skins/budget.css` and cover both compact looks (`isCompactSkin` in store.ts).
+  - Map colours re-read on a skin change; they were cached on the theme only.
+  - The notification dock finds its free area from `.main`, so a bottom toolbar no longer pushes it off screen.
+- **One clock**: in the model look the date lives in the time pill. The top bar shows it only below 561 px, where the pill drops it. Below 900 px the top bar takes two rows.
+  - A sweep from 361 to 1440 px, with the longest figures ("−$999.99M" cash, "−$123.45M" profit, "Wed 30 Sep 2015"), finds no overlap.
+- e2e defaults to `--skin model`.
+
+### Left
+- The concept's toy-plane icons, pin stems and wave marks are not built: deck.gl icon layers don't draw on the globe here. The diorama edge carries the look instead.
+- Dark edges are subtle (#070C16 on #121A2B). Readable, but the toy outline is weaker than in light.
+- Older than this branch, and seen in every look:
+  - at 633 px and narrower, the time pill is partly cut off at the left of the map;
+  - with long figures, the hall and classic top bars overlap at about 564–640 px.
+
+### Gate
+- `pnpm typecheck && pnpm test && pnpm build` exit 0 (1,157 tests).
+- e2e: model 70/70, hall 70/70, classic 70/70, each on a fresh Vite.
+  - Running e2e with `--url` against a long-lived dev server can fail the fuel-link check falsely: after a hot reload, the test's `import("/src/store.ts")` gets a second store.
+
 ## claude/elegant-thompson-qk0zmk: five graphics directions (16 Dec 2026)
 The owner asked for five graphics overhaul directions to choose from, each one consistent system. No game code changed.
 

@@ -2,6 +2,8 @@ import type { Rgba } from "./types";
 
 export interface MapColors {
   water: string; landFocus: string; landBorder: string; coastGlow: string;
+  /** Model-airport diorama: land as a raised tile with a beach (`--map-diorama: 1`); `landSide` is the tile's visible edge. */
+  diorama: boolean; landSide: string;
   profit: Rgba; marginal: Rgba; loss: Rgba; planned: Rgba; casing: Rgba; select: Rgba; rival: Rgba;
   airportFill: Rgba; airportStroke: Rgba; airportHub: Rgba; aircraft: Rgba; label: Rgba; labelHalo: Rgba;
 }
@@ -20,6 +22,7 @@ export function readMapColors(): MapColors {
   return {
     water: css("--map-water"), landFocus: css("--map-land-focus"),
     landBorder: css("--map-land-border"), coastGlow: css("--map-coast-glow"),
+    diorama: css("--map-diorama") === "1", landSide: css("--map-land-side") || css("--map-land-border"),
     profit: rgba("--route-profit"), marginal: rgba("--route-marginal"), loss: rgba("--route-loss"),
     planned: rgba("--route-planned"), casing: rgba("--route-casing", 150), select: rgba("--route-select"), rival: rgba("--route-rival", 100),
     airportFill: rgba("--airport-fill"), airportStroke: rgba("--airport-stroke"), airportHub: rgba("--airport-hub"),

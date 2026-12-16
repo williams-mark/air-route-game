@@ -23,6 +23,8 @@ export interface AirMapProps {
   /** Sim-minutes. Aircraft positions are a pure function of this; hold it constant to pause. */
   simTime: number;
   theme: Theme;
+  /** The UI look (Settings > Look); a change re-reads the map colours, like a theme change. */
+  look?: string;
   preset: CameraPresetId;
   /** Increment to (re)fly to `preset`. */
   presetNonce: number;
@@ -68,7 +70,7 @@ function fitCamera(map: MLMap, preset: CameraPresetId, airports: readonly Airpor
 const tierWord = { profit: "Profitable", marginal: "Marginal", loss: "Loss-making", planned: "Planned" } as const;
 
 export const AirMap = forwardRef<AirMapHandle, AirMapProps>(function AirMap(props, ref) {
-  const { airports, routes, simTime, theme, preset, presetNonce, selectedRouteId = null, selectedAirportId = null, focusAirportId = null, ghost = null, showAllAirports = false, rivalMarkets } = props;
+  const { airports, routes, simTime, theme, look, preset, presetNonce, selectedRouteId = null, selectedAirportId = null, focusAirportId = null, ghost = null, showAllAirports = false, rivalMarkets } = props;
   const pad = useMemo(() => ({ top: 70, bottom: 60, left: 60, right: 60, ...props.padding }), [props.padding]);
   const el = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MLMap | null>(null);
@@ -104,7 +106,8 @@ export const AirMap = forwardRef<AirMapHandle, AirMapProps>(function AirMap(prop
   }).current;
   /** Bumped when the camera moves, so layers that hide far-side points are rebuilt. */
   const [view, setView] = useState(0);
-  const colors = useMemo(() => readMapColors(), [theme]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Re-read on a theme or look change: both swap the CSS variables the map colours come from.
+  const colors = useMemo(() => readMapColors(), [theme, look]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useImperativeHandle(ref, () => ({
     zoomBy: (d) => mapRef.current?.easeTo({ zoom: mapRef.current.getZoom() + d, duration: 220 }),

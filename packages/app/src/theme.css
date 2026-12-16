@@ -39,9 +39,10 @@ body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .seg button { border: 0; border-right: 1px solid var(--line); border-radius: 0; }
 .seg button:last-child { border-right: 0; }
-button { font: inherit; font-size: 13px; color: var(--text); background-color: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 11px; cursor: pointer; }
-button:hover { border-color: var(--accent); }
-button[aria-pressed="true"], button.on { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+/* The --btn-* and --on-* hooks let a look restyle every button without fighting component specificity; unset, they give the classic button. */
+button { font: inherit; font-size: 13px; color: var(--text); background-color: var(--panel-2); border: var(--btn-bw, 1px) solid var(--btn-line, var(--line)); border-radius: var(--btn-r, 8px); padding: 6px 11px; cursor: pointer; }
+button:hover { border-color: var(--btn-line-hover, var(--accent)); }
+button[aria-pressed="true"], button.on { background: var(--on-bg, var(--accent)); color: var(--on-ink, var(--bg)); border-color: var(--on-line, var(--accent)); }
 .zoom { left: 14px; top: 64px; display: flex; flex-direction: column; overflow: hidden; }
 .zoom button { border: 0; border-radius: 0; width: 38px; height: 36px; font-size: 20px; line-height: 1; background: transparent; }
 .zoom button + button { border-top: 1px solid var(--line); }

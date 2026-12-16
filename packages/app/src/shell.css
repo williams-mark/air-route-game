@@ -31,7 +31,7 @@ button:focus-visible, [role="option"]:focus-visible { outline-offset: 1px; }
 .speed > button { border: 0; border-radius: 0; background: transparent; min-width: 2rem; height: 2rem; padding: 0 .4rem; display: inline-flex; align-items: center; justify-content: center; font-weight: 600; font-variant-numeric: tabular-nums; }
 .speed > button + button { border-left: 1px solid var(--line); }
 .speed > button:hover { background: var(--line); }
-.speed > button[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
+.speed > button[aria-pressed="true"] { background: var(--on-bg, var(--accent)); color: var(--on-ink, var(--bg)); }
 .icon-btn { width: 2rem; height: 2rem; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 .pill-btn { display: inline-flex; align-items: center; gap: .35rem; height: 2rem; border-radius: 999px; font-weight: 650; border-color: var(--line); color: var(--text); }
 

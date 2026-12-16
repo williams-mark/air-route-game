@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { UI_SCALES, useUi } from "../store";
+import { SKINS, UI_SCALES, useUi, type Skin } from "../store";
 import { getPlatform } from "../platform";
 import { bridge } from "../sim/useSim";
 import { saveToSlot } from "../save/saves";
@@ -44,6 +44,8 @@ function DesktopSettings() {
   );
 }
 
+const SKIN_LABEL: Record<Skin, string> = { model: "Model airport", hall: "Departure hall", classic: "Classic" };
+
 export default function SettingsView() {
   const ui = useUi();
   const dock = useDock();
@@ -53,9 +55,9 @@ export default function SettingsView() {
       <header className="page-head"><h1>Settings</h1><p>{desktop ? "Saved on this computer." : "Saved in this browser."}</p></header>
       <section className="panel-box">
         <div className="setting">
-          <div><strong id="s-skin">Look</strong><p>Departure hall or the classic panels.</p></div>
+          <div><strong id="s-skin">Look</strong><p>Model airport, departure hall or the classic panels.</p></div>
           <div className="seg" role="group" aria-labelledby="s-skin">
-            {(["hall", "classic"] as const).map((k) => (<button key={k} aria-pressed={ui.skin === k} onClick={() => ui.setSkin(k)}>{k === "hall" ? "Departure hall" : "Classic"}</button>))}
+            {SKINS.map((k) => (<button key={k} aria-pressed={ui.skin === k} onClick={() => ui.setSkin(k)}>{SKIN_LABEL[k]}</button>))}
           </div>
         </div>
         <div className="setting">

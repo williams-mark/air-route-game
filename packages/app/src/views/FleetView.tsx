@@ -14,7 +14,7 @@ import { DisposeDialog } from "../fleet/DisposeDialog";
 import { disposeOptions, planDisposal } from "../fleet/disposePlan";
 import type { FleetItem } from "../sim/bridge";
 import { bridge, useSim, useSimSelector } from "../sim/useSim";
-import { useUi } from "../store";
+import { isCompactSkin, useUi } from "../store";
 import { CategoriesPanel } from "../fleet/CategoriesPanel";
 import { aircraftCategories, categoriesOf, categoryCounts, inCategory, seatSplit, type CategoryFilter } from "../fleet/categories";
 
@@ -71,7 +71,7 @@ function TypeTable({ rows, flown, fleet, hub, home, hubs, openType, onOpen, sele
   bulk: ReactNode; onCabin: (a: FleetItem) => void; onMove: (aircraftId: string, hubId: string) => void; onOrder: (typeId: string) => void;
   onDispose: (a: FleetItem) => void;
 }) {
-  const hall = useUi((s) => s.skin === "hall");
+  const pictures = useUi((s) => isCompactSkin(s.skin));
   return (
     <table className="fleet-types" aria-label="Aircraft types">
       <thead>
@@ -91,7 +91,7 @@ function TypeTable({ rows, flown, fleet, hub, home, hubs, openType, onOpen, sele
                 <th scope="row">
                   <button type="button" className="link-btn fleet-type-toggle" aria-expanded={expanded} aria-controls={`fleet-type-${r.typeId}`}
                     onClick={() => onOpen(expanded ? null : r.typeId)}>
-                    {expanded ? "▾" : "▸"} {hall && aircraftImageUrl(r.typeId) && <img className="fleet-type-img" src={aircraftImageUrl(r.typeId)!} alt="" loading="lazy" decoding="async" />}{r.typeName}
+                    {expanded ? "▾" : "▸"} {pictures && aircraftImageUrl(r.typeId) && <img className="fleet-type-img" src={aircraftImageUrl(r.typeId)!} alt="" loading="lazy" decoding="async" />}{r.typeName}
                   </button>
                 </th>
                 <td>{r.inService}</td>

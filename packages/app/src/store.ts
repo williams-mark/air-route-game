@@ -5,14 +5,17 @@ import { parseVolume } from "./ui/clickSound";
 
 export type Selection = { kind: "route" | "airport"; id: string } | null;
 export type ViewId = "map" | "routes" | "fleet" | "planner" | "orders" | "cabin" | "finance" | "rivals" | "settings" | "hubboard" | "hubs" | "farepolicy" | "service";
-/** Visual skin: "hall" = departure-hall signage and split-flap boards (default); "classic" = the original panels. */
-export type Skin = "hall" | "classic";
+/** Visual skin: "model" = the model-airport diorama (default); "hall" = departure-hall signage and split-flap boards; "classic" = the original panels. */
+export type Skin = "model" | "hall" | "classic";
+export const SKINS: readonly Skin[] = ["model", "hall", "classic"];
+/** Skins that follow the owner's text budget: short nav labels, the (i) button for explanatory notes, aircraft pictures, load lamps. */
+export const isCompactSkin = (s: Skin) => s !== "classic";
 export const UI_SCALES = [90, 100, 110, 125] as const;
 
 interface UiState {
   theme: Theme;
   skin: Skin;
-  /** Departure-hall skin: show the explanatory notes it normally hides (not persisted). */
+  /** Model and hall skins: show the explanatory notes they normally hide (not persisted). */
   explain: boolean;
   view: ViewId;
   selection: Selection;
@@ -84,9 +87,10 @@ const initial: Theme = (() => {
 const initialSkin: Skin = (() => {
   try {
     const q = new URLSearchParams(location.search).get("skin");
-    if (q === "hall" || q === "classic") return q;
+    if ((SKINS as readonly string[]).includes(q ?? "")) return q as Skin;
   } catch { /* ignore */ }
-  return read("arg-skin") === "classic" ? "classic" : "hall";
+  const s = read("arg-skin");
+  return (SKINS as readonly string[]).includes(s ?? "") ? (s as Skin) : "model";
 })();
 const initialScale = (() => {
   const n = Number(read("arg-scale"));

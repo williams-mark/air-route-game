@@ -1,6 +1,6 @@
 // Playwright e2e smoke suite (plain node runner; uses the pre-installed `playwright`, no new dependencies).
 // Usage: pnpm --filter @arg/app e2e [-- --theme dark|light] [-- --url http://host:port/]   (starts vite itself unless --url is given)
-// --skin hall|classic picks the look (default hall). --only <text> runs just the checks whose name contains the text.
+// --skin model|hall|classic picks the look (default model). --only <text> runs just the checks whose name contains the text.
 // Exit code 0 only if every check passes. Screenshots go to packages/app/screenshots/qa/ (git-ignored).
 import { createRequire } from "node:module";
 import { spawn } from "node:child_process";
@@ -20,7 +20,7 @@ const flag = (n) => { const i = argv.indexOf(`--${n}`); return i >= 0 ? argv[i +
 const themes = flag("theme") ? [flag("theme")] : ["dark", "light"];
 const PORT = 5198;
 const base = flag("url") ?? `http://localhost:${PORT}/`;
-const SKIN = flag("skin") ?? "hall"; // hall (default look) or classic
+const SKIN = flag("skin") ?? "model"; // model (default look), hall or classic
 const QUERY = `nostart=1&seed=2015&skin=${SKIN}`;
 
 let server = null;
