@@ -1,0 +1,118 @@
+/* Theme tokens for the specimen, with swatch roles exposed in the lab. */
+.specimen {
+  --body-type: "Segoe UI", system-ui, sans-serif;
+  --display-type: var(--body-type);
+  --data-type: "Cascadia Mono", Consolas, monospace;
+  --frame-radius: 16px;
+  --control-radius: 6px;
+}
+
+[data-palette="polar-dispatch"] {
+  --surface: #101F2B;
+  --panel: #172A38;
+  --map: #0D1925;
+  --land: #1C3544;
+  --grid: #2D4656;
+  --line: #3F596A;
+  --text: #F2FAFF;
+  --muted: #A2BAC9;
+  --accent: #84EBE3;
+  --on-accent: #082726;
+  --good: #A0E7B9;
+  --watch: #F4C074;
+  --risk: #FF9A9E;
+}
+
+[data-palette="pacific-atlas"] {
+  --surface: #F7F3E7;
+  --panel: #FFFDF5;
+  --map: #DCEBE5;
+  --land: #F2EBD0;
+  --grid: #A9C7BA;
+  --line: #7C9789;
+  --text: #1B312C;
+  --muted: #435C52;
+  --accent: #185C54;
+  --on-accent: #FFFFFF;
+  --good: #286D48;
+  --watch: #80480E;
+  --risk: #9A343F;
+  --display-type: Georgia, serif;
+  --frame-radius: 2px;
+  --control-radius: 2px;
+}
+
+[data-palette="signal-board"] {
+  --surface: #191D24;
+  --panel: #222933;
+  --map: #111822;
+  --land: #252E3B;
+  --grid: #343E51;
+  --line: #596478;
+  --text: #F9F7ED;
+  --muted: #BBC2CD;
+  --accent: #FEE575;
+  --on-accent: #231C03;
+  --good: #A6E4A9;
+  --watch: #F9BF71;
+  --risk: #FFA9B6;
+  --display-type: var(--data-type);
+  --frame-radius: 2px;
+  --control-radius: 2px;
+}
+
+[data-palette="jet-age-ledger"] {
+  --surface: #F5E9D7;
+  --panel: #FFF4E4;
+  --map: #F7E2C6;
+  --land: #EDD0AA;
+  --grid: #CDA980;
+  --line: #A58363;
+  --text: #2D2720;
+  --muted: #5E4E40;
+  --accent: #943D2D;
+  --on-accent: #FFFFFF;
+  --good: #35633C;
+  --watch: #79490D;
+  --risk: #942A45;
+  --display-type: "Palatino Linotype", Georgia, serif;
+  --frame-radius: 5px;
+  --control-radius: 2px;
+}
+
+[data-palette="network-diagram"] {
+  --surface: #F0F2FC;
+  --panel: #FBFBFF;
+  --map: #ECEEFE;
+  --land: #D9DDF5;
+  --grid: #CCD0EE;
+  --line: #8386A4;
+  --text: #25264B;
+  --muted: #515379;
+  --accent: #4D3BC8;
+  --on-accent: #FFFFFF;
+  --good: #246348;
+  --watch: #7A4900;
+  --risk: #A32655;
+  --frame-radius: 22px;
+  --control-radius: 100px;
+}
+
+[data-palette="daybreak"] {
+  --surface: #FFEFEA;
+  --panel: #FFF8F5;
+  --map: #F4DFEA;
+  --land: #E0CBDC;
+  --grid: #C9ACBD;
+  --line: #A77E97;
+  --text: #392638;
+  --muted: #674C61;
+  --accent: #8D365D;
+  --on-accent: #FFFFFF;
+  --good: #1D655C;
+  --watch: #7C4828;
+  --risk: #A2324A;
+  --display-type: Georgia, serif;
+  --frame-radius: 22px;
+  --control-radius: 100px;
+}

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Air.io UI &amp; graphics lab</title>
+  <link rel="stylesheet" href="palettes.css">
+  <link rel="stylesheet" href="lab.css">
+  <script src="lab.js" defer></script>
+</head>
+<body>
+  <main class="lab">
+    <header class="masthead">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">↗</span> Air.io</div>
+      <a href="REFERENCES.md">Reference notes</a>
+    </header>
+
+    <div class="intro">
+      <h1>UI &amp; graphics lab</h1>
+      <p>Six visual directions for the same sample airline network.</p>
+    </div>
+
+    <fieldset class="palette-picker">
+      <legend>Visual direction</legend>
+      <div class="palette-options" id="palette-options"></div>
+    </fieldset>
+
+    <section class="specimen" id="specimen" data-palette="polar-dispatch" aria-labelledby="map-title">
+      <header class="specimen-header">
+        <div>
+          <p class="section-label">Route planning</p>
+          <h2 id="map-title">North Pacific</h2>
+        </div>
+        <fieldset class="layer-picker">
+          <legend class="visually-hidden">Map layer</legend>
+          <label><input type="radio" name="layer" value="network" checked><span>Network</span></label>
+          <label><input type="radio" name="layer" value="load"><span>Load factor</span></label>
+        </fieldset>
+      </header>
+
+      <div class="workspace">
+        <div class="map-panel">
+          <figure class="chart">
+            <canvas id="map" aria-hidden="true"></canvas>
+            <figcaption class="visually-hidden" id="map-caption"></figcaption>
+          </figure>
+          <ul class="map-key" id="map-key" aria-label="Map legend"></ul>
+        </div>
+        <section class="route-panel" aria-labelledby="route-title">
+          <p class="section-label">Selected route</p>
+          <h3 id="route-title"></h3>
+          <p class="route-cities" id="route-cities"></p>
+          <div id="route-detail" class="route-detail" aria-live="polite" aria-atomic="true"></div>
+        </section>
+      </div>
+
+      <section class="route-list" aria-labelledby="route-list-title">
+        <h3 id="route-list-title">Pacific routes</h3>
+        <div id="routes" class="routes"></div>
+      </section>
+    </section>
+
+    <section class="design-notes" aria-labelledby="design-title">
+      <div>
+        <p class="lab-label">Palette notes</p>
+        <h2 id="design-title"></h2>
+        <p id="design-description"></p>
+      </div>
+      <ul id="swatches" class="swatches" aria-label="Palette colors"></ul>
+    </section>
+  </main>
+</body>
+</html>
