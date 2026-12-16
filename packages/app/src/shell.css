@@ -385,3 +385,20 @@ kbd { font: inherit; font-size: .74rem; padding: .08rem .4rem; border: 1px solid
 .rv-value-note { margin: 0; padding: .55rem .75rem .2rem; font-size: .8rem; }
 .rv-type { display: block; font-size: .78rem; font-weight: 400; }
 .data tr.rv-you > * { background: var(--panel-2); } .data tr.rv-you > th { box-shadow: inset 3px 0 0 var(--accent); }
+
+/* Goal panel (Game menu > Goal): the target, the standing, and the routes kept only for the count. */
+.goal-body { padding: .8rem 1rem 1rem; display: flex; flex-direction: column; gap: .7rem; }
+.goal-body p { margin: 0; }
+.goal-status { display: flex; gap: .7rem; align-items: baseline; padding: .6rem .7rem; border: 1px solid var(--line); border-left-width: 4px; border-radius: 6px; }
+.goal-status.goal-met { border-left-color: var(--sev-good); }
+.goal-status.goal-behind { border-left-color: var(--sev-alert); }
+.goal-status.goal-open { border-left-color: var(--sev-info); }
+.goal-badge { font-weight: 700; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; }
+.goal-met .goal-badge { color: var(--sev-good); }
+.goal-behind .goal-badge { color: var(--sev-alert); }
+.goal-open .goal-badge { color: var(--sev-info); }
+.goal-weak h2 { font-size: .9rem; margin: 0 0 .3rem; }
+.goal-actions { display: flex; justify-content: flex-end; }
+
+/* Toolbar group breaks (Operations | Commercial | Company). */
+.tool-sep { flex: none; align-self: stretch; height: 1px; margin: .2rem .4rem; background: var(--line); }

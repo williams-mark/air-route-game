@@ -14,11 +14,12 @@ import {
 import type {
   CommandResult, Decision, FleetItem, Notice, OfferItem, OrderItem, Severity, SimBridge, SimSnapshot, Speed,
 } from "./bridge";
-import { DecisionEngine, type EngineState, type PendingDecision } from "./decisions";
+import { DECISION_PARAMS, DecisionEngine, type EngineState, type PendingDecision } from "./decisions";
 import { buildRivalsView, type RivalsView } from "../rivals/helpers";
 import { dayRecord, type DayRecord } from "./finance";
 import { useCabinDrafts } from "../cabin/store";
 import { deregulateIfDue, regulationBlock, tutorialProblem, DEREGULATION_LABEL, type TutorialState } from "../tutorial/script";
+import { rememberQuickSlot } from "../save/saves";
 
 /** Data airports with the per-terminal fee tiers attached (packages/data keeps terminals in their own table), so the sim sees real terminals at big hubs. */
 export const dataAirports = rawAirports.map((a) => { const t = terminalsFor(a.id); return t.length > 0 ? { ...a, terminals: t } : a; });
@@ -83,7 +84,7 @@ export function classifyNotice(text: string): Severity {
   if (/Financial distress|Still in distress|Bankruptcy/.test(text)) return "alert";
   if (/Distress over/.test(text)) return "good";
   if (/Cash is below zero/.test(text)) return "warn";
-  if (/under-supplied|forced|no spare aircraft can cover|deferring|Delivery delayed|Offer expiring soon/i.test(text)) return "warn";
+  if (/under-supplied|forced|no spare aircraft can cover|deferring|Delivery delayed|Offer expiring soon|commitment on .* ends in/i.test(text)) return "warn";
   if (/cut .* fares|bankrupt|collapsed|ceased/i.test(text)) return "warn";
   if (/Delivered|back in service|back to its full|Opened|Ordered|is on schedule/i.test(text)) return "good";
   if (/enters [A-D] check|Closed/i.test(text)) return "warn";
@@ -195,11 +196,12 @@ export class RealSimBridge implements SimBridge {
   }
 
   /** Start a fresh game with `seed`, optionally at another home airport and under another airline name (see sim `startingScenario`). */
-  newGame(seed: number, options: { hub?: string; name?: string; startYear?: number; presentYear?: number; campaignYears?: number | null; startFleet?: ReadonlyArray<readonly [string, number]>; rivalField?: "classic" | "world"; difficulty?: "easy" | "medium" | "hard"; pandemic?: boolean; tutorial?: TutorialState; scenario?: string } = {}): void {
+  newGame(seed: number, options: { hub?: string; name?: string; startYear?: number; presentYear?: number; campaignYears?: number | null; startFleet?: ReadonlyArray<readonly [string, number]>; rivalField?: "classic" | "world"; difficulty?: "easy" | "medium" | "hard"; pandemic?: boolean; takeoverBidDays?: number; fuelShocks?: ReadonlyArray<{ afterDays: number; size: number; phi?: number }>; tutorial?: TutorialState; scenario?: string } = {}): void {
     // New games use the generated world field of rival airlines (sim rivals/world; owner design of 20 Nov 2026).
     options = { rivalField: "world", ...options };
     const { tutorial, scenario: scenarioId, ...scenario } = options;
     this.reset(startingScenario(dataAirports, dataTypes, seed, { categories: true, ...scenario }), 1, true);
+    rememberQuickSlot(null); // a new campaign: Ctrl+S must not write over the last campaign's slot
     if (tutorial || scenarioId) { this.tutorial = tutorial ?? null; this.scenario = scenarioId ?? null; this.snap = this.build(); this.emit(); }
   }
 
@@ -285,7 +287,14 @@ export class RealSimBridge implements SimBridge {
     if (this.sim.pendingEvents.length > 400) this.collect();
     const expired = this.pending.filter((p) => p.expiresDay <= this.sim.world.day);
     if (expired.length) {
-      for (const p of expired) this.engine.resolved(p.id, this.sim.world.day);
+      // A card that lapses unanswered says so (deep dive #32), so it does not just vanish from the dock.
+      for (const p of expired) {
+        this.engine.resolved(p.id, this.sim.world.day);
+        // An option with no command is what happens anyway (a delivery card's "fly" when the scheduler already uses the aircraft,
+        // else its "spare"); name the first such option so the player knows the outcome.
+        const stays = p.options.find((o) => o.id in p.commands && p.commands[o.id] === null);
+        this.say(this.sim.world.day, "info", `${p.title.replace(/\.$/, "")}: no answer in ${DECISION_PARAMS.expiryDays} days, so the card closed.${stays ? ` The default holds: ${stays.label.charAt(0).toLowerCase()}${stays.label.slice(1)}.` : ""}`);
+      }
       this.pending = this.pending.filter((p) => !expired.includes(p));
       }
   }

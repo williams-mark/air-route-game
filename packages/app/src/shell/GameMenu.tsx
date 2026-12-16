@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { bridge } from "../sim/useSim";
+import { campaignOf } from "@arg/sim";
 import { useUi } from "../store";
 import { useToasts } from "../routes/store";
 import { saveToSlot } from "../save/saves";
 import { quickSave } from "../save/SaveUi";
+import { GoalPanel } from "../scenarios/GoalPanel";
 
 /**
  * "Game" menu in the top bar: the visible way to save, load and leave a game (Ctrl+S and the command palette still work).
@@ -13,6 +15,10 @@ import { quickSave } from "../save/SaveUi";
 export function GameMenu() {
   const [open, setOpen] = useState(false);
   const [confirmQuit, setConfirmQuit] = useState(false);
+  const [goal, setGoal] = useState(false);
+  // Read when the menu renders (it re-renders on opening): a campaign game has a goal or a grade to show.
+  const live = bridge.getSim?.() ?? null;
+  const campaign = !!live && !!campaignOf(live);
   const wrap = useRef<HTMLDivElement>(null);
   const setDialog = useUi((s) => s.setSaveDialog);
   const setStart = useUi((s) => s.setStartOpen);
@@ -44,6 +50,7 @@ export function GameMenu() {
       <button className="pill-btn game-menu-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => (open ? close() : setOpen(true))}>Game</button>
       {open && (
         <div className="game-menu-list" role="menu" aria-label="Game">
+          {campaign && <button role="menuitem" data-testid="menu-goal" onClick={() => { close(); setGoal(true); }}>Goal and standing…</button>}
           <button role="menuitem" onClick={() => { close(); void quickSave(); }}>Quick save <kbd>Ctrl+S</kbd></button>
           <button role="menuitem" onClick={() => { close(); setDialog("save"); }}>Save to a slot or file…</button>
           <button role="menuitem" onClick={() => { close(); setDialog("load"); }}>Load a game…</button>
@@ -61,6 +68,7 @@ export function GameMenu() {
           )}
         </div>
       )}
+      {goal && <GoalPanel onClose={() => setGoal(false)} />}
     </div>
   );
 }

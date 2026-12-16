@@ -6,10 +6,10 @@ import { useUi } from "../store";
 import { useOffersUi } from "../offers/store";
 import { closesIn, KIND_BADGE } from "../offers/format";
 import { IconAlert, IconBell, IconChevron, IconGood, IconInfo, IconTag, IconWarn } from "../shell/icons";
-import { clampPos, cornerPos, sortDecisions, unresolvedCount, visibleNotices, type Corner, type Pt, type Rect, type Size } from "./dockLogic";
+import { clampPos, cornerPos, sortDecisions, unresolvedCount, visibleNotices, noticeRouteId, type Corner, type Pt, type Rect, type Size } from "./dockLogic";
 import { useDock } from "./dockStore";
 import { dealUsd } from "@arg/sim";
-import { integrationFinished, integrationView } from "../deals/helpers";
+import { integrationFinished, integrationReview, integrationView, REVIEW_DAYS } from "../deals/helpers";
 import "./dock.css";
 import "../offers/offers.css";
 
@@ -69,7 +69,9 @@ export function NotificationDock() {
   const integ = useSimSelector(() => bridge.getSim?.()?.deals?.integration ?? null);
   const integOpen = (() => { const s = integ ? bridge.getSim?.() : null; const v = s ? integrationView(s) : null; return v !== null && !integrationFinished(v); })();
   const setDealPanel = useUi((s) => s.setDealPanel);
-  const dealRows = (deal ? 1 : 0) + (integOpen ? 1 : 0);
+  // The 30-day review (#51): a dock row from day 30 after closing until it is marked read.
+  const reviewDue = useSimSelector(() => { const s = bridge.getSim?.(); const r = s ? integrationReview(s) : null; return r !== null && !r.read; });
+  const dealRows = (deal ? 1 : 0) + (integOpen ? 1 : 0) + (reviewDue && !integOpen ? 1 : 0);
   const view = useUi((s) => s.view);
   const snoozed = useUi((s) => s.snoozed);
   const snooze = useUi((s) => s.snooze);
@@ -184,6 +186,16 @@ export function NotificationDock() {
             </button>
           </li>
         )}
+        {reviewDue && !integOpen && integ && (
+          <li className="dock-row dock-decision dock-deal">
+            <button type="button" className="dock-row-head" onClick={() => setDealPanel("integration")} data-testid="dock-integ-review">
+              <span className="dock-ico"><IconBell size={15} /></span>
+              <span className="dock-kicker">Review</span>
+              <span className="dock-title">{integ.rivalName}: the first {REVIEW_DAYS} days</span>
+              <span className="dock-chev"><IconChevron size={14} /></span>
+            </button>
+          </li>
+        )}
         {sortDecisions(sim.decisions, snoozed).map((d) => {
           const k = `d:${d.id}`;
           const later = snoozed.includes(d.id);
@@ -249,6 +261,14 @@ export function NotificationDock() {
                 <span className={`dock-title ${isOpen ? "full" : ""}`}>{n.text}</span>
                 <time>{formatDay(n.day).slice(4, -5)}</time>
               </button>
+              {isOpen && (() => {
+                const routeId = noticeRouteId(n.text, bridge.getSim?.()?.world.routes ?? []);
+                return routeId ? (
+                  <div className="dock-row-body">
+                    <button type="button" className="link-btn" data-testid="notice-route" onClick={() => { setView("routes"); select({ kind: "route", id: routeId }); }}>Inspect your route</button>
+                  </div>
+                ) : null;
+              })()}
             </li>
           );
         })}

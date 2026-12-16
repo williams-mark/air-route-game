@@ -15,7 +15,7 @@ import type { SimState } from "../state";
 import { aircraftBookValueUsd, orderedAircraftValueUsd, overdraftInterestUsd, scheduledBalances } from "./credit";
 import { fuelExposure } from "./exposure";
 import { homeHubOf } from "../fleet/hubs";
-import { jetAPriceUsdPerGallon } from "./fuel";
+import { fuelSeedOf, jetAPriceUsdPerGallon } from "./fuel";
 import { dayToDate } from "../time/calendar";
 
 export const VALUATION_PARAMS = {
@@ -116,7 +116,7 @@ export function companyValuation(state: SimState): ValuationPoint {
   // Fuel: today's burn at today's price, against the same burn at the average price over the earnings window.
   const fuel = fuelExposure(state, 1);
   const home = state.airports.find((a) => a.id === homeHubOf(state));
-  const quote = (d: Day) => jetAPriceUsdPerGallon(d, home ?? "CA", state.world.seed);
+  const quote = (d: Day) => jetAPriceUsdPerGallon(d, home ?? "CA", fuelSeedOf(state));
   let fuelAdjustmentUsd = 0;
   if (n > 0 && fuel.weeklyUsd > 0) {
     const samples: number[] = [];

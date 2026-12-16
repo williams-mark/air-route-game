@@ -127,7 +127,7 @@ export interface SimBridge {
   /** Save/load support (real bridge only). */
   serialize?(): SaveFile;
   loadGame?(save: SaveFile): void;
-  newGame?(seed: number, options?: { hub?: string; name?: string; startYear?: number; presentYear?: number; campaignYears?: number | null; startFleet?: ReadonlyArray<readonly [string, number]>; difficulty?: "easy" | "medium" | "hard"; pandemic?: boolean; tutorial?: TutorialState; scenario?: string }): void;
+  newGame?(seed: number, options?: { hub?: string; name?: string; startYear?: number; presentYear?: number; campaignYears?: number | null; startFleet?: ReadonlyArray<readonly [string, number]>; difficulty?: "easy" | "medium" | "hard"; pandemic?: boolean; takeoverBidDays?: number; fuelShocks?: ReadonlyArray<{ afterDays: number; size: number; phi?: number }>; tutorial?: TutorialState; scenario?: string }): void;
   /** Tutorial mode (real bridge only). */
   setTutorial?(t: TutorialState | null): void;
   /** Test and demo hook (real bridge only): a rival bids for the airline now if one can. True if a bid opened. */

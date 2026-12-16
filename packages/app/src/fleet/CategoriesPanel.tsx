@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { categoryBlockHours, type AircraftCategory, type SimState } from "@arg/sim";
+import { categoryBlockHours, categoryMembers, flownBlockHours, homeHubOf, hubOfAircraft, type AircraftCategory, type SimState } from "@arg/sim";
 import { shortTypeLabel } from "../aircraft/names";
 import { bridge } from "../sim/useSim";
 import { useToasts } from "../routes/store";
@@ -27,6 +27,7 @@ export function CategoriesPanel({ sim, hub = "all", categories, members, ownedTy
   const [editing, setEditing] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
   const [editTypes, setEditTypes] = useState<string[]>([]);
+  const memberIds = sim ? categoryMembers(sim.planner, sim.world.fleet) : new Map<string, string[]>();
   const typeOptions = [...new Set([...ownedTypeIds, ...categories.flatMap((c) => c.autoTypeIds)])].sort((a, b) => byName(shortTypeLabel(a), shortTypeLabel(b)));
   const run = (cmd: Parameters<typeof bridge.dispatch>[0], good: string) => {
     const res = bridge.dispatch(cmd);
@@ -51,10 +52,12 @@ export function CategoriesPanel({ sim, hub = "all", categories, members, ownedTy
       {categories.length > 0 && (
         <div className="table-wrap">
         <table className="data cat-table">
-          <thead><tr><th scope="col">Category</th><th scope="col">Aircraft{at ? ` at ${at}` : ""}</th><th scope="col">Automatic types</th><th scope="col">Block h / wk{at ? ` at ${at}` : ""} (used / available)</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
+          <thead><tr><th scope="col">Category</th><th scope="col">Aircraft{at ? ` at ${at}` : ""}</th><th scope="col">Automatic types</th><th scope="col" title="Planned: hours the category's routes are scheduled to need. Flown: hours its aircraft actually flew last week, on any route.">Planned / available h / wk{at ? ` at ${at}` : ""}</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>
             {categories.map((c) => {
               const h = sim ? categoryBlockHours(sim, c.id, at) : { used: 0, available: 0, free: 0 };
+              const ids = sim ? new Set(memberIds.get(c.id) ?? []) : null;
+              const flown = sim && ids ? flownBlockHours(sim, (ac) => ids.has(ac.id) && ac.status === "active" && (!at || hubOfAircraft(ac, homeHubOf(sim)) === at)) : 0;
               return editing === c.id ? (
                 <tr key={c.id}>
                   <td><input aria-label="Category name" value={editName} maxLength={40} onChange={(e) => setEditName(e.target.value)} /></td>
@@ -70,7 +73,7 @@ export function CategoriesPanel({ sim, hub = "all", categories, members, ownedTy
                   <th scope="row">{c.name}</th>
                   <td>{members.get(c.id) ?? 0}</td>
                   <td>{c.autoTypeIds.length ? c.autoTypeIds.map(shortTypeLabel).sort(byName).join(", ") : <span className="hint">none</span>}</td>
-                  <td className={h.free < 0 ? "neg" : undefined}>{hours(h.used)} / {hours(h.available)}</td>
+                  <td className={h.free < 0 ? "neg" : undefined}>{hours(h.used)} / {hours(h.available)} <span className="hint">· {hours(flown)} flown</span></td>
                   <td className="cat-actions">
                     <button type="button" onClick={() => { setEditing(c.id); setEditName(c.name); setEditTypes(c.autoTypeIds); }}>Edit</button>
                     <button type="button" onClick={() => { if (window.confirm(`Delete "${c.name}"? Its routes go back to being flown by their own aircraft type.`)) run({ kind: "deleteCategory", categoryId: c.id }, `Category "${c.name}" deleted.`); }}>Delete</button>

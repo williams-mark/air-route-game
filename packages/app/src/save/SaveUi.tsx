@@ -12,7 +12,7 @@ import { bridge } from "../sim/useSim";
 import { formatDate, formatMoney } from "../sim/format";
 import { useUi } from "../store";
 import { useToasts } from "../routes/store";
-import { exportToFile, importFromFile, latestSlot, loadFromSlot, parseSeed, saveToSlot, slotName, type Outcome } from "./saves";
+import { exportToFile, importFromFile, latestSlot, loadFromSlot, parseSeed, QUICK_SLOT_KEY, rememberQuickSlot, saveToSlot, slotName, type Outcome } from "./saves";
 import { ALL_SLOTS, getStore, MANUAL_SLOTS, type SlotId, type SlotMeta } from "./store";
 import { Modal } from "../shell/Modal";
 import { initialTutorial, TUTORIAL_FLEET, TUTORIAL_HUB, TUTORIAL_SEED, TUTORIAL_YEAR } from "../tutorial/script";
@@ -88,7 +88,7 @@ export function SaveDialog() {
   const doSave = async (slot: SlotId) => {
     setBusy(true);
     const o = await saveToSlot(bridge, slot);
-    if (o.ok) { try { localStorage.setItem("arg-lastslot", slot); } catch { /* ignore */ } }
+    if (o.ok) rememberQuickSlot(slot);
     setBusy(false); refresh(); finish(o, false);
   };
   const doLoad = async (slot: SlotId) => { setBusy(true); const o = await loadFromSlot(bridge, slot); setBusy(false); finish(o, true); };
@@ -119,7 +119,7 @@ export function SaveDialog() {
 /** Ctrl+S: save to the last manual slot used. With none chosen yet, open the save dialog so the player picks one. */
 export async function quickSave(): Promise<void> {
   let slot: SlotId | null = null;
-  try { const s = localStorage.getItem("arg-lastslot") as SlotId | null; if (s && MANUAL_SLOTS.includes(s)) slot = s; } catch { /* ignore */ }
+  try { const s = localStorage.getItem(QUICK_SLOT_KEY) as SlotId | null; if (s && MANUAL_SLOTS.includes(s)) slot = s; } catch { /* ignore */ }
   if (slot === null) { useUi.getState().setSaveDialog("save"); return; }
   const o = await saveToSlot(bridge, slot);
   const day = bridge.getState().day;
@@ -160,7 +160,7 @@ export function StartScreen() {
   const [slotBusy, setSlotBusy] = useState(false);
   const [scenarios, setScenarios] = useState(false);
   const startScenario = (sc: Scenario) => {
-    bridge.newGame?.(sc.seed, { hub: sc.hub, name: sc.airline, startYear: sc.year, presentYear, campaignYears: sc.campaignYears, difficulty: sc.difficulty, scenario: sc.id, ...(sc.pandemic ? { pandemic: true } : {}) });
+    bridge.newGame?.(sc.seed, { hub: sc.hub, name: sc.airline, startYear: sc.year, presentYear, campaignYears: sc.campaignYears, difficulty: sc.difficulty, scenario: sc.id, ...(sc.pandemic ? { pandemic: true } : {}), ...(sc.takeoverBidDays !== undefined ? { takeoverBidDays: sc.takeoverBidDays } : {}), ...(sc.fuelShocks ? { fuelShocks: sc.fuelShocks } : {}) });
     bridge.setSpeed(0);
     begin({ ok: true, message: `${sc.airline}: ${goalText(sc.goal)} Paused: press Space to start.` });
     useUi.setState({ briefing: true });

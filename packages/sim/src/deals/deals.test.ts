@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { aircraftTypes, airports } from "@arg/data";
 import { applyCommand, makeSave, parseSave, runDays, startingScenario, stepDay, type SimState } from "../index";
 import {
-  DEAL_PARAMS, answerBuyerCounter, answerSellerBid, brandCostsUsd, buyerPriceCapUsd, combinedCashUsd, commitmentCostUsd, counterRisk, forceInboundBid, inboundBid,
-  fitInheritedFrequencies, maxPurchasePriceUsd, MERGE_FIT_SHARE, mergeRival, openingBidUsd, playerReserveUsd, rivalDealValueUsd, type Deal,
+  COMMITMENT_WARN_DAYS, DEAL_PARAMS, answerBuyerCounter, answerSellerBid, brandCostsUsd, buyerPriceCapUsd, combinedCashUsd, commitmentCostUsd, counterRisk, forceInboundBid, inboundBid,
+  fitInheritedFrequencies, maxPurchasePriceUsd, MERGE_FIT_SHARE, mergeRival, openingBidUsd, playerReserveUsd, reviewDeals, rivalDealValueUsd, type Deal,
 } from "./index";
 import { makeRng } from "../rng";
 import { countedRoutes } from "../campaign/campaign";
@@ -124,6 +124,12 @@ describe("deal engine", () => {
     s = stepDay(s);
     expect(s.deals!.active).toBeNull();
     expect(s.deals!.log.at(-1)).toMatchObject({ status: "closed", id: accepted.id });
+    // The checklist can compare the preview at signing with closing: both are kept, and each adds up the same way.
+    expect(accepted.signing).toBeDefined();
+    const integ = s.deals!.integration!;
+    expect(integ.signing).toEqual(accepted.signing);
+    for (const c of [integ.signing!, integ.closing!]) expect(c.cashUsd).toBeCloseTo(combinedCashUsd({ buyerCashUsd: c.buyerCashUsd, targetCashUsd: c.targetCashUsd, priceUsd: accepted.terms.priceUsd, transitionUsd: c.transitionUsd }), 4);
+    expect(integ.closing!.targetCashUsd).toBeCloseTo(eve.world.cash, -6);
     const gone = rivalOf(s);
     expect(gone.status).toBe("acquired");
     expect(gone.fleet).toEqual([]);
@@ -196,6 +202,8 @@ describe("deal engine", () => {
     // The cash log explains the change in two lines.
     const lines = inbound.world.cashLog!.slice(-2);
     expect(lines[0]!.amountUsd + lines[1]!.amountUsd).toBeCloseTo(inbound.world.cash - bid.world.cash, 4);
+    // The deal record carries the same one-time cash, so the value bridge can show it on its own line.
+    expect(inbound.deals!.log.at(-1)!.cashUsd).toBeCloseTo(lines[0]!.amountUsd + lines[1]!.amountUsd, 4);
   });
 
   it("a buyer that can no longer pay at closing fails the deal and nothing moves", () => {
@@ -227,6 +235,15 @@ describe("deal engine", () => {
     expect(cur.weeklyFrequency).toBeGreaterThanOrEqual(floor.min);
     const after = { ...merged, world: { ...merged.world, day: floor.untilDay } };
     expect(applyCommand(after, { kind: "closeRoute", id: route.id }).result).toMatchObject({ ok: true });
+    // The player hears two weeks ahead and on the day it ends (deep dive #32), once each.
+    const said = (st: SimState) => st.pendingEvents.filter((e) => e.kind === "notice" && e.text.includes(`commitment on ${cur.origin}-${cur.destination}`)).map((e) => (e as { text: string }).text);
+    const at = (d: number) => reviewDeals({ ...merged, pendingEvents: [], world: { ...merged.world, day: d } });
+    expect(said(at(floor.untilDay - COMMITMENT_WARN_DAYS))).toEqual([expect.stringContaining(`ends in ${COMMITMENT_WARN_DAYS} days`)]);
+    expect(said(at(floor.untilDay))).toEqual([expect.stringContaining("has ended")]);
+    expect(said(at(floor.untilDay - 1))).toEqual([]);
+    // A two-week commitment does not warn on the closing day, beside the merger notice that set it.
+    const short: SimState = { ...merged, pendingEvents: [], deals: { ...merged.deals!, integration: { ...merged.deals!.integration!, floors: { [route.id]: { min: floor.min, untilDay: merged.deals!.integration!.day + COMMITMENT_WARN_DAYS } } } } };
+    expect(said(reviewDeals({ ...short, world: { ...short.world, day: short.deals!.integration!.day } }))).toEqual([]);
   });
 
   it("declining sets a cooldown; a rival in cooldown does not bid; an unanswered offer lapses", () => {
@@ -352,4 +369,17 @@ describe("merge fits the inherited schedule to the inherited aircraft", () => {
     const covered = new Set(Object.values(s.planner!.categories!).flatMap((c) => c.autoTypeIds));
     expect(s.world.fleet.filter((a) => !covered.has(a.typeId)).map((a) => a.typeId)).toEqual([]);
   }, 60000);
+});
+
+describe("scripted takeover (acquisition scenario)", () => {
+  it("a rival bids on the scripted day (once it can value the player), pausing the clock, and the script clears so it fires once", () => {
+    const s0 = startingScenario(airports, aircraftTypes, 2015, { rivalField: "world", takeoverBidDays: 95 });
+    expect(s0.deals?.scriptedBidDay).toBe(s0.world.day + 95);
+    let s = runDays(s0, 94);
+    expect(s.deals?.active ?? null).toBeNull();
+    s = runDays({ ...s, speed: 1 }, 2);
+    expect(s.deals!.active).toMatchObject({ direction: "inbound", status: "offered" });
+    expect(s.speed).toBe(0);
+    expect(s.deals!.scriptedBidDay).toBeUndefined();
+  });
 });

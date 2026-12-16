@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { aircraftTypes, airports } from "@arg/data";
 import {
   applyCommand, defaultLayout, campaignReview, campaignReviewDue, continueEndless, gradeFor, jan1Day, markCampaignReview, parseSave, makeSave,
-  recordCampaignDay, runDays, scoreOf, startCampaign, startingScenario, stepDay, type SimState,
+  recordCampaignDay, routeProfitWeeks, runDays, scoreOf, startCampaign, startingScenario, stepDay, type SimState,
 } from "../index";
 
 const fresh = (seed = 1, options: Parameters<typeof startingScenario>[3] = {}): SimState => startingScenario(airports, aircraftTypes, seed, options);
@@ -199,5 +199,27 @@ describe("score and grade", () => {
     expect(["A", "B", "C", "D", "F"]).toContain(r.score.grade);
     expect(r.routes).toBe(4);
     expect(r.rivals).not.toBeNull();
+  });
+});
+
+describe("route profit streaks", () => {
+  it("each weekly check adds a week while the route makes money and resets it on a loss; acquired routes wait to count", () => {
+    let s = startingScenario(airports, aircraftTypes, 2015, { campaignYears: 2 });
+    const [first] = s.world.routes;
+    // Replay the rule by hand: on each day divisible by 7, a profitable week adds one and a loss resets to zero.
+    let expected: number | undefined;
+    for (let i = 0; i < 29; i++) {
+      const day = s.world.day;
+      s = stepDay(s);
+      const rep = s.routeReports[first!.id]!;
+      if (day % 7 === 0) expected = rep.evaluation.profit > 0 ? (expected ?? 0) + 1 : 0;
+      expect(rep.profitWeeks).toBe(expected);
+    }
+    expect(expected).toBeGreaterThanOrEqual(4);
+    const review = campaignReview(s)!;
+    expect(review.routeProfitWeeks).toEqual(routeProfitWeeks(s));
+    expect(review.routeProfitWeeks.length).toBe(s.world.routes.length);
+    const acquired: SimState = { ...s, deals: { ...(s.deals ?? { active: null, log: [], integration: null }), acquiredRoutes: { [first!.id]: s.world.day } } as SimState["deals"] };
+    expect(routeProfitWeeks(acquired).length).toBe(s.world.routes.length - 1);
   });
 });

@@ -288,7 +288,11 @@ export function acceptDeal(state: SimState, brand: DealBrand): { state: SimState
   const refusal = acceptRefusal(state, brand);
   if (refusal) return { state, outcome: { ok: false, code: activeDeal(state) ? "deal_refused" : "no_deal", message: refusal } };
   const deal = activeDeal(state)!;
-  const next: Deal = { ...deal, status: "accepted", brand, closingDay: state.world.day + DEAL_PARAMS.closingDays };
+  const air = state.rivals!.airlines.find((a) => a.id === deal.rivalId)!;
+  const [buyerCashUsd, targetCashUsd] = deal.direction === "inbound" ? [air.cash, state.world.cash] : [state.world.cash, air.cash];
+  const transitionUsd = brandCostsUsd(state, air)[brand];
+  const signing = { buyerCashUsd, targetCashUsd, transitionUsd, cashUsd: combinedCashUsd({ buyerCashUsd, targetCashUsd, priceUsd: deal.terms.priceUsd, transitionUsd }) };
+  const next: Deal = { ...deal, status: "accepted", brand, closingDay: state.world.day + DEAL_PARAMS.closingDays, signing };
   const text = `Agreed: ${deal.direction === "inbound" ? `${deal.rivalName} buys ${state.airlineName}` : `you buy ${deal.rivalName}`} for ${dealUsd(deal.terms.priceUsd)}. Closing in ${DEAL_PARAMS.closingDays} days; you run the airline as usual until closing day.`;
   return { state: withActive(state, next, text), outcome: { ok: true, deal: next, reply: text } };
 }
@@ -328,8 +332,32 @@ export function closeDueDeal(state: SimState): SimState {
   return mergeRival(state, deal);
 }
 
+/** Days before a takeover commitment ends that the player is told (deep dive #32: contracts that expire say so). */
+export const COMMITMENT_WARN_DAYS = 14;
+
+/** Notices for takeover commitments ending in COMMITMENT_WARN_DAYS days and today. Keyed on the exact day, so each is said once. */
+function commitmentNotices(state: SimState): SimState {
+  const integ = state.deals?.integration;
+  const floors = integ?.floors;
+  if (!integ || !floors) return state;
+  const day = state.world.day;
+  const texts: string[] = [];
+  for (const [id, f] of Object.entries(floors)) {
+    const r = state.world.routes.find((x) => x.id === id);
+    if (!r) continue;
+    const name = `${r.origin}-${r.destination}`;
+    // Not on the closing day itself: a two-week commitment would warn beside the merger notice that set it.
+    if (f.untilDay - day === COMMITMENT_WARN_DAYS && day > integ.day) texts.push(`The takeover commitment on ${name} (at least ${f.min} round trips a week) ends in ${COMMITMENT_WARN_DAYS} days, on ${dayLabel(f.untilDay)}.`);
+    else if (f.untilDay === day) texts.push(`The takeover commitment on ${name} has ended. You can set its frequency freely again.`);
+  }
+  if (!texts.length) return state;
+  const events = texts.map((text) => ({ kind: "notice", day, text }) as SimEvent);
+  return { ...state, pendingEvents: [...state.pendingEvents, ...events].slice(-state.params.eventQueueLimit) };
+}
+
 /** Lapse unanswered offers; on its monthly review day a qualifying rival may bid. After the rivals step. */
-export function reviewDeals(state: SimState): SimState {
+export function reviewDeals(input: SimState): SimState {
+  const state = commitmentNotices(input);
   const deal = activeDeal(state);
   const day = state.world.day;
   if (deal && deal.status === "offered" && day > deal.replyBy) {
@@ -337,6 +365,14 @@ export function reviewDeals(state: SimState): SimState {
     return endDeal(state, { ...deal, status: "lapsed" }, "lapsed", text);
   }
   if (deal || !state.rivals || state.campaign?.reviewDay != null) return state;
+  const scripted = dealsOf(state).scriptedBidDay;
+  if (scripted !== undefined && day >= scripted) {
+    // Until a buyer can price the player (its first full valuation, about 90 days in) the script waits and tries again daily.
+    const { scriptedBidDay: _fired, ...rest } = dealsOf(state);
+    const bid = forceInboundBid({ ...state, deals: rest });
+    if (bid) return bid;
+    return state;
+  }
   if (day < dealsOf(state).nextInboundDay) return state;
   for (const air of state.rivals.airlines) {
     if (air.status !== "active" || (day + hash32(air.id)) % 28 !== 0) continue;

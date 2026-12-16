@@ -130,7 +130,7 @@ export const AirMap = forwardRef<AirMapHandle, AirMapProps>(function AirMap(prop
         if (!o || !info.layer) { setTip(null); return; }
         const id = info.layer.id;
         let text = "";
-        if (id === "routes") {
+        if (id === "routes" || id === "route-casing") {
           const g = o as RouteGeo;
           text = `${g.o.id} → ${g.d.id} · ${g.route.weeklyFrequency}/wk · ${tierWord[g.route.tier]} · ${Math.round(g.km)} km`;
         } else if (id === "rival-routes") {
@@ -145,7 +145,7 @@ export const AirMap = forwardRef<AirMapHandle, AirMapProps>(function AirMap(prop
       onClick: (info) => {
         if (!info.object || !info.layer) return;
         const id = info.layer.id;
-        if (id === "routes") cbRef.current.onSelectRoute?.((info.object as RouteGeo).route.id);
+        if (id === "routes" || id === "route-casing") cbRef.current.onSelectRoute?.((info.object as RouteGeo).route.id);
         else if (id === "airports" || id === "airport-glyph") cbRef.current.onSelectAirport?.((info.object as Airport).id);
       },
     });
@@ -257,8 +257,17 @@ export const AirMap = forwardRef<AirMapHandle, AirMapProps>(function AirMap(prop
   useEffect(() => {
     const map = mapRef.current, b = networkBounds(props.networkFit?.points ?? []);
     if (!map || !ready || fitNonce === 0 || !b) return;
-    const cam = map.cameraForBounds([[b[0], b[1]], [b[2], b[3]]], { padding: pad, maxZoom: 6.5 });
-    if (cam) map.jumpTo(cam);
+    // cameraForBounds misplaces a box past 180° (a network across the Pacific: Haneda to the US came out centred on
+    // Mexico), so fit the box shifted to centre on 0° and put the camera on the real centre.
+    // The preset camera leaves its padding on the map, and cameraForBounds adds that to its own, which put an HND
+    // network off screen; stop any preset flight and clear it first. The returned centre keeps the side-panel offset.
+    map.stop();
+    map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
+    const mid = (b[0] + b[2]) / 2;
+    const cam = map.cameraForBounds([[b[0] - mid, b[1]], [b[2] - mid, b[3]]], { padding: pad, maxZoom: 6.5 });
+    if (!cam?.center) return;
+    const c = maplibregl.LngLat.convert(cam.center);
+    map.jumpTo({ ...cam, center: [((c.lng + mid + 540) % 360) - 180, c.lat] });
   }, [fitNonce, ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Theme restyle.

@@ -24,7 +24,8 @@ export function ScenariosPage({ onBack, onStart }: { onBack: () => void; onStart
             <button key={s.id} type="button" role="radio" aria-checked={pick.id === s.id} className="scn-card" data-testid={`scenario-${s.id}`} onClick={() => setPick(s)}>
               <span className="scn-pic">{img && <img src={img} alt="" loading="lazy" />}</span>
               <strong>{s.title}</strong>
-              <span className="scn-meta">{s.year} {"·"} {s.hub} {"·"} <span className={`scn-diff scn-${s.difficulty}`}>{DIFF[s.difficulty]}</span></span>
+              <span className="scn-meta">{s.year} {"·"} {s.hub} {"·"} {s.campaignYears} {s.campaignYears === 1 ? "year" : "years"}</span>
+              <span className={`scn-meta scn-diff scn-${s.difficulty}`}>{DIFF[s.difficulty]}</span>
             </button>
           );
         })}

@@ -6,6 +6,11 @@ describe("views and shortcuts", () => {
     const ids = VIEWS.map((v) => v.id);
     expect(ids.slice(ids.indexOf("fleet"), ids.indexOf("fleet") + 3)).toEqual(["fleet", "hubs", "farepolicy"]);
   });
+  it("lists the views in contiguous groups, Settings last", () => {
+    const groups = VIEWS.map((v) => v.group);
+    const runs = groups.filter((g, i) => i === 0 || groups[i - 1] !== g);
+    expect(runs).toEqual(["ops", "commercial", "company", "settings"]);
+  });
   it("keeps every shortcut unique and the old digit keys on their views", () => {
     const keys = VIEWS.map((v) => v.key);
     expect(new Set(keys).size).toBe(keys.length);

@@ -85,7 +85,8 @@ export function MapView() {
   const sel = ui.selection;
   const selRoute = sel?.kind === "route" ? routes.find((r) => r.id === sel.id) : undefined;
   const padding = useMemo(() => ({ top: 70, left: 70, right: window.innerWidth > 900 ? 360 : 40, bottom: 210 }), []);
-  const dot = (tier: keyof typeof TIER_VAR) => ({ background: `var(${TIER_VAR[tier]})` });
+  // The loss swatch is dashed, like losing routes on the map.
+  const dot = (tier: keyof typeof TIER_VAR) => ({ background: tier === "loss" ? `repeating-linear-gradient(90deg, var(${TIER_VAR[tier]}) 0 4px, transparent 4px 7px)` : `var(${TIER_VAR[tier]})` });
   // Clicking a city opens a new route there (owner, 22 Nov 2026; the airport information panel is gone). One of the player's hubs
   // or outstations becomes the origin; any other city becomes the destination from the home hub. With the creator open, a click
   // fills the end being picked, as before.

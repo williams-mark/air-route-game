@@ -250,7 +250,8 @@ export function mergeRival(state: SimState, deal: Deal): SimState {
   const floors: IntegrationState["floors"] = {};
   const c = deal.terms.commitment;
   if (c && routes.some((r) => r.id === c.routeId)) floors[c.routeId] = { min: c.minFrequency, untilDay: day + c.weeks * 7 };
-  const integration: IntegrationState = { dealId: deal.id, day, rivalName: rival.name, duplicates, floors, inheritedAircraft: inherited, done: [], ...(trimmed.length ? { trimmed } : {}) };
+  const integration: IntegrationState = { dealId: deal.id, day, rivalName: rival.name, duplicates, floors, inheritedAircraft: inherited, done: [], ...(trimmed.length ? { trimmed } : {}),
+    ...(deal.signing ? { signing: deal.signing } : {}), closing: { buyerCashUsd: buyer, targetCashUsd: target, transitionUsd, cashUsd: cash } };
   const closed: Deal = { ...deal, status: "closed" };
   const deals = state.deals!;
 
@@ -281,7 +282,7 @@ export function mergeRival(state: SimState, deal: Deal): SimState {
     deals: {
       ...deals,
       active: null,
-      log: [...deals.log, { id: closed.id, direction: closed.direction, rivalId: closed.rivalId, rivalName: closed.rivalName, openedDay: closed.openedDay, endDay: day, status: "closed", priceUsd: closed.terms.priceUsd }],
+      log: [...deals.log, { id: closed.id, direction: closed.direction, rivalId: closed.rivalId, rivalName: closed.rivalName, openedDay: closed.openedDay, endDay: day, status: "closed", priceUsd: closed.terms.priceUsd, cashUsd: cash - state.world.cash }],
       integration,
       acquiredRoutes,
     },

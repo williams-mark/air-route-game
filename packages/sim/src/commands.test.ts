@@ -82,6 +82,23 @@ describe("updateRoute / closeRoute", () => {
     expect(applyCommand(over, { kind: "updateRoute", id: r.id, patch: { fares: { ...r.fares, Y: r.fares.Y + 10 } } }).result.ok).toBe(true);
   });
 
+  it("a refused raise names the other types that fly the route today and says only its own type's hours count", () => {
+    const s0 = sc();
+    const r = s0.world.routes.find((x) => s0.world.fleet.filter((a) => a.typeId === x.typeId).length > 0)!;
+    const sub = s0.world.fleet.find((a) => a.typeId !== r.typeId)!;
+    const subName = s0.aircraftTypes.find((t) => t.id === sub.typeId)!.name;
+    const over = {
+      ...s0,
+      world: { ...s0.world, fleet: s0.world.fleet.filter((a) => a.typeId !== r.typeId) },
+      // Only the schedule's aircraft list matters to the message.
+      routeReports: { ...s0.routeReports, [r.id]: { scheduling: { aircraftIds: [sub.id] } } as unknown as (typeof s0.routeReports)[string] },
+    };
+    const raise = applyCommand(over, { kind: "updateRoute", id: r.id, patch: { weeklyFrequency: r.weeklyFrequency + 1 } }).result;
+    expect(raise.ok).toBe(false);
+    expect(!raise.ok && raise.message).toContain(`The ${subName} also flies it today`);
+    expect(!raise.ok && raise.message).toMatch(/size category/);
+  });
+
   it("patches frequency and fares, validates the result", () => {
     const s0 = sc();
     const id = s0.world.routes[0]!.id;

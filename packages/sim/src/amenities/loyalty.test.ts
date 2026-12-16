@@ -102,6 +102,9 @@ describe("the amenity preview", () => {
     expect(p.dailyCost.candidate).toBeGreaterThan(p.dailyCost.current);
     expect(p.fitWeeks).toBe(0);
     expect(p.example).not.toBeNull();
+    // Per route: the same two runs, so the routes add up to the network change and the example is one of them.
+    expect(Object.values(p.byRoute).reduce((t, x) => t + x, 0)).toBeCloseTo(p.weekly.passengers, 6);
+    expect(p.byRoute[p.example!.routeId]).toBeCloseTo(p.example!.passengers, 9);
   });
 
   it("says how long a new system takes to fit", () => {

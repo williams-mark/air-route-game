@@ -5,6 +5,7 @@ import { aircraftTypes, airports, canFlyRoute, distanceKm } from "@arg/data";
 import {
   benchmarkFare, benchmarkFareFor, competitorItinerariesFor, type RivalsState, fareScaleForTargetLoadFactor, scaleFares, matchingPolicy, routeFeasibilityError, daysInMonth, dayToDate, pairMarket, previewNewRoute, previewRoutePatch, seasonalRouteProfit, simulateRouteWeek,
   type OnwardStatus, type RoutePatch, type RoutePreview, type RouteReport, type RouteWeek, type SimState,
+  type FuelSeed,
 } from "@arg/sim";
 import type { ProfitTier } from "../map/types";
 
@@ -36,10 +37,10 @@ export const routeName = (r: Pick<Route, "origin" | "destination">) => `${r.orig
  */
 let liveRivals: () => RivalsState | null | undefined = () => null;
 export function setLiveRivalsSource(fn: () => RivalsState | null | undefined): void { liveRivals = fn; }
-/** The running game's world seed, which drives the fuel market wobble (sim finance/fuel.ts); undefined before a game loads. */
-let liveFuelSeed: () => number | undefined = () => undefined;
-export function setLiveFuelSeedSource(fn: () => number | undefined): void { liveFuelSeed = fn; }
-export const currentFuelSeed = (): number | undefined => liveFuelSeed();
+/** The running game's fuel seed (world seed plus any scenario fuel shocks, sim `fuelSeedOf`); undefined before a game loads. */
+let liveFuelSeed: () => FuelSeed | undefined = () => undefined;
+export function setLiveFuelSeedSource(fn: () => FuelSeed | undefined): void { liveFuelSeed = fn; }
+export const currentFuelSeed = (): FuelSeed | undefined => liveFuelSeed();
 
 /** The world field's competing itineraries on a pair (undefined outside the world field: the sim's stand-in rival applies). */
 export function liveCompetitors(origin: Id, destination: Id, world: World = dataWorld) {

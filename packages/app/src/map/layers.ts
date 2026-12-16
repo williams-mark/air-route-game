@@ -57,7 +57,8 @@ const ON_TOP = { depthCompare: "always" } as const;
  * Route line width in pixels by weekly frequency: a third of the earlier width (owner, 23 Nov 2026), the same at every zoom. Every
  * route is always drawn as itself; the far-zoom hub "corridors" that used to replace a big network are gone.
  */
-export const routeWidth = (freq: number) => Math.max(0.6, Math.min(2.4, (1 + Math.sqrt(freq) * 0.75) / 3));
+/** Pixel width by weekly frequency. The 1.5 px floor keeps a thin own route above the thickest rival line (1 px; deep dive #26) and keeps its colour readable inside the halo on the light map (review D #3). */
+export const routeWidth = (freq: number) => Math.max(1.5, Math.min(2.4, (1 + Math.sqrt(freq) * 0.75) / 3));
 
 /** Layers that only change with zoom band, data, theme or selection (not with simTime). */
 export function buildStaticLayers(inp: LayerInput): Layer[] {
@@ -68,12 +69,17 @@ export function buildStaticLayers(inp: LayerInput): Layer[] {
   // With a city in focus only the routes touching it are drawn (owner, 23 Nov 2026).
   const drawn = focusAirport ? model.routes.filter((g) => g.o.id === focusAirport || g.d.id === focusAirport) : model.routes;
   const routes = clipPaths(drawn, inp.visible);
+  // Losing routes are dashed as well as red, so the state does not rest on colour alone (deep dive #27). The dash pieces keep their
+  // route, so hover and click on the "routes" layer still find it.
+  const lines = routes.flatMap((g) => (g.route.tier === "loss" ? dashPath(g.path, 3, 2).map((path) => ({ ...g, path })) : [g]));
   const sel = selectedRoute ? routes.filter((g) => g.route.id === selectedRoute) : [];
   layers.push(
     new PathLayer<RouteGeo>({
       id: "route-casing", parameters: ON_TOP, data: routes, getPath: (d) => d.path, getColor: c.casing,
-      getWidth: (d) => routeWidth(d.route.weeklyFrequency) + 1.2, widthUnits: "pixels", capRounded: true, jointRounded: true,
-      pickable: false, updateTriggers: { getColor: [c] },
+      // A wider casing than before haloes the player's own network against the faded rival lines (deep dive #26).
+      getWidth: (d) => routeWidth(d.route.weeklyFrequency) + 1.4, widthUnits: "pixels", capRounded: true, jointRounded: true,
+      // Pickable so the gaps of a dashed (losing) route still hover and click: the casing runs unbroken under the dashes.
+      pickable: true, updateTriggers: { getColor: [c] },
     }),
     new PathLayer<RouteGeo>({
       id: "selected-route", parameters: ON_TOP, data: sel, getPath: (d) => d.path, getColor: withA(c.select, 255),
@@ -81,7 +87,7 @@ export function buildStaticLayers(inp: LayerInput): Layer[] {
       pickable: false, updateTriggers: { getColor: [c] },
     }),
     new PathLayer<RouteGeo>({
-      id: "routes", parameters: ON_TOP, data: routes, getPath: (d) => d.path,
+      id: "routes", parameters: ON_TOP, data: lines, getPath: (d) => d.path,
       getColor: (d) => withA(tierColor(c, d.route.tier), d.route.tier === "planned" ? alpha - 40 : alpha),
       getWidth: (d) => routeWidth(d.route.weeklyFrequency), widthUnits: "pixels", capRounded: true, jointRounded: true,
       pickable: true, autoHighlight: true, highlightColor: [255, 255, 255, 80], updateTriggers: { getColor: [c, dark] },
@@ -231,7 +237,7 @@ export function buildRivalEdges(markets: Array<{ origin: string; destination: st
 export function buildRivalLayer(edges: RivalMapEdge[], c: MapColors, visible?: Visible): Layer {
   return new PathLayer<RivalMapEdge>({
     id: "rival-routes", parameters: ON_TOP, data: clipPaths(edges, visible), getPath: (d) => d.path, getColor: c.rival,
-    getWidth: (d) => Math.max(0.5, Math.min(1.4, (0.8 + Math.sqrt(d.seats / 400)) / 3)), widthUnits: "pixels", capRounded: true, jointRounded: true,
+    getWidth: (d) => Math.max(0.5, Math.min(1.0, (0.8 + Math.sqrt(d.seats / 400)) / 3)), widthUnits: "pixels", capRounded: true, jointRounded: true,
     pickable: true, autoHighlight: true, highlightColor: [255, 255, 255, 60], updateTriggers: { getColor: [c] },
   });
 }

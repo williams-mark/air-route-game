@@ -1,3 +1,108 @@
+## claude/nifty-pasteur-xev7d3: the open items from the morning review (14 Dec 2026, evening)
+The owner's order was: 8966731 leftovers; deep dive #22, the goal panel and map/nav style; markets, loyalty and d296682 items; the integration planning screen; then deep dive #31–37. Each batch had the gate, e2e in both looks and a fresh reviewer, and the reviewer's findings were fixed in a follow-up commit.
+
+### Done
+- **Batch A, 8966731 #9, #11–14, N3, N4** (0f6a088, review fixes 9a17a57). Covers the deal preview against closing cash, Apply all, obligations, the takeover scenario, and rival notices that name your route.
+- **Batch B, deep dive #22, #10, #11, #26–30** (33d90a7, fd4037c, review fixes 3e31da3).
+  - The routes table fits beside the inspector at 1280 px.
+  - Game menu > Goal and standing.
+  - Map and nav: rivals are faded, losing routes are dashed, nav signs are grouped.
+  - Review fixes: category labels wrap, dashed routes can be picked in their gaps, and the light map's halo is visible again. The goal rank counts only routes that count. Tied leaders are all named.
+- **Batch C, markets #1, #9, #18, #4; loyalty #14, #2–4; d296682 #3, #9** (1801951, review fixes 74e1de3).
+  - Fuel: the price date, a link to Finance, and authored fuel shocks.
+  - Rival trend against the field median.
+  - Loyalty row in the inspector, Service loyalty step and reach, and the briefing routes split.
+  - Review fixes: the "you carry" share uses one-way passengers, and fuel checks use the live seed. "Not yet" replaces a blank trend.
+- **Batch D, integration planning screen, markets #47–51** (3c2bbf0).
+  - Cash in 30 days and the payments due.
+  - Block hours by type and base, with gauges.
+  - A 13-week reserve chart from a forward run of the real sim (`forwardCash`). It takes about 1 s, so it runs a week per frame and is cached on everything it reads.
+  - Per-row hours freed or needed.
+  - A "first 30 days" review, raised in the dock 30 days after closing.
+- **Batch E, deep dive #31–37, the cheap slices** (7baca72).
+  - Three short scenarios of 1–3 years (#37).
+  - A sustained-routes goal built on a new weekly profit streak, `RouteReport.profitWeeks` (#33).
+  - Expiry notices for takeover commitments, and for decision cards that lapse unanswered (#32, part).
+  - The rest is scoped with a first slice each in `docs/design/features-31-37-scope.md`: #31, #34, #35, #36 and the rest of #32.
+- **Review fixes for B–E** (a fresh reviewer per batch; the commit after 7baca72):
+  - Goal panel: the sustained goal says which routes are building streaks, which are losing and would restart, and whether the goal is still reachable. Its tooltip names the profit basis (route profit before fleet and company costs, checked weekly).
+  - Commitment notices: the 14-day warning is skipped when the commitment is shorter than that, and the end notice says the frequency is free again. A lapsed decision card names the default that holds.
+  - Finance: a fuel link opened on day 0 or with notices pending now lands on the fuel card. The inspector offers the link only for a stored, current route.
+  - Map: thin routes are at least 1.5 px with a lighter casing, so a red losing route at 3/wk keeps its colour in the light look.
+  - Integration plan: the forward run no longer blocks the page. Its cache now sees fares, types, categories, service, amenities, planner and orders. The reserve line uses three months of the combined airline's costs (measured on the run's last 30 days), not today's mostly pre-merger average, and the hint gives both figures.
+  - Re-check (fresh reviewer on 409795d): commitment notices and the map were confirmed. Fixed after it (next commit):
+    - The fuel link scrolled in a production build but not in dev, because StrictMode ran the one-shot read twice. It now reads in render and clears in an effect, and a new e2e step clicks the link and checks the card is in view.
+    - The forecast cache key now covers the whole world (fare policies, terminals, service levels, fleet contents), fleet meta and credit. Chunks run on a 30 ms budget.
+    - Two reserves are reconciled: the tile reads "Reserve today", the Cash line gives both margins, and the chart note counts the days that predate the merger instead of saying "mostly".
+    - Goal copy: routes at 0 weeks "start counting at the next weekly check" rather than "building". A losing route with no streak has nothing to restart. A finished route losing today is flagged. Acquired routes in their wait count toward what is reachable.
+    - A lapsed delivery card names the option that needs no command ("fly" when the scheduler already uses the aircraft), and cards for several aircraft use plural labels.
+    - The integration table's "Profit /wk" column, blank until a frequency is typed, is now "Change /wk" with a tooltip.
+  - Second re-check (fresh reviewer on 6e175f9) confirmed the cache key, reserve copy and goal copy. Fixed after it:
+    - A fuel link followed while Finance was already open did nothing and fired on the next visit. Requests are now a counter Finance subscribes to; e2e covers both cases.
+    - Ticking a checklist box restarted the forecast (the key held the checklist). The key now holds only the deal and its floors.
+    - The lapse notice lowercased whole labels ("hnl–lax"); now only the first letter.
+  - Noted, not fixed: goal leaders are picked by exact fleet size but shown in bands; rival exit and fare-cut notices still give advice; the profit streak samples one noisy day a week.
+- **HND −$915K first week**: a calibration gap, not a bug (see the morning section). The write-up is item 5 in the owner notes.
+
+### Kept on purpose
+- The Alt+number shortcuts keep their order for muscle memory. Alt+4 (Planner) stays retired.
+- The rival trend column, "Trend vs field", compares each rival's last 13 weeks with the 13 before, relative to the typical airline, so the season cancels out. Rising or falling needs a 10% move in the value estimate. Its header says so.
+- The route creator has no fuel link: it already shows the +20% case, and the link sits in the inspector and on Finance.
+
+### Left for the owner
+- `docs/owner-decisions-2026-12-14.md` gives options and a recommendation for each:
+  - loyalty #15, the balance winner;
+  - Economy service level and free Business superior (#7);
+  - Hard difficulty (#15);
+  - the equity-only grade (#20);
+  - the derived-start calibration behind the HND loss.
+- The sustained-goal targets (8 routes at HNL, 7 at DEN) are first guesses set against a passive run. They need a playtest.
+- Cosmetic: Catering sits alone in its column on Service, and the N badge wraps at narrow widths. The perf e2e check is occasionally slow under load.
+
+### Gate
+- At 3c2bbf0: `pnpm typecheck && pnpm test && pnpm build` exit 0. e2e: hall 68/68, classic 68/68.
+- At 7baca72: gate exit 0. e2e: hall 70/70, classic 70/70.
+- At 409795d: gate exit 0; e2e hall 70/70, classic 70/70.
+- At 375257a: gate exit 0; e2e hall 70/70, classic 70/70. The third fresh reviewer found no issues; the one gap it noted, that no unit test covers the "fly" branch of the lapse notice, is left.
+
+## claude/nifty-pasteur-xev7d3: morning review of the five reports (14 Dec 2026)
+One independent reviewer per report re-checked every item against main (b4caab6). The counts are below; the open items that matter are listed under "Left".
+
+| Report | Items | Resolved | Partly | Not resolved | Other |
+|---|---|---|---|---|---|
+| Markets and takeovers proposal | 55 | 29 | 22 | 3 | 1 superseded |
+| Loyalty and recurring issues | 25 | 17 | 5 | 2 | 1 not verifiable |
+| Playtest d296682 | 20 | 10 | 7 | 3 | (plus 1 new bug) |
+| Playtest 8966731 | 14 | 5 | 4 | 4 | 1 not verifiable (plus 4 new) |
+| Deep dive 8d01b88 | 40 | 12 | 9 | 18 | 1 not verifiable |
+
+### Fixed on this branch
+- **Quick save wrote to the wrong campaign** (new bug, d296682). Quick save now follows the slot the game came from or last went to, and a New game forgets it. Test: `save/quickSlot.test.ts`. (4ed2a68, 5ea243c)
+- **Map opened on the wrong side of the globe** for networks that cross the date line (d296682 #17): an HND game centred near −105°. The fit now centres the box on 0° before asking for a camera. Checked by screenshot for HND and LAX. (5ea243c)
+- **Categories show flown hours** beside planned and available (8d01b88 #4, #6 in part). Hub Board says "planned", not "committed". (4ed2a68, 0b5fb70)
+- **Value bridge names the merger** (markets #52, 8966731 #8). Deal records keep their one-time cash at closing; the bridge shows "Merger with X" and takes it out of Cash, so the steps still sum. Tests in `deals.test.ts` and `valueTerms.test.ts`. (7b39c93)
+- **A merger closing on the 1st was missed** by the next bridge note (8966731 N1); the window is now half-open. **Make an offer opened above the cap** (N2); it now starts within reach. (7b39c93)
+- **Funding gap** (8966731 #6): the deal review says how much of the price your cash covers, the gap, the share its cash covers and any shortfall. (0b5fb70)
+- **The briefing covered the route creator** (8d01b88 #25); opening the creator now closes it. (0b5fb70)
+- **Found by the re-review and fixed** (3b2683b):
+  - The first map fix held only in a synthetic test. A default HND game still opened on Australia with HND off screen, because `cameraForBounds` added the preset camera's leftover padding to its own. The fit now stops the preset flight, clears the padding and keeps the side-panel offset. Checked by screenshot for new HND and LAX games.
+  - Importing a campaign from a file kept the old quick-save slot, so Ctrl+S overwrote another campaign. Import now forgets it; tested.
+  - The funding-gap line ignored cash already below the reserve; it now counts it.
+
+### Left, and needing an owner call
+- **Loyalty balance** (loyalty #15): None beats Miles and Elite in every window. The levers are tuning, not code; this needs Mark's call on the intended winner.
+- **Economy service level does nothing and Business superior costs nothing** (d296682 #7); **Hard is not hard** (#15); **the grade reads only equity** (#20). Each is a design decision.
+- **A default HND start loses money from week one: a calibration gap, not a code bug** (investigated 14 Dec, evening). Every start keeps the same 8 aircraft and pays the same fixed company costs, about $1.39M a week (leases, overhead, corporate). In the world field it also pays 15.5% of revenue as indirect cost (the 22 Nov passive-start pass). LAX's hand-tuned network earns $2.23M a week before those costs; the network `deriveHubRoutes` picks for HND earns $1.09M, so HND's first week is −$915K where LAX's is +$44K. The passive-start calibration (`rivals/passiveStart.test.ts`) was only ever run at LAX. A survey of all 150 start hubs at seed 2015: 148 lose money in week one (median −$791K, quartiles −$1.04M and −$0.52M); only LAX (+$44K) and HNL (+$80K) do not.
+  - One real defect is in the picker: it prices candidate routes on a sim with no rivals, so it overrates contested markets. Pricing against the world field raised HND's route profit to $1.41M (week −$689K) but made the median hub worse (−$842K; 53 hubs better, 94 worse), because a one-route preview is a poor guide to the network. Reverted; not worth changing every start network for.
+  - Needs the owner's call (write-up in the owner notes): accept a harder start away from LAX and say so in New game, or calibrate the derived starts to LAX's passive margin (more routes or frequency until the fleet's hours are used, or a fleet or cash allowance per hub), with a passive-start test over a sample of hubs.
+- **Integration planning screen** (markets #47–#51): 30-day cash line, before/after per row, hours gauge, 30-day review. This is one feature, not a patch.
+- **Goal panel and the unbuilt features** (8d01b88 #10, #11, #31–#37), and the map and nav style items (#26–#30).
+- Smaller open items: fuel price date and link to Finance (markets #1, #9), rival change column (#18), the "You carry X% of N potential" creator text (d296682 #9), the briefing routes total vs the routes list (#3), the forecast-moves-before-closing hint (8966731 #9), cut-to-fit chips going stale (N4), a refused raise naming only the route's own type (N3), the routes table at 1280 px with the inspector open (8d01b88 #22).
+
+### Gate
+- `pnpm typecheck && pnpm test && pnpm build`: exit 0 (desktop 25, data 87, sim 622, app 390) at 3b2683b. e2e: hall 68/68, classic 68/68.
+- Fresh re-review of 0b5fb70: 6 of 8 resolved; quick save after import (PARTLY) and the HND map (NOT RESOLVED) were then fixed in 3b2683b, and the two edge cases in the offer default and funding line are noted. A second fresh reviewer then confirmed all three at 3b2683b in the running app (map in dark and light, presets after the fit, import then Ctrl+S). Its one note predates this work: when the rebrand costs more than the target's cash, the funding line's "still short" figure is low by the difference.
+
 ## claude/nifty-pasteur-xev7d3: renamed to Air.io (14 Dec 2026)
 - Every name a player sees now reads Air.io: page title, start screen, save-file refusal, export file names (`airio-…json`), desktop product and exe name (`Air.io.exe`, Steam docs and upload script to match).
 - Kept on purpose, so existing saves still load: the save format tag `air-route-game-save`, the IndexedDB name `air-route-game`, the desktop saves folder (`app.setName("Air Route Game")`), package names and the repo name.

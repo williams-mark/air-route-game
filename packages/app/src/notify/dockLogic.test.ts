@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampPos, cornerPos, parseSaved, sortDecisions, unresolvedCount, visibleNotices } from "./dockLogic";
+import { clampPos, noticeRouteId, cornerPos, parseSaved, sortDecisions, unresolvedCount, visibleNotices } from "./dockLogic";
 
 describe("sortDecisions", () => {
   const ds = [{ id: "a", day: 1 }, { id: "b", day: 5 }, { id: "c", day: 3 }];
@@ -64,5 +64,14 @@ describe("parseSaved", () => {
   });
   it("restores a saved layout", () => {
     expect(parseSaved('{"minimized":true,"corner":"top-right","pos":{"x":10,"y":20}}')).toEqual({ minimized: true, corner: "top-right", pos: { x: 10, y: 20 } });
+  });
+});
+
+describe("noticeRouteId", () => {
+  const routes = [{ id: "r1", origin: "LAX", destination: "SFO" }, { id: "r2", origin: "LAX", destination: "HNL" }];
+  it("finds the player's route named in a rival notice, either direction, and ignores pairs the player does not fly", () => {
+    expect(noticeRouteId("Pacific Air launches SFO-LAX, 14/wk with A320. It now competes on your SFO-LAX.", routes)).toBe("r1");
+    expect(noticeRouteId("Pacific Air launches SEA-PDX, 7/wk.", routes)).toBeNull();
+    expect(noticeRouteId("X adds flights on SEA-PDX and LAX-HNL.", routes)).toBe("r2");
   });
 });

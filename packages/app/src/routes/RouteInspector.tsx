@@ -2,10 +2,11 @@ import { shortTypeLabel, typeShortName } from "../aircraft/names";
 import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { CabinClass, Route } from "@arg/contracts";
 import { airportById, aircraftTypes } from "@arg/data";
-import { SERVICE_LEVEL_NAME, categoryBlockHours, fuelCostWeekly, protectedFrequency, modelRouteReports, connectingShare, dayToDate, onwardConnectionStatus, playerHubs, routeCategoryOf } from "@arg/sim";
+import { LOYALTY_NAME, SERVICE_LEVEL_NAME, amenitiesOf, previewAmenities, categoryBlockHours, fuelCostWeekly, protectedFrequency, modelRouteReports, connectingShare, dayToDate, onwardConnectionStatus, playerHubs, routeCategoryOf } from "@arg/sim";
 import { categoriesOf } from "../fleet/categories";
 import { cabinLoadsOf } from "../hubboard/hubBoard";
 import { useUi } from "../store";
+import { focusFinanceFuel } from "../views/financeFocus";
 import { bridge, useSim } from "../sim/useSim";
 import { DEREGULATION_LABEL, regulated, type TutorialState } from "../tutorial/script";
 import { IconAlert } from "../shell/icons";
@@ -35,6 +36,8 @@ function LedgerRow({ line, sign }: { line: LedgerLine; sign: 1 | -1 }) {
 export function RouteInspector({ route }: { route: Route }) {
   const { day, reports, fleet, routes } = useSim();
   const select = useUi((s) => s.select);
+  // Finance › Fuel: switching view closes the inspector (store setView); the fuel panel scrolls itself into view when it mounts.
+  const openFuel = () => { focusFinanceFuel(); useUi.getState().setView("finance"); };
   const push = useToasts((s) => s.push);
   const [freq, setFreq] = useState(route.weeklyFrequency);
   const [fares, setFares] = useState(() => faresToText(route.fares));
@@ -70,6 +73,8 @@ export function RouteInspector({ route }: { route: Route }) {
   const preliminary = !liveReport && !!modelReport;
   const projected = useMemo(() => (report ? null : projectRoute(route, wkDay)), [report, route, wkDay]);
   const week = report ? { evaluation: report.evaluation, snapshot: report.market } : projected;
+  // Local passengers one way, the basis of the share ring: a report's local load factor (connecting traffic left out), or the projection's own count.
+  const localOneWay = report ? (report.localLoadFactor ?? report.evaluation.loadFactor) * report.evaluation.seatsPerWeek / 2 : (projected && "playerPassengersOneWay" in projected ? projected.playerPassengersOneWay : 0);
   const sched = report?.scheduling ?? null;
   const ev = week?.evaluation;
   // Aircraft category of the route (planner/categories.ts in the sim); re-read after a change.
@@ -89,6 +94,15 @@ export function RouteInspector({ route }: { route: Route }) {
   const connPax = report?.connecting?.passengersOneWay ?? 0;
   const connShare = ev ? connectingShare(connPax, ev.passengersPerWeek) : 0;
   const exp = report?.experience;
+  // Loyalty programme on this route (loyalty review #14): the route model with today's programme against none, same fleet and rivals.
+  const simForLoyalty = bridge.getSim?.() ?? null;
+  const loyaltyTier = simForLoyalty ? amenitiesOf(simForLoyalty).loyalty : "none";
+  const loyaltyPax = useMemo(() => {
+    if (!simForLoyalty || loyaltyTier === "none") return null;
+    const p = previewAmenities(simForLoyalty, { ...amenitiesOf(simForLoyalty), loyalty: "none" });
+    const d = p.byRoute[route.id];
+    return d === undefined ? null : -d;
+  }, [route.id, loyaltyTier, Math.floor(day / 7), routes, fleet.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const cabinExpText = (cls: CabinClass) => {
     const e = exp?.byCabin[cls];
     return e ? ` · ${SERVICE_LEVEL_NAME[e.serviceLevel]} service, fares x${e.fareMultiplier.toFixed(2)}` : "";
@@ -183,16 +197,17 @@ export function RouteInspector({ route }: { route: Route }) {
           <Stat label="Break-even load" value={ev.breakEvenLoadFactor === null ? "n/a" : pct(ev.breakEvenLoadFactor)} sub={ev.breakEvenLoadFactor !== null && ev.loadFactor > ev.breakEvenLoadFactor ? "Above break-even" : "Below break-even"} />
           {/* Two different denominators, named: share of the people who fly this market (any carrier), and share of everyone who might. */}
           <Stat label="Share of flyers" value={pct(week.snapshot.playerShare)} title="Your passengers as a share of everyone who flies this market, with you or a rival"
-            sub={`You carry ${pct(week.snapshot.weeklyDemand > 0 ? Math.min(1, ev.passengersPerWeek / 2 / week.snapshot.weeklyDemand) : 0)} of ${Math.round(week.snapshot.weeklyDemand).toLocaleString()} potential/wk each way`} />
+            sub={`You carry ${pct(week.snapshot.weeklyDemand > 0 ? Math.min(1, localOneWay / week.snapshot.weeklyDemand) : 0)} of ${Math.round(week.snapshot.weeklyDemand).toLocaleString()} potential/wk each way`} />
         </section>
         {(substituted || (!report && ownership.owned === 0 && route.typeId)) && (
-          <div className="rp-alert" role="status"><IconAlert size={16} /><div>
-            <b>{substituted ?? `Planned ${shortTypeLabel(route.typeId)}, no ${shortTypeLabel(route.typeId)} in your fleet yet`}</b>
-            <ul><li>
+          // Routine, not an alarm (deep dive #28): a collapsed info chip; rp-alert stays for under-supply and grounding.
+          <details className="rp-info" data-testid="rp-subst"><summary>
+            <b>{substituted ?? `Planned ${shortTypeLabel(route.typeId)}, no ${shortTypeLabel(route.typeId)} in your fleet yet`}</b></summary>
+            <p>
               {substituted
                 ? `${ownershipReason(shortTypeLabel(route.typeId), ownership)}. Seats, fuel, crew and fees below use the aircraft actually flying.`
                 : `The scheduler will substitute ${stand ? `another aircraft such as your ${shortTypeLabel(stand.typeId)}` : "whatever it can find"} until you have one.`}
-            </li></ul></div></div>
+            </p></details>
         )}
         {fareFloorText(report) && <div className="rp-warn" role="status"><b>Fare floor.</b> {fareFloorText(report)}</div>}
         {fullRouteWarning(report, effTarget.text !== "off", fareLock) && <div className="rp-warn" role="status"><b>{fullRouteWarning(report, effTarget.text !== "off", fareLock)}</b></div>}
@@ -236,6 +251,14 @@ export function RouteInspector({ route }: { route: Route }) {
               <dd>{connectingText(connPax, connShare, !!report, simNow ? onwardConnectionStatus(route, simNow.world.routes, airportById) : "available")}</dd>
               <dt>Passenger experience</dt>
               <dd>{exp ? `${Math.round(exp.score)} / 100` : "shown after the next daily report"}</dd>
+              {loyaltyPax !== null && (
+                <>
+                  <dt>Loyalty programme</dt>
+                  <dd data-testid="rp-loyalty" title="Estimate: this route with your programme against the same day with none, same fleet, fares and rivals">
+                    {Math.abs(loyaltyPax) < 0.5 ? "no measurable change" : `${loyaltyPax > 0 ? "+" : "\u2212"}${Math.round(Math.abs(loyaltyPax)).toLocaleString()} passengers a week (est., ${LOYALTY_NAME[loyaltyTier]} against none)`}
+                  </dd>
+                </>
+              )}
             </dl>
           </section>
         )}
@@ -251,7 +274,8 @@ export function RouteInspector({ route }: { route: Route }) {
           <ul className="ledger" aria-label="Cost lines">{costLines.map((l) => <LedgerRow key={l.key} line={l} sign={-1} />)}</ul>
           <div className="ledger-total"><span>Costs</span><span>{"−"}{usd(ev.costs)}</span></div>
           <div className={`ledger-total grand ${ev.profit >= 0 ? "pos" : "neg"}`}><span>Profit</span><span>{usdSigned(ev.profit)}</span></div>
-          <FuelCheck fuelWeekly={fuelCostWeekly(ev)} priceUsdPerGallon={ev.fuelUsdPerGallon} profit={ev.profit} usd={usd} usdSigned={usdSigned} />
+          <FuelCheck fuelWeekly={fuelCostWeekly(ev)} priceUsdPerGallon={ev.fuelUsdPerGallon} day={report ? report.day : wkDay} profit={ev.profit} usd={usd} usdSigned={usdSigned}
+            onOpenFuel={report && !dirty && !preliminary ? openFuel : undefined} />
         </section>
 
         <section aria-labelledby="rp-season" className="rp-sec">

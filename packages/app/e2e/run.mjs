@@ -642,6 +642,32 @@ for (const theme of themes) {
     await p2.close();
   });
 
+  // Deep dive #33 and #37: a short scenario with a sustained-routes goal; the goal panel reads the weekly streaks.
+  await check(theme, "short scenario: Island network runs 2 years and its goal panel counts 12-week profit streaks", async () => {
+    const p3 = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    const errs = [];
+    p3.on("pageerror", (e) => errs.push(e.message));
+    await p3.addInitScript(() => { try { localStorage.clear(); } catch {} });
+    await p3.goto(base + "?theme=" + theme + "&skin=" + SKIN);
+    await p3.getByTestId("open-scenarios").click();
+    const card = p3.getByTestId("scenario-island-network");
+    assert(/2 years/.test(await card.innerText()), "the card should show the campaign length");
+    await card.click();
+    assert(await p3.locator(".scn-start").isVisible(), "Start should be on screen without scrolling");
+    await p3.locator(".scn-start").click();
+    await p3.locator(".topbar .brand").waitFor({ timeout: 15000 });
+    await p3.waitForFunction(() => window.__argTest, null, { timeout: 15000 });
+    await p3.evaluate(() => window.__argTest.stepDays(14));
+    await p3.getByRole("button", { name: "Game", exact: true }).click();
+    await p3.getByTestId("menu-goal").click();
+    assert(/8 routes that have each made money 12 weeks running/.test(await p3.getByTestId("goal-target").innerText()), "goal text");
+    const st = await p3.getByTestId("goal-status").innerText();
+    assert(/made money 12 weeks running; you need 8/.test(st) && /building (a streak|streaks)/.test(st), "standing: " + st);
+    await shot(p3, theme, "goal-sustained");
+    assert(errs.length === 0, "page errors: " + errs[0]);
+    await p3.close();
+  });
+
   // Deep dive on 8d01b88: in Open skies, ORD-BOS at 12/wk in the Narrowbody pool silently cut ATL, DTW and PHL. The creator must
   // name the cuts and "Protect them" must pick a frequency that cuts nothing.
   await check(theme, "route creator names the flights a new route would cut, and Protect them clears it", async () => {
@@ -699,9 +725,32 @@ for (const theme of themes) {
     await p5.keyboard.press("5");
     await p5.waitForTimeout(2500);
     await p5.keyboard.press("Space");
-    await nav(p5, "Finance");
+    // The inspector's $/gal link opens Finance scrolled to the fuel card (in dev too, where StrictMode renders twice).
+    await p5.evaluate(async () => {
+      const { bridge } = await import("/src/sim/useSim.ts");
+      const { useUi } = await import("/src/store.ts");
+      useUi.getState().select({ kind: "route", id: bridge.getState().routes[0].id });
+    });
+    await p5.locator("[data-testid=fuel-link]").first().click({ timeout: 8000 });
     const card = p5.locator("section[aria-label=Fuel]");
     await card.waitFor({ timeout: 8000 });
+    await p5.waitForTimeout(800);
+    const top = await card.evaluate((el) => el.getBoundingClientRect().top);
+    assert(top >= 0 && top < 360, `fuel link should scroll the fuel card into view, top ${Math.round(top)}`);
+    // Followed again while Finance is already open (inspector from the palette), it still scrolls, and leaves nothing pending.
+    await p5.evaluate(() => { document.querySelector("main")?.scrollTo?.(0, 0); document.getElementById("fin-fuel")?.closest("[class*=view], main")?.scrollTo?.(0, 0); window.scrollTo(0, 0); });
+    await p5.waitForTimeout(300);
+    const before = await card.evaluate((el) => el.getBoundingClientRect().top);
+    await p5.evaluate(async () => {
+      const { bridge } = await import("/src/sim/useSim.ts");
+      const { useUi } = await import("/src/store.ts");
+      useUi.getState().select({ kind: "route", id: bridge.getState().routes[0].id });
+    });
+    await p5.locator("[data-testid=fuel-link]").first().click({ timeout: 8000 });
+    await p5.waitForTimeout(800);
+    const again = await card.evaluate((el) => el.getBoundingClientRect().top);
+    assert(before > 360 && again >= 0 && again < 360, `second fuel link should scroll too: ${Math.round(before)} -> ${Math.round(again)}`);
+    await nav(p5, "Finance");
     const ct = await card.innerText();
     assert(/\/gal today/.test(ct) && /fuel \+20%/.test(ct), "fuel card text: " + ct.slice(0, 200));
     assert((await card.locator(".fuel-bars li").count()) > 0, "fuel card should list routes by fuel bill");
@@ -762,9 +811,30 @@ for (const theme of themes) {
       assert(new RegExp(`Scheduled ${to}/wk`).test(await msg.innerText()), "Apply confirms the stored schedule in the row: " + (await msg.innerText()));
       assert(Number(await dupRow.locator("input").inputValue()) === to, "the box shows the stored schedule");
     }
+    // Planning (#47-#50): the 30-day cash line from a forward run, payments due, the hours gauge and the 13-week reserve chart.
+    await p7.locator("[data-testid=integ-reserve]").waitFor({ timeout: 15000 });
+    assert(/^\$/.test(await p7.locator("[data-testid=integ-cash30]").innerText()), "cash in 30 days");
+    assert(/Due in the next 30 days/.test(await p7.locator("[data-testid=integ-outlook]").innerText()), "payments line");
+    assert((await p7.locator("[data-testid=integ-hours-table] tbody tr").count()) > 0, "hours gauge rows");
+    await shot(p7, theme, "deal-integration-plan");
+    await p7.locator("[data-testid=integ-hours-table]").scrollIntoViewIfNeeded();
+    await shot(p7, theme, "deal-integration-hours");
+    // The Cash section names which reserve each figure uses: today's, and the combined airline's on the chart.
+    await p7.locator("[data-testid=integ-reserve]").scrollIntoViewIfNeeded();
+    const cashText = await p7.locator("[data-testid=integ-reserve]").locator("xpath=..").innerText();
+    assert(/today's reserve/.test(cashText), "cash section names today's reserve: " + cashText.slice(0, 200));
+    await shot(p7, theme, "deal-integration-cash");
     for (const item of ["duplicates", "commitments", "leases", "cash"]) await p7.click(`[data-testid=integ-done-${item}]`);
     await p7.click("[data-testid=integ-resume]");
     assert((await p7.locator("[data-testid=dock-integration]").count()) === 0, "finished checklist leaves the dock");
+    // The 30-day review (#51) arrives in the dock and leaves it once read.
+    await p7.evaluate(() => window.__argTest.stepDays(30));
+    await p7.locator("[data-testid=dock-integ-review]").click();
+    assert(/planned round trips/.test(await p7.locator("[data-testid=integ-review]").innerText()), "review text");
+    await shot(p7, theme, "deal-integration-review");
+    await p7.click("[data-testid=integ-done-review]");
+    await p7.keyboard.press("Escape");
+    assert((await p7.locator("[data-testid=dock-integ-review]").count()) === 0, "a read review leaves the dock");
     await p7.keyboard.press("Space");
     await nav(p7, "Competitors");
     await p7.getByRole("tab", { name: "Airlines" }).click();

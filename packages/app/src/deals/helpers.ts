@@ -2,8 +2,9 @@
 // In a deal the rival opens its books (due diligence), so the review shows its true cash and fleet; the Competitors list stays fogged.
 import type { Id } from "@arg/contracts";
 import {
-  acceptRefusal, brandCostsUsd, combinedCashUsd, counterRisk, monthlyOwnershipUsd, playerDealValueUsd, playerReserveUsd, proposeRefusal, routeFloor,
+  acceptRefusal, brandCostsUsd, combinedCashUsd, counterRisk, monthlyOwnershipUsd, playerDealValueUsd, playerReserveUsd, proposeRefusal, routeFloor, scheduledBalances,
   type CounterRisk, type Deal, type DealBrand, type DealTerms, type SimState,
+  DISPOSAL_PARAMS, obsolescenceMultiplier,
 } from "@arg/sim";
 
 const pairKey = (a: Id, b: Id) => (a < b ? `${a}|${b}` : `${b}|${a}`);
@@ -34,6 +35,11 @@ export interface DealView {
     aircraft: { typeId: Id; name: string; count: number }[];
     aircraftCount: number;
     onOrder: number;
+    /** Inherited orders arrive as leases: their monthly lease once all are delivered, and the first delivery day. */
+    orderLeaseMonthlyUsd: number;
+    firstDeliveryDay: number | null;
+    /** Early-return fee for one aircraft of each inherited type, largest first. */
+    returnFees: { name: string; feeUsd: number }[];
     leaseMonthlyUsd: number;
     hub: Id | null;
     outstations: Id[];
@@ -72,6 +78,12 @@ export function dealView(sim: SimState): DealView | null {
       aircraft: [...byType].map(([typeId, count]) => ({ typeId, name: types.get(typeId)?.name ?? typeId, count })).sort((a, b) => b.count - a.count || a.typeId.localeCompare(b.typeId)),
       aircraftCount: rival.fleet.length,
       onOrder: (rival.orders ?? []).reduce((n, o) => n + o.count, 0),
+      orderLeaseMonthlyUsd: (rival.orders ?? []).reduce((s, o) => s + (types.has(o.typeId) ? o.count * monthlyOwnershipUsd(types.get(o.typeId)!) * obsolescenceMultiplier(types.get(o.typeId)!, o.deliveryDay) : 0), 0),
+      firstDeliveryDay: (rival.orders ?? []).length ? Math.min(...rival.orders!.map((o) => o.deliveryDay)) : null,
+      returnFees: [...byType.keys()].flatMap((id) => {
+        const t = types.get(id);
+        return t ? [{ name: t.name, feeUsd: DISPOSAL_PARAMS.leaseTerminationMonths * monthlyOwnershipUsd(t) * obsolescenceMultiplier(t, sim.world.day) }] : [];
+      }).sort((a, b) => b.feeUsd - a.feeUsd),
       leaseMonthlyUsd: rival.fleet.reduce((s, f) => s + (types.has(f.typeId) ? monthlyOwnershipUsd(types.get(f.typeId)!) : 0), 0),
       hub: rival.bases[0] ?? null,
       outstations: [...(rival.outstations ?? [])],
@@ -146,7 +158,9 @@ export interface IntegrationView {
   duplicates: { routeId: Id; origin: Id; destination: Id; playerFrequency: number; rivalFrequency: number; frequency: number; floor: number | null }[];
   commitments: { routeId: Id; origin: Id; destination: Id; min: number; untilDay: number; frequency: number; met: boolean; weeklyProfitUsd: number | null }[];
   /** Inherited routes cut at closing to fit the inherited aircraft's hours. */
-  trimmed: { routeId: Id; origin: Id; destination: Id; from: number; to: number }[];
+  trimmed: { routeId: Id; origin: Id; destination: Id; from: number; to: number; now: number }[];
+  /** Cash at closing as previewed at signing, and as it came out; null in saves from before both were kept. */
+  cashMoved: { previewUsd: number; closingUsd: number; yoursUsd: number; theirsUsd: number; nameUsd: number } | null;
   leases: { typeId: Id; count: number; monthlyUsd: number; ids: Id[] }[];
   leaseMonthlyUsd: number;
   cashUsd: number;
@@ -186,8 +200,15 @@ export function integrationView(sim: SimState): IntegrationView | null {
     }),
     trimmed: (integ.trimmed ?? []).flatMap((t) => {
       const r = routes.get(t.routeId);
-      return r ? [{ routeId: t.routeId, origin: r.origin, destination: r.destination, from: t.from, to: t.to }] : [];
+      return r ? [{ routeId: t.routeId, origin: r.origin, destination: r.destination, from: t.from, to: t.to, now: r.weeklyFrequency }] : [];
     }),
+    cashMoved: integ.signing && integ.closing ? (() => {
+      // "Yours" and "theirs" from the player's side: inbound, the player is the target.
+      const out = sim.deals!.log.find((l) => l.id === integ.dealId)?.direction !== "inbound";
+      const [a, b] = [integ.signing!, integ.closing!];
+      const buyer = b.buyerCashUsd - a.buyerCashUsd, target = b.targetCashUsd - a.targetCashUsd;
+      return { previewUsd: a.cashUsd, closingUsd: b.cashUsd, yoursUsd: out ? buyer : target, theirsUsd: out ? target : buyer, nameUsd: a.transitionUsd - b.transitionUsd };
+    })() : null,
     leases: leaseRows,
     leaseMonthlyUsd: leaseRows.reduce((s, r) => s + r.monthlyUsd, 0),
     cashUsd: sim.world.cash,
@@ -198,3 +219,74 @@ export function integrationView(sim: SimState): IntegrationView | null {
 
 /** The checklist is finished when every item is ticked. */
 export const integrationFinished = (v: IntegrationView) => INTEGRATION_ITEMS.every((i) => v.done.has(i));
+
+/** The checklist's cash outlook from a forward run (#47, #50): cash in 30 days, the low point, and 13 week-end points against the reserve. */
+export interface CashOutlook {
+  cash30Usd: number; day30: number;
+  lowUsd: number; lowDay: number;
+  weekly: { day: number; cashUsd: number; below: boolean }[];
+  weeksBelow: number;
+}
+
+export function cashOutlook(path: readonly { day: number; cashUsd: number }[], reserveUsd: number): CashOutlook | null {
+  if (path.length < 30) return null;
+  const first30 = path.slice(0, 30);
+  const low = first30.reduce((m, p) => (p.cashUsd < m.cashUsd ? p : m), first30[0]!);
+  const weekly = path.filter((_, i) => i % 7 === 6).slice(0, 13).map((p) => ({ day: p.day, cashUsd: p.cashUsd, below: p.cashUsd < reserveUsd }));
+  return { cash30Usd: path[29]!.cashUsd, day30: path[29]!.day, lowUsd: low.cashUsd, lowDay: low.day, weekly, weeksBelow: weekly.filter((w) => w.below).length };
+}
+
+/** Known payments in the next 30 days: purchase balances on deliveries, and a month of the inherited leases (#47). */
+export function payments30(sim: SimState, leaseMonthlyUsd: number): { balancesUsd: number; deliveries: number; leaseUsd: number } {
+  const due = scheduledBalances(sim).filter((b) => b.day <= sim.world.day + 30);
+  return { balancesUsd: due.reduce((n, b) => n + b.amountUsd, 0), deliveries: due.length, leaseUsd: leaseMonthlyUsd };
+}
+
+/** The review 30 days after closing (#51): what the inherited network flew, the commitments, profit since closing, and cash. */
+export interface IntegrationReview {
+  dueDay: number;
+  inherited: { routes: number; planned: number; flown: number };
+  commitments: { met: number; total: number };
+  profitUsd: number;
+  cashUsd: number;
+  reserveUsd: number;
+  nameUsd: number | null;
+  read: boolean;
+}
+
+export const REVIEW_DAYS = 30;
+
+export function integrationReview(sim: SimState): IntegrationReview | null {
+  const integ = sim.deals?.integration;
+  if (!integ || sim.world.day < integ.day + REVIEW_DAYS) return null;
+  const acquired = sim.deals?.acquiredRoutes ?? {};
+  const inherited = sim.world.routes.filter((r) => acquired[r.id] === integ.day);
+  const floors = Object.entries(integ.floors).flatMap(([id, f]) => { const r = sim.world.routes.find((x) => x.id === id); return r ? [r.weeklyFrequency >= f.min] : []; });
+  const end = integ.day + REVIEW_DAYS;
+  return {
+    dueDay: end,
+    inherited: {
+      routes: inherited.length,
+      planned: inherited.reduce((n, r) => n + r.weeklyFrequency, 0),
+      flown: inherited.reduce((n, r) => n + (sim.routeReports[r.id]?.scheduling?.scheduledFrequency ?? 0), 0),
+    },
+    commitments: { met: floors.filter(Boolean).length, total: floors.length },
+    profitUsd: sim.snapshots.filter((s) => s.day > integ.day && s.day <= end).reduce((n, s) => n + s.profit, 0),
+    cashUsd: sim.world.cash,
+    reserveUsd: playerReserveUsd(sim),
+    nameUsd: integ.closing?.transitionUsd ?? null,
+    read: integ.done.includes("review"),
+  };
+}
+
+/** Week-end cash against the reserve, as SVG points for the reserve chart: x, y and tone per week, and the reserve line's y. */
+export function reserveChart(weekly: readonly { cashUsd: number; below: boolean }[], reserveUsd: number, width: number, height: number) {
+  const vals = [...weekly.map((w) => w.cashUsd), reserveUsd];
+  const min = Math.min(...vals), max = Math.max(...vals), span = max - min || 1;
+  const y = (v: number) => height - 3 - ((v - min) / span) * (height - 6);
+  const step = weekly.length > 1 ? (width - 6) / (weekly.length - 1) : 0;
+  return {
+    points: weekly.map((w, i) => ({ x: 3 + i * step, y: y(w.cashUsd), tone: w.below ? "neg" as const : "pos" as const })),
+    reserveY: y(reserveUsd),
+  };
+}

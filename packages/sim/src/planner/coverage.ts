@@ -8,6 +8,7 @@ import type { SimState } from "../state";
 import { dayToDate } from "../time/calendar";
 import { forecastFleet, plannerPrefs, simContext, unavailableOn } from "./forecast";
 import type { CoverageGap, CoverSuggestion, DowntimeWindow, FleetForecast } from "./types";
+import { fuelSeedOf } from "../finance/fuel";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 export function shortDate(day: Day, withYear = false): string {
@@ -142,7 +143,7 @@ const classMix = (ac: Aircraft) => {
 function profitAt(state: SimState, route: Route, lead: Aircraft | undefined, fraction: number, day: Day): number {
   const ctx = simContext(state);
   const r = lead && lead.typeId !== route.typeId ? { ...route, typeId: lead.typeId } : route;
-  const wk = simulateRouteWeek(r, ctx.airports, ctx.types, day, { fleetAircraft: lead ? [lead] : [], operatedFraction: Math.max(0, Math.min(1, fraction)), chargeOwnership: false, serviceLevels: state.world.serviceLevels, fuelSeed: state.world.seed });
+  const wk = simulateRouteWeek(r, ctx.airports, ctx.types, day, { fleetAircraft: lead ? [lead] : [], operatedFraction: Math.max(0, Math.min(1, fraction)), chargeOwnership: false, serviceLevels: state.world.serviceLevels, fuelSeed: fuelSeedOf(state) });
   return wk && wk.evaluation.feasible ? wk.evaluation.profit : 0;
 }
 

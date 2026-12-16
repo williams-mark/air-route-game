@@ -27,6 +27,7 @@ import { isValuationDay, withValuation } from "./finance/valuation";
 import { rivalItinerariesFor, stepRivals } from "./rivals";
 import { closeDueDeal, reviewDeals } from "./deals";
 import { DEFAULT_SIM_PARAMS, FARE_FLOOR_NOTICE_DAYS, FULL_ROUTE_LOAD_FACTOR, type AircraftMeta, type CheckKind, type RouteReport, type SimParams, type SimState } from "./state";
+import { fuelSeedOf } from "./finance/fuel";
 
 export { makeRng };
 export * from "./amenities";
@@ -68,6 +69,7 @@ export * from "./deals";
 export * from "./fleet/hubs";
 export * from "./fleet/diversity";
 export * from "./fleet/disposal";
+export * from "./fleet/hours";
 export * from "./scenario";
 export * from "./offers";
 export * from "./cabin";
@@ -267,7 +269,7 @@ export function stepDay(state: WorldState | SimState): WorldState | SimState {
     serviceLevels: world.serviceLevels,
     amenity: amenityQualityOf(state),
     // The fuel market wobble (finance/fuel.ts): same seed as every forecast and every rival, so all pay one price.
-    fuelSeed: world.seed,
+    fuelSeed: fuelSeedOf(state),
   });
   const { schedule, reports } = live;
   // Fare floor and "full route" bookkeeping on the reports (weekly values carried through the other days of the week).
@@ -275,16 +277,17 @@ export function stepDay(state: WorldState | SimState): WorldState | SimState {
     const rep = reports[route.id];
     if (!rep) continue;
     const prev = state.routeReports[route.id];
-    let { fareFloor, fareFloorNoticeDay, fullWeeks } = prev ?? {};
+    let { fareFloor, fareFloorNoticeDay, fullWeeks, profitWeeks } = prev ?? {};
     if (day % 7 === 0) {
       fullWeeks = rep.evaluation.loadFactor >= FULL_ROUTE_LOAD_FACTOR ? (fullWeeks ?? 0) + 1 : 0;
+      profitWeeks = rep.evaluation.profit > 0 ? (profitWeeks ?? 0) + 1 : 0;
       fareFloor = live.floorBinding[route.id];
       if (fareFloor && (fareFloorNoticeDay === undefined || day - fareFloorNoticeDay >= FARE_FLOOR_NOTICE_DAYS)) {
         fareFloorNoticeDay = day;
         say(`${route.origin}-${route.destination}: fare floor reached at $${Math.round(fareFloor.floorFare)}. Load factor is ${Math.round(rep.evaluation.loadFactor * 100)}%, below the ${Math.round(fareFloor.target * 100)}% target; fares will not go lower.`);
       }
     }
-    reports[route.id] = { ...rep, ...(fareFloor ? { fareFloor } : {}), ...(fareFloorNoticeDay !== undefined ? { fareFloorNoticeDay } : {}), ...(fullWeeks !== undefined ? { fullWeeks } : {}) };
+    reports[route.id] = { ...rep, ...(fareFloor ? { fareFloor } : {}), ...(fareFloorNoticeDay !== undefined ? { fareFloorNoticeDay } : {}), ...(fullWeeks !== undefined ? { fullWeeks } : {}), ...(profitWeeks !== undefined ? { profitWeeks } : {}) };
   }
   if (Object.keys(live.solvedFares).length > 0) {
     world = { ...world, routes: world.routes.map((r) => (live.solvedFares[r.id] ? { ...r, fares: live.solvedFares[r.id]! } : r)) };
@@ -435,6 +438,17 @@ export function closeRoutesAtClosedAirports(state: SimState): SimState {
 function baselineTotalsWith(routes: readonly Route[], fleet: readonly Aircraft[], ctx: Parameters<typeof assign>[2]): number {
   const r = assign(routes, fleet, ctx);
   return Object.values(r.routes).reduce((s, x) => s + x.scheduledFrequency, 0);
+}
+
+/**
+ * Cash at the end of each of the next `n` days if the player changes nothing (integration plan #47, #50). Runs the full
+ * simulation forward on a copy, so rivals, deliveries, leases and checks all play out; pure, `state` is untouched.
+ */
+export function forwardCash(state: SimState, n: number): { day: number; cashUsd: number }[] {
+  const out: { day: number; cashUsd: number }[] = [];
+  let s = state;
+  for (let i = 0; i < n; i++) { s = stepDay(s); out.push({ day: s.world.day, cashUsd: s.world.cash }); }
+  return out;
 }
 
 /** Convenience: step `n` days. */

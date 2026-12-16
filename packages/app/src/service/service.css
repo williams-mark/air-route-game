@@ -7,6 +7,11 @@
 .svc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); gap: .9rem; }
 .svc-tile { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: .9rem 1rem; min-width: 0; }
 .svc-tile#svc-cards { grid-column: 1 / -1; }
+/* Loyalty first and full width (the decision with the most money in it); Entertainment, Wi-Fi and Lounges as one compact row under it
+   (deep dive #30): they hold a single choice each, so they size to their content instead of stretching. */
+.svc-tile#svc-loyalty { grid-column: 1 / -1; }
+.svc-tile#svc-ife, .svc-tile#svc-wifi, .svc-tile#svc-lounges { align-self: start; padding: .7rem .9rem; }
+.svc-tile#svc-ife > header, .svc-tile#svc-wifi > header, .svc-tile#svc-lounges > header { margin-bottom: .5rem; }
 .svc-tile > header { display: flex; align-items: center; gap: .55rem; margin-bottom: .7rem; flex-wrap: wrap; }
 .svc-tile h2 { margin: 0; font-size: .82rem; text-transform: uppercase; letter-spacing: .08em; }
 .svc-icon { display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: 8px; background: var(--panel-2); color: var(--accent); }
@@ -62,6 +67,7 @@
 .svc-compare { border-collapse: collapse; font-size: .84rem; width: 100%; max-width: 46rem; table-layout: fixed; }
 .svc-compare th, .svc-compare td { padding: .3rem .6rem .3rem 0; text-align: left; vertical-align: top; }
 .svc-compare thead th { font-size: .74rem; text-transform: uppercase; letter-spacing: .06em; color: var(--text-dim); font-weight: 600; }
+.svc-compare .svc-split { display: block; font-size: .72rem; font-weight: 400; margin-top: .1rem; }
 .svc-compare thead th[aria-current] { color: var(--accent); }
 .svc-compare tbody th { font-weight: 500; color: var(--text-dim); font-size: .76rem; width: 10rem; }
 .svc-compare tbody tr + tr { border-top: 1px solid var(--line); }

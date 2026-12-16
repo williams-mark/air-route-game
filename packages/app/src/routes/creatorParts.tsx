@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { ADVERSE_FUEL_SHOCK } from "@arg/sim";
+import { formatDate } from "../sim/format";
 import { IconAlert, IconClock, IconInfo, IconWarn } from "../shell/icons";
 
 /** A donut gauge for a 0..1 value (load factor, market share). The label sits under it; the number sits inside. */
@@ -66,16 +67,26 @@ export function DisplacedBlock({ cuts, companyEffect, onProtect, usdSigned }: {
  * One line of fuel exposure: what this route's fuel costs a week at today's price, and its profit if fuel rose 20% with everything
  * else held. Shown in the route creator and the route inspector, from the same evaluation as the profit above it.
  */
-export function FuelCheck({ fuelWeekly, priceUsdPerGallon, profit, usd, usdSigned }: {
-  fuelWeekly: number; priceUsdPerGallon: number; profit: number; usd: (v: number) => string; usdSigned: (v: number) => string;
+export function FuelCheck({ fuelWeekly, priceUsdPerGallon, day, profit, usd, usdSigned, onOpenFuel }: {
+  fuelWeekly: number; priceUsdPerGallon: number; day: number; profit: number; usd: (v: number) => string; usdSigned: (v: number) => string;
+  /** Opens Finance › Fuel (the index and its 26-week trend). Absent where leaving the screen would lose work (the route creator). */
+  onOpenFuel?: () => void;
 }) {
   if (!(fuelWeekly > 0)) return null;
   const pct = Math.round(ADVERSE_FUEL_SHOCK * 100);
   const adverse = profit - ADVERSE_FUEL_SHOCK * fuelWeekly;
   const gal = "$" + priceUsdPerGallon.toFixed(2);
+  const date = formatDate(day);
+  const trendHint = onOpenFuel ? "" : " The price trend is in Finance › Fuel.";
   return (
-    <p className="rc-fuel" title={`Fuel is ${usd(fuelWeekly)} a week at today's ${gal} a gallon. At ${pct}% more, with passengers, fares and other costs held, profit is ${usdSigned(adverse)} a week.`}>
-      <span className="k">Fuel</span> {usd(fuelWeekly)}/wk at {gal}/gal
+    <p className="rc-fuel" data-testid="fuel-check" title={`Fuel is ${usd(fuelWeekly)} a week at ${gal} a gallon, the price on ${date}. At ${pct}% more, with passengers, fares and other costs held, profit is ${usdSigned(adverse)} a week.${trendHint}`}>
+      <span className="k">Fuel</span> {usd(fuelWeekly)}/wk at{" "}
+      <span className="rc-nw">
+        {onOpenFuel
+          ? <button type="button" className="link-btn" data-testid="fuel-link" onClick={onOpenFuel} title="Open Finance › Fuel: the index and its trend">{gal}/gal</button>
+          : <>{gal}/gal</>}
+        {" "}<span className="dim">({date})</span>
+      </span>
       <span className="sep" aria-hidden="true">·</span>
       <span className="rc-nw">+{pct}% fuel: <b className={adverse >= 0 ? "pos" : "neg"}>{usdSigned(adverse)}/wk</b></span>
     </p>

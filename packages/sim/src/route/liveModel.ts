@@ -13,6 +13,7 @@ import { benchmarkFareFor } from "../demand/fares";
 import { evaluateNetwork } from "./network";
 import { controlledFareScale, FARE_SOLVER_PARAMS, fareScaleForTargetLoadFactor, scaleFares, simulateRouteWeek, type RouteWeek, type RouteWeekOptions } from "./routeModel";
 import { fuelCostWeekly, type RouteEvaluation } from "../finance/ledger";
+import { fuelSeedOf, type FuelSeed } from "../finance/fuel";
 
 export interface LiveModelInput {
   routes: readonly Route[];
@@ -47,7 +48,7 @@ export interface LiveModelInput {
   /** The airline's amenities (amenities/amenities.ts amenityQualityOf). Absent = none. */
   amenity?: AmenityQuality;
   /** World seed for the fuel market wobble (finance/fuel.ts). Absent = the sourced fuel path alone. */
-  fuelSeed?: number;
+  fuelSeed?: FuelSeed;
 }
 
 export interface LiveModelResult {
@@ -303,7 +304,7 @@ export function liveInput(state: SimState, day: Day, routes: readonly Route[], n
     hubs: playerHubs(state),
     serviceLevels: state.world.serviceLevels,
     amenity: amenityQualityOf(state),
-    fuelSeed: state.world.seed,
+    fuelSeed: fuelSeedOf(state),
     noise,
   };
 }

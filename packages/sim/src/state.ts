@@ -9,6 +9,7 @@ import type { RouteExperience } from "./cabin/experience";
 import type { PlannerState } from "./planner/types";
 import type { AmenityState } from "./amenities/amenities";
 import type { ValuationPoint } from "./finance/valuation";
+import type { FuelShock } from "./finance/fuel";
 
 // ---------------------------------------------------------------------------
 // SimState: WorldState (from contracts) plus sim-internal state
@@ -65,6 +66,12 @@ export interface RouteReport {
   /** Consecutive weekly checks at or above FULL_ROUTE_LOAD_FACTOR; the app warns after 4 on a route with no fare target. */
   fullWeeks?: number;
   /**
+   * Consecutive weekly checks with a weekly profit above zero (the sustained-routes scenario goal). Absent until the first check.
+   * Each check reads that day's report (route profit before fleet and company costs, the Routes table's figure), demand noise
+   * included, so a marginal route can lose its streak to one bad day. Accepted: the goal asks for routes that pay with room to spare.
+   */
+  profitWeeks?: number;
+  /**
    * One-way weekly passengers who wanted this flight before seats ran out (the choice model's first pass, plus connecting
    * passengers carried). Used to rank routes of an aircraft category. Absent in older saves.
    */
@@ -92,6 +99,8 @@ export interface SimParams {
   notionalFleet: boolean;
   /** Cap on queued (undrained) events. Oldest are dropped first. */
   eventQueueLimit: number;
+  /** A scenario's authored fuel supply shocks (finance/fuel.ts FuelShock), on top of the seeded wobble. Absent = none. */
+  fuelShocks?: readonly FuelShock[];
   /**
    * Scripted 2020-2023 pandemic demand shock (demand/pandemic.ts). true = on, false = off; absent = on only for games that started in 1990 or earlier (`pandemicEnabled`).
    * It follows the calendar, so a game that starts after 2020 is unaffected either way.

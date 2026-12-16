@@ -7,7 +7,7 @@ import { bridge, useSim } from "../sim/useSim";
 import { useToasts } from "../routes/store";
 import { formatDate, formatMoney, formatMonthYear } from "../sim/format";
 import { ServiceLevels } from "../cabin/ServiceLevels";
-import { PRICE, cardRows, eraChoices, loungeRows, loyaltyColumns, type CardRow, type Choice } from "../service/helpers";
+import { PRICE, cardRows, eraChoices, loungeRows, loyaltyColumns, loyaltyReach, loyaltySteps, type CardRow, type Choice } from "../service/helpers";
 import "../service/service.css";
 
 /** A row of option buttons; locked options are disabled and say from when. */
@@ -68,6 +68,8 @@ function LoyaltyCompare({ sim, run }: { sim: SimState; run: Run }) {
   const week = Math.floor(sim.world.day / 7);
   // Recomputed weekly, or when the programme, the deals or the network change: two route-model runs per tier.
   const cols = useMemo(() => loyaltyColumns(sim), [week, a.loyalty, a.cards.length, sim.world.routes.length, sim.world.fleet.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const steps = loyaltySteps(cols);
+  const reach = loyaltyReach(sim.world.routes.length);
   return (
     <>
       <table className="svc-compare">
@@ -76,10 +78,15 @@ function LoyaltyCompare({ sim, run }: { sim: SimState; run: Run }) {
         </thead>
         <tbody>
           <tr className="svc-group"><th scope="rowgroup" colSpan={cols.length + 1}>Operating, next 30 days <span className="dim">· change vs your current programme</span></th></tr>
-          <tr><th scope="row">Cost, 30 days</th>{cols.map((c) => <td key={c.tier} className="num">{c.cost30 > 0 ? formatMoney(-c.cost30) : "\u2013"}</td>)}</tr>
+          <tr><th scope="row">Cost, 30 days</th>{cols.map((c) => <td key={c.tier} className="num">{c.cost30 > 0 ? <>{formatMoney(-c.cost30)}<span className="svc-split dim">{PRICE.loyalty[c.tier]}</span></> : "\u2013"}</td>)}</tr>
           <tr><th scope="row">Passengers a week</th>{cols.map((c) => <td key={c.tier} className="num">{c.current ? "Now" : signed(c.preview.weekly.passengers)}</td>)}</tr>
           <tr><th scope="row">Example route</th>{cols.map((c) => <td key={c.tier} className="num">{!c.current && c.example && Math.abs(c.preview.example!.passengers) >= 0.5 ? <>{c.example} {signed(c.preview.example!.passengers, "/wk")}</> : "\u2013"}</td>)}</tr>
           <tr><th scope="row">Profit, next 30 days</th>{cols.map((c) => <td key={c.tier} className={`num ${c.preview.profit30 < 0 ? "neg" : c.preview.profit30 > 0 ? "pos" : ""}`}>{c.current ? "Now" : formatMoney(c.preview.profit30, { sign: true })}</td>)}</tr>
+          <tr data-testid="svc-step"><th scope="row">Step over the tier to its left</th>{cols.map((c, i) => { const st = steps[i]; return (
+            <td key={c.tier} className={`num ${st ? (st.profit30 < 0 ? "neg" : st.profit30 > 0 ? "pos" : "") : ""}`}>
+              {st ? <>{formatMoney(st.profit30, { sign: true })}<span className="svc-split dim">{signed(st.passengers, " pax/wk")} over {LOYALTY_NAME[st.from]}</span></> : "\u2013"}
+            </td>
+          ); })}</tr>
           <tr className="svc-group svc-illus"><th scope="rowgroup" colSpan={cols.length + 1}>Card cash, illustrative <span className="dim">· first year, three typical deals, not yet signed</span></th></tr>
           <tr className="svc-illus"><th scope="row">Signing payments</th>{cols.map((c) => <td key={c.tier} className="num">{c.cards ? formatMoney(c.cards.signing, { sign: true }) : "\u2013"}</td>)}</tr>
           <tr className="svc-illus"><th scope="row">Per-cardholder payments</th>{cols.map((c) => <td key={c.tier} className="num" title="Depends on how many members take the card; builds up over the first months">{c.cards ? formatMoney(c.cards.payments, { sign: true }) : "\u2013"}</td>)}</tr>
@@ -93,6 +100,10 @@ function LoyaltyCompare({ sim, run }: { sim: SimState; run: Run }) {
         </tbody>
       </table>
       <p className="svc-basis dim">Operating rows: today's fleet, fares and rivals, at full effect. Card cash is separate and only real once you sign a deal. No switching charge.</p>
+      <p className="svc-basis dim" data-testid="svc-reach">
+        Who responds: every route, and routes touching your hubs about {reach.hubTimes.basic.toFixed(1)}× ({LOYALTY_NAME.basic}) to {reach.hubTimes.elite.toFixed(1)}× ({LOYALTY_NAME.elite}) as much.
+        The effect grows with your network up to {reach.fullRoutes} routes; with {sim.world.routes.length} it is at {Math.round(reach.strength * 100)}%.
+      </p>
     </>
   );
 }
@@ -222,8 +233,8 @@ export default function ServiceView() {
         <div><span>Cardholders</span><b>{members.toLocaleString("en-US")}</b></div>
       </div>
       <div className="svc-grid">
-        <Tile id="catering" title="Catering" icon={ICON.catering}>
-          <ServiceLevels />
+        <Tile id="loyalty" title="Loyalty programme" icon={ICON.loyalty} price={PRICE.loyalty[a.loyalty]}>
+          <LoyaltyCompare sim={sim} run={run} />
         </Tile>
 
         <Tile id="ife" title="Entertainment" icon={ICON.ife} price={PRICE.ife[a.ife]}>
@@ -250,8 +261,8 @@ export default function ServiceView() {
           )}
         </Tile>
 
-        <Tile id="loyalty" title="Loyalty programme" icon={ICON.loyalty} price={PRICE.loyalty[a.loyalty]}>
-          <LoyaltyCompare sim={sim} run={run} />
+        <Tile id="catering" title="Catering" icon={ICON.catering}>
+          <ServiceLevels />
         </Tile>
 
         <Tile id="cards" title="Co-brand cards" icon={ICON.cards} price={allLocked ? undefined : "5-year deals · paid per active cardholder · all three can run at once"}>
