@@ -8,8 +8,9 @@ Pick a visual direction, select a route under **Pacific routes**, and switch bet
 | --- | --- |
 | **Polar Dispatch** | Does the ice-teal selection stay clear against the dark chart during a long planning session? |
 | **Pacific Atlas** | Do the terrain, type and chart rules improve orientation at a glance? |
-| **Signal Board** | Can players compare capacity quickly with tabular figures and a left-hand inspector? |
+| **Pacific Ledger** | Does a sea-glass chart with a warm, ruled inspector balance map reading and financial review? |
 | **Jet Age Ledger** | Do warm stock, serif type and ruled rows make route finances easier to scan? |
+| **Signal Board** | Can players compare capacity quickly with tabular figures and a left-hand inspector? |
 | **Network Diagram** | Are connections easier to trace on a schematic grid with geography removed? |
 | **Daybreak** | Do rounded panels and gentler colors give new players a clear place to start? |
 

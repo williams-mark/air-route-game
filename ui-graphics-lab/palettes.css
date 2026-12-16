@@ -42,6 +42,25 @@
   --control-radius: 2px;
 }
 
+[data-palette="pacific-ledger"] {
+  --surface: #F4EADA;
+  --panel: #FFF6E7;
+  --map: #D9E5DD;
+  --land: #EFE1C4;
+  --grid: #A6BCAF;
+  --line: #8B8B72;
+  --text: #303932;
+  --muted: #47554B;
+  --accent: #88412F;
+  --on-accent: #FFFFFF;
+  --good: #2A674C;
+  --watch: #79490D;
+  --risk: #942E46;
+  --display-type: Georgia, serif;
+  --frame-radius: 4px;
+  --control-radius: 3px;
+}
+
 [data-palette="signal-board"] {
   --surface: #191D24;
   --panel: #222933;

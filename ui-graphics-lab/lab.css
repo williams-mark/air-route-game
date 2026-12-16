@@ -58,7 +58,7 @@ fieldset { padding: 0; margin: 0; border: 0; min-inline-size: 0; }
   letter-spacing: .1em;
   text-transform: uppercase;
 }
-.palette-options { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.palette-options { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
 .palette-options label, .layer-picker label { position: relative; display: block; cursor: pointer; }
 .palette-options label > span {
   block-size: 100%;
@@ -219,9 +219,14 @@ fieldset { padding: 0; margin: 0; border: 0; min-inline-size: 0; }
 .route-code { font: 680 .84rem/1.25 var(--data-type); }
 .route-list-status { font-size: .75rem; }
 
-.specimen[data-palette="pacific-atlas"] .specimen-header { border-bottom: 3px double var(--line); }
-.specimen[data-palette="pacific-atlas"] .route-panel h3,
-.specimen[data-palette="jet-age-ledger"] .route-panel h3 { font-family: var(--display-type); letter-spacing: -.045em; }
+.specimen:is([data-palette="pacific-atlas"], [data-palette="pacific-ledger"]) .specimen-header {
+  border-bottom: 3px double var(--line);
+}
+.specimen:is([data-palette="pacific-atlas"], [data-palette="pacific-ledger"], [data-palette="jet-age-ledger"]) .route-panel h3 {
+  font-family: var(--display-type);
+  letter-spacing: -.045em;
+}
+.specimen[data-palette="pacific-ledger"] .route-panel h3 { color: var(--accent); }
 .specimen[data-palette="signal-board"] .specimen-header { border-top: 4px solid var(--accent); }
 .specimen[data-palette="jet-age-ledger"] .route-detail dl div { border-block-end-style: dashed; }
 .specimen[data-palette="network-diagram"] .workspace,
@@ -271,16 +276,24 @@ fieldset { padding: 0; margin: 0; border: 0; min-inline-size: 0; }
 }
 
 @media (min-width: 761px) {
-  .specimen[data-palette="pacific-atlas"] .workspace { grid-template-columns: minmax(0, 1fr) 330px; }
+  .specimen:is([data-palette="pacific-atlas"], [data-palette="pacific-ledger"]) .workspace {
+    grid-template-columns: minmax(0, 1fr) 330px;
+  }
   .specimen[data-palette="signal-board"] .workspace {
     grid-template-areas: "detail map";
     grid-template-columns: 285px minmax(0, 1fr);
   }
   .specimen[data-palette="signal-board"] .route-panel { border-inline-start: 0; border-inline-end: 1px solid var(--line); }
-  .specimen[data-palette="jet-age-ledger"] .route-panel { border-inline-start: 3px double var(--line); }
+  .specimen:is([data-palette="pacific-ledger"], [data-palette="jet-age-ledger"]) .route-panel {
+    border-inline-start: 3px double var(--line);
+  }
 }
 
 @media (max-width: 1000px) {
+  .palette-options { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@media (max-width: 620px) {
   .palette-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 

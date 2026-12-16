@@ -12,14 +12,19 @@ const palettes = [
     description: "Sea-glass water, pale land, serif headings and chart rules. Gives coastlines and major hubs the visual weight of a printed atlas.",
   },
   {
-    id: "signal-board",
-    name: "Signal Board",
-    description: "A graphite operations board with a yellow selection signal, squared controls and a left-hand inspector. Suits capacity checks and quick comparisons.",
+    id: "pacific-ledger",
+    name: "Pacific Ledger",
+    description: "Sea-glass water and cream coastlines meet a warm paper inspector. Terracotta marks the selected route, while serif headings and fine rules give the forecasts the feel of a printed ledger.",
   },
   {
     id: "jet-age-ledger",
     name: "Jet Age Ledger",
     description: "Warm stock, brick-red highlights and ruled figures. Treats route forecasts as an airline planning ledger, with restrained cartography alongside it.",
+  },
+  {
+    id: "signal-board",
+    name: "Signal Board",
+    description: "A graphite operations board with a yellow selection signal, squared controls and a left-hand inspector. Suits capacity checks and quick comparisons.",
   },
   {
     id: "network-diagram",
