@@ -1,7 +1,7 @@
 import { shortTypeLabel } from "../aircraft/names";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import type { ProfitTier } from "../map/types";
-import { useUi } from "../store";
+import { isCompactSkin, useUi } from "../store";
 import { formatMoney } from "../sim/format";
 import { useCreation, useSwapRequest } from "../routes/store";
 import { useRouteSummaries, type RouteSummary } from "../routes/useRoutes";
@@ -41,13 +41,14 @@ export function sortRoutes(rows: RouteSummary[], key: SortKey, dir: 1 | -1): Rou
 function Lamps({ value }: { value: number }) {
   const lit = Math.round(Math.min(1, Math.max(0, value)) * 10);
   const tone = value >= 0.75 ? "hi" : value >= 0.55 ? "mid" : "lo";
-  return <span className={`lamps ${tone}`} aria-hidden="true">{Array.from({ length: 10 }, (_, i) => <i key={i} className={i < lit ? "on" : ""} />)}</span>;
+  // --load drives the model look's load pie; the hall look lights the lamps.
+  return <span className={`lamps ${tone}`} style={{ "--load": Math.min(1, Math.max(0, value)).toFixed(3) } as CSSProperties} aria-hidden="true">{Array.from({ length: 10 }, (_, i) => <i key={i} className={i < lit ? "on" : ""} />)}</span>;
 }
 
 export default function RoutesView() {
   const rows = useRouteSummaries();
   const sel = useUi((s) => s.selection);
-  const hall = useUi((s) => s.skin === "hall");
+  const lamps = useUi((s) => isCompactSkin(s.skin));
   const select = useUi((s) => s.select);
   const begin = useCreation((s) => s.begin);
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "profit", dir: -1 });
@@ -118,7 +119,7 @@ export default function RoutesView() {
                     : <>{shortTypeLabel(r.route.typeId)}{subs}</>;
                 })()}</td>
                 <td className="num">{r.scheduled !== undefined && r.scheduled < r.route.weeklyFrequency ? <span className="neg" title="Round trips actually flown with the aircraft you have">{r.scheduled} of {r.route.weeklyFrequency}</span> : r.route.weeklyFrequency}</td>
-                <td className="num">{hall && r.feasible && <Lamps value={r.loadFactor} />}{r.feasible ? `${Math.round(r.loadFactor * 100)}%` : "–"}</td>
+                <td className="num">{lamps && r.feasible && <Lamps value={r.loadFactor} />}{r.feasible ? `${Math.round(r.loadFactor * 100)}%` : "–"}</td>
                 <td className={`num col-margin ${r.margin < 0 ? "neg" : "pos"}`}>{r.feasible ? `${(r.margin * 100).toFixed(0)}%` : "–"}</td>
                 <td className={`num ${r.weeklyProfit < 0 ? "neg" : r.weeklyProfit > 0 ? "pos" : ""}`} title={`${r.preliminary ? "Preliminary: today's model estimate, replaced by the first daily report. " : ""}${profitBasis(r.afterOwnership).tip}`}>
                   {formatMoney(r.weeklyProfit, { sign: true })}<span className="profit-basis"> {r.preliminary ? "prelim., " : ""}{profitBasis(r.afterOwnership).short}</span>

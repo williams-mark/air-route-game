@@ -1,4 +1,4 @@
-/* Service & loyalty page. Colours from theme.css only, so light and dark both work. */
+/* Service & loyalty page. Colours from theme.css only. */
 .svc-totals { display: flex; flex-wrap: wrap; gap: .8rem; margin: 0 0 1rem; }
 .svc-totals > div { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: .55rem .9rem; min-width: 10rem; }
 .svc-totals span { display: block; font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: var(--text-dim); }

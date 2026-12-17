@@ -1,22 +1,17 @@
 /*
  * Departure-hall skin (Settings > Look). Everything here is scoped to :root[data-skin="hall"], so the classic look
  * (theme.css, shell.css and the per-feature sheets) stays untouched when the skin is off.
+ * The text budget (hidden intros and notes, the (i) button) is shared with the model look: skins/budget.css.
  * Language: blue wayfinding signs for navigation, navy split-flap tiles for live numbers, a departures board for the
- * route list. Colours are the classic blue palette from theme.css, so light and dark both follow it.
+ * route list. Colours are the classic blue palette from theme.css.
  */
 
 /* ---------- tokens ----------
- * Colours come from the classic blue palette in theme.css (light and dark); the skin only adds sign, flap and lamp tokens on top. */
+ * Colours come from the classic blue palette in theme.css; the skin only adds sign, flap and lamp tokens on top. */
 :root[data-skin="hall"] {
   --sign: var(--accent); --sign-ink: #ffffff;
   --flap-top: #1f4670; --flap-bot: #183a5e; --flap-seam: #0d2440; --flap-ink: #ffffff; --flap-pos: #8ff0b6; --flap-neg: #ffb4a8;
   --lamp-off: var(--line); --lamp-hi: #16a34a; --lamp-mid: #d99a0b; --lamp-lo: #dc2626;
-}
-:root[data-skin="hall"][data-theme="dark"] {
-  --sign-ink: #04121e;
-  /* Dark tiles sit a step above the page, with a hairline, so they read as tiles; no yellow on black: the middle lamp is orange. */
-  --flap-top: #2c4a6b; --flap-bot: #243f5c; --flap-seam: #0b1520; --flap-edge: #3d5f85;
-  --lamp-hi: #4ade80; --lamp-mid: #ff9b54; --lamp-lo: #f87171;
 }
 
 
@@ -81,9 +76,6 @@
 
 /* ---------- pages ---------- */
 :root[data-skin="hall"] .page-head h1 { display: inline-block; margin: 0 0 1.1rem; padding-bottom: .3rem; border-bottom: 3px solid var(--sign); font-size: 1.55rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
-/* Lane-3 text budget: page intros and setting descriptions go; headings, values and controls carry the screen. */
-:root[data-skin="hall"] .page-head p,
-:root[data-skin="hall"] .setting p { display: none; }
 :root[data-skin="hall"] .panel-box, :root[data-skin="hall"] .card, :root[data-skin="hall"] .page > .table-wrap { border-radius: 6px; }
 :root[data-skin="hall"] .panel-box h2, :root[data-skin="hall"] .side h2, :root[data-skin="hall"] .decision-kicker { font-weight: 700; font-size: .64rem; letter-spacing: .16em; }
 :root[data-skin="hall"] table.data thead th { font-size: .64rem; font-weight: 700; letter-spacing: .16em; }
@@ -93,7 +85,7 @@
 :root[data-skin="hall"] .decision { border-top-color: var(--sign); }
 :root[data-skin="hall"] .dialog-head h2 { font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
 
-/* ---------- Routes: the departures board (follows light or dark) ---------- */
+/* ---------- Routes: the departures board ---------- */
 :root[data-skin="hall"] .page > .table-wrap:has(.routes-table) { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: .35rem .9rem .6rem; box-shadow: none; }
 :root[data-skin="hall"] .routes-table thead th { background: var(--panel); padding-top: .8rem; }
 :root[data-skin="hall"] .routes-table tbody th, :root[data-skin="hall"] .routes-table td { padding-top: .62rem; padding-bottom: .62rem; }
@@ -112,11 +104,25 @@
 @media (max-width: 1400px) { :root[data-skin="hall"] .tool-btn { padding: 0 .72rem 0 .58rem; } }
 
 /* ---------- narrow windows ---------- */
+@media (max-width: 1200px) {
+  /* Three flap figures and a long airline name do not share one row below about 1170 px, so the figures get their own row:
+     brand and buttons on top, date, cash and profit under them. The hall time pill shows HOLD or ON TIME instead of the date,
+     so the date stays in the top bar at every width. */
+  :root[data-skin="hall"] { --topbar-h: 5rem; }
+  :root[data-skin="hall"] .topbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; align-content: center; gap: .15rem .5rem; padding: .3rem .7rem; }
+  :root[data-skin="hall"] .brand { grid-column: 1; grid-row: 1; }
+  :root[data-skin="hall"] .topbar-right { grid-column: 2; grid-row: 1; }
+  :root[data-skin="hall"] .stats { grid-column: 1 / -1; grid-row: 2; justify-content: center; gap: .9rem; }
+  :root[data-skin="hall"] .stat .k { display: none; }
+  :root[data-skin="hall"] .stat-date { display: flex; }
+}
 @media (max-width: 1100px) {
   :root[data-skin="hall"] .tool-btn { padding: 0 .6rem; gap: .35rem; font-size: .8rem; }
   :root[data-skin="hall"] .fl { width: .9rem; height: 1.35rem; font-size: .85rem; }
 }
-@media (max-width: 900px) {
+/* Every sign with its word needs about 1260 px; below that the signs keep their pictures only (the name is in the tooltip)
+   rather than push Board, Finance and Settings off the band. */
+@media (max-width: 1279px) {
   :root[data-skin="hall"] .tool-btn .tool-label { display: none; }
   :root[data-skin="hall"] .tool-btn { padding: 0 .55rem; }
 }
@@ -125,21 +131,16 @@
   :root[data-skin="hall"] .flap { gap: 1px; }
   :root[data-skin="hall"] .fl { width: .64rem; height: 1.05rem; font-size: .64rem; border-radius: 2px; }
   :root[data-skin="hall"] .fl.sp { width: .2rem; }
+  :root[data-skin="hall"] .stats { gap: .5rem; }
   :root[data-skin="hall"] .tp-status { min-width: 0; }
+}
+@media (max-width: 420px) {
+  :root[data-skin="hall"] .fl { width: .58rem; font-size: .6rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   :root[data-skin="hall"] .fl { animation: none; }
   :root[data-skin="hall"] .tool-btn:active { transform: none; }
 }
-
-/* ---------- text budget, continued ----------
- * Explanatory notes are hidden until the player asks for them with the (i) button in the top bar (data-explain).
- * Status and warning lines (credit-status, empty states, decisions) always stay. */
-:root[data-skin="hall"]:not([data-explain]) .page p.foot-note,
-:root[data-skin="hall"]:not([data-explain]) .cat-panel > p.hint,
-:root[data-skin="hall"]:not([data-explain]) .cat-panel summary .hint { display: none; }
-:root[data-skin="hall"][data-explain] .page-head p,
-:root[data-skin="hall"][data-explain] .setting p { display: block; }
 
 /* ---------- form fields ---------- */
 :root[data-skin="hall"] input[type="text"], :root[data-skin="hall"] input[type="number"], :root[data-skin="hall"] input[type="search"], :root[data-skin="hall"] select {
@@ -149,7 +150,7 @@
 :root[data-skin="hall"] input[type="range"] { accent-color: var(--sign); }
 :root[data-skin="hall"] input[type="checkbox"], :root[data-skin="hall"] input[type="radio"] { accent-color: var(--sign); }
 /* Board-style controls instead of the browser's own: a select with a drawn chevron, a checkbox as a square lamp, a radio as a round one,
-   a disclosure arrow in the sign colour. Colours only from theme variables, so light and dark both follow. */
+   a disclosure arrow in the sign colour. Colours only from theme variables. */
 :root[data-skin="hall"] select {
   appearance: none; -webkit-appearance: none; padding-right: 1.7rem; cursor: pointer;
   background-image: linear-gradient(45deg, transparent 50%, var(--text-dim) 50%), linear-gradient(135deg, var(--text-dim) 50%, transparent 50%);
@@ -171,7 +172,6 @@
 @media (prefers-reduced-motion: reduce) { :root[data-skin="hall"] summary::before { transition: none; } }
 :root[data-skin="hall"] input:not([type]) { font: inherit; font-size: .86rem; color: var(--text); background-color: var(--panel-2); border: 1px solid var(--line); border-radius: 4px; padding: .32rem .5rem; }
 :root[data-skin="hall"] .cat-chip { white-space: nowrap; }
-:root[data-skin="hall"]:not([data-explain]) .ach-desc { display: none; }
 
 /* ---------- Fleet: aircraft at the gate ---------- */
 :root[data-skin="hall"] .fleet-type-toggle { display: inline-flex; align-items: center; gap: .6rem; font-weight: 800; text-decoration: none; color: var(--text); }
@@ -180,7 +180,6 @@
 /* ---------- pages with their own header rows (Hubs, Fare policy, Hub board) ---------- */
 :root[data-skin="hall"] :is(.hubs-head, .fp-head, .hb-head) { align-items: center; margin-bottom: 1rem; }
 :root[data-skin="hall"] :is(.hubs-head, .fp-head, .hb-head) h1 { padding-bottom: .3rem; border-bottom: 3px solid var(--sign); font-size: 1.55rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
-:root[data-skin="hall"]:not([data-explain]) :is(.hubs-intro, .fp-head p, .hb-note, .hubs-unlock > .dim) { display: none; }
 :root[data-skin="hall"] button { border-radius: 8px; font-weight: 600; }
 :root[data-skin="hall"] button.primary:hover:not(:disabled) { filter: brightness(1.08); }
 :root[data-skin="hall"] button:not(.primary):not(.tool-btn):not([aria-pressed="true"]):not(.on):not([aria-selected="true"]):not(.start-primary):not(.danger.solid) { background-color: var(--panel); }

@@ -71,4 +71,3 @@
 
 /* The rendered side views are white aircraft on a transparent background: a soft contact shadow keeps them off white panels. */
 .ap-drawing, .fleet-type-img { filter: drop-shadow(0 1px 1.5px rgba(20, 40, 60, .28)); }
-:root[data-theme="dark"] :is(.ap-drawing, .fleet-type-img) { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .55)); }

@@ -1,5 +1,5 @@
 // Usage: node scripts/screenshots.mjs [--mock|--real]   (needs playwright resolvable; uses the pre-installed Chromium)
-// --mock: fixture screenshots (ui-*, dark-*/light-*) against ?mock=1. --real: real-sim screenshots (real-*) after ~3 simulated months. Default: both.
+// --mock: fixture screenshots (ui-*, light-*) against ?mock=1. --real: real-sim screenshots (real-*) after ~3 simulated months. Default: both.
 import { createRequire } from "node:module";
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
@@ -321,12 +321,12 @@ async function worldShots(theme) {
 }
 
 try {
-  if (onlyWorld) for (const theme of ["dark", "light"]) await worldShots(theme);
-  if (onlyUifix) for (const theme of ["dark", "light"]) await uifixShots(theme);
-  if (onlySaveUi) for (const theme of ["dark", "light"]) await saveUiShots(theme);
-  if (doReal) for (const theme of ["dark", "light"]) await realShots(theme);
-  if (doReal || argv.includes("--cabin")) for (const theme of ["dark", "light"]) await cabinShots(theme);
-  if (doMock) for (const theme of ["dark", "light"]) {
+  if (onlyWorld) for (const theme of ["light"]) await worldShots(theme);
+  if (onlyUifix) for (const theme of ["light"]) await uifixShots(theme);
+  if (onlySaveUi) for (const theme of ["light"]) await saveUiShots(theme);
+  if (doReal) for (const theme of ["light"]) await realShots(theme);
+  if (doReal || argv.includes("--cabin")) for (const theme of ["light"]) await cabinShots(theme);
+  if (doMock) for (const theme of ["light"]) {
     for (const [w, h] of [[1440, 900], [1280, 720]]) {
       const page = await browser.newPage({ viewport: { width: w, height: h } });
       page.on("console", (m) => { if (m.type() === "error") console.log("[console]", m.text()); });
@@ -345,7 +345,7 @@ try {
       await page.close();
     }
   }
-  if (doMock) for (const theme of ["dark", "light"]) {
+  if (doMock) for (const theme of ["light"]) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     page.on("console", (m) => { if (m.type() === "error") console.log("[console]", m.text()); });
     page.on("pageerror", (e) => console.log("[pageerror]", e.message));

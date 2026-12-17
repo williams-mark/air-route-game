@@ -14,7 +14,7 @@
 .market-scroll thead th { position: sticky; top: 0; background: var(--panel); }
 .market-filter { width: 100%; margin: 0 0 .5rem; }
 
-/* Rivals screen tabs, airport view and route view. Colours from theme variables only (light and dark). */
+/* Rivals screen tabs, airport view and route view. Colours from theme variables only. */
 .rv-tabs { display: flex; gap: .25rem; margin: 0 0 .9rem; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .rv-tabs button { background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: .45rem .8rem; color: var(--text-dim); font-weight: 600; box-shadow: none; }
 .rv-tabs button.on { color: var(--text); border-bottom-color: var(--accent); }

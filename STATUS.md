@@ -1,3 +1,84 @@
+## claude/elegant-thompson-qk0zmk: dark mode removed, toy pieces built, narrow-window fixes (17 Dec 2026)
+The owner asked for the open items from the Model Airport build to be fixed, and for dark mode to go from the whole game.
+
+- **Dark mode is gone** (owner, 16 Dec 2026). It is removed from all three looks, the top-bar button, Settings, the command palette and the saved setting.
+  - index.html keeps `data-theme="light"`, so the CSS selectors keep their specificity.
+  - A stored `arg-theme` or a `?theme=dark` link opens in light. CLAUDE.md now says light only.
+  - The desktop window's background is the model page colour, so a resize no longer flashes dark.
+- **Toy pieces**, in the model look only (`map/layers.ts`, `map/style.ts`). Hall and classic keep plain discs and plain water.
+  - Aircraft are toy planes: the airliner silhouette in white, with an ink outline and a drop shadow, nose along the route.
+    - They are polygons rebuilt with the camera, because icon layers don't draw on the globe.
+    - Cost: 4.8 ms per rebuild for 388 planes in headless Chromium here. The layer rebuilds every frame while the game runs.
+  - Airports are pins. The head stands 12–15 px above its point on a stem, with a shadow at the foot, and routes end at the foot.
+    - Labels sit beside the head.
+    - Near the globe's edge, a head stays on its point.
+  - The sea has wave marks: a 96 px pattern on the water layer.
+- **Narrow windows**:
+  - The time pill no longer hangs off the left of the map below 900 px; the map's side-panel inset no longer applies there.
+  - Hall's top bar:
+    - takes two rows at 1200 px and below, because flap tiles and a long name don't fit on one;
+    - keeps the date in the top bar, because its time pill shows HOLD instead;
+    - uses smaller tiles below 420 px.
+  - Airline names stop at 16rem with an ellipsis; the full name is in the tooltip.
+  - A sweep from 361 to 1440 px, with 40-character names and the longest figures, finds no overlap in any look.
+  - Toolbars:
+    - The model dock fits in one row down to about 630 px, with smaller keys below 780 px.
+    - Hall's signs drop their words below 1280 px rather than push Board, Finance and Settings off the band.
+    - Narrower still, the row scrolls: the mouse wheel scrolls it sideways, the hidden end fades, and the open view's button scrolls into sight.
+- **Playable artifact** (owner request, 17 Dec 2026): "Air.io", https://claude.ai/artifact/S6URYD4UJ1V1mwPG7aaj3i, private to the owner. It is a new artifact; the public "Air Route Game: departure hall" link still serves the 15 Dec build.
+  - It is `build:single` of ef465e7 with a `claude:search` meta tag added to the copy (9.3 MB).
+  - Checked before upload under a strict content policy: it starts, runs the clock, and draws toy planes, pins and waves. There were no errors, policy violations or outside requests.
+  - In the artifact viewer, Export does nothing, because the viewer grants no downloads. Saves stay in the viewer's browser storage only.
+
+### Left
+- Classic, below 561 px: "Competitors" is clipped in the 48 px side rail. This is older than the branch, and a fix needs a second, shorter label.
+- Toy planes cost about 5 ms a frame at about 400 aircraft (see above). That is fine for a week-one fleet; cache them if fleets grow.
+
+### Gate
+- `pnpm typecheck && pnpm test && pnpm build` exit 0: 1,164 tests, including the new `map/toys.test.ts`.
+- e2e: model 36/36, hall 36/36, classic 36/36, each on a fresh Vite.
+  - The count is half the old one because the suite now runs in light only.
+  - The theme-toggle check became "dark mode is gone", and tutorial step 9 now runs both of its paths.
+
+## claude/elegant-thompson-qk0zmk: Model Airport built as the default look (16 Dec 2026)
+The owner picked direction 5, Model Airport, and asked that everything keep working. It is a new skin, `model`, and the new default. `hall` and `classic` stay in Settings > Look as the way back; screenshots of both match the previous commit pixel for pixel (map, routes, fleet, finance and hubs, light and dark), except that Settings lists the third look.
+
+- **Look**: `packages/app/src/skins/model.css`.
+  - Tokens: sky-blue table, outlined toy pieces with a solid lip, a coral on-state, and navy as the accent (the owner's classic blue).
+  - Fonts: Fredoka for headings and figures, Nunito for text. Both are OFL and bundled from @fontsource.
+  - Layout: the 12 views sit in a rounded tray, with a bottom dock of raised keys. The top bar is pills with coins; the hub sign is inverted.
+  - Map: the globe gets a diorama edge (a solid land side and a sand coast). Load factor is a small pie.
+  - Dark was a "night table" with the same parts. It was removed the next day (see above).
+- **Shared plumbing**, which the hall and classic screenshots confirm unchanged:
+  - theme.css buttons read optional `--btn-*` and `--on-*` hooks.
+  - The text-budget rules moved from hall.css to `skins/budget.css` and cover both compact looks (`isCompactSkin` in store.ts).
+  - Map colours re-read on a skin change; they were cached on the theme only.
+  - The notification dock finds its free area from `.main`, so a bottom toolbar no longer pushes it off screen.
+- **One clock**: in the model look the date lives in the time pill. The top bar shows it only below 561 px, where the pill drops it. Below 900 px the top bar takes two rows.
+  - A sweep from 361 to 1440 px, with the longest figures ("−$999.99M" cash, "−$123.45M" profit, "Wed 30 Sep 2015"), finds no overlap.
+- e2e defaults to `--skin model`.
+
+### Left
+- All done in the section above (17 Dec), except the dark edges: dark mode was removed instead of fixed.
+
+### Gate
+- `pnpm typecheck && pnpm test && pnpm build` exit 0 (1,157 tests).
+- e2e: model 70/70, hall 70/70, classic 70/70, each on a fresh Vite.
+  - Running e2e with `--url` against a long-lived dev server can fail the fuel-link check falsely: after a hot reload, the test's `import("/src/store.ts")` gets a second store.
+
+## claude/elegant-thompson-qk0zmk: five graphics directions (16 Dec 2026)
+The owner asked for five graphics overhaul directions to choose from, each one consistent system. No game code changed.
+
+- Canvas: "Air.io: five graphics directions", https://claude.ai/artifact/SJcnxR7ZCXhHZpah49YXFS. Each artboard has a light/dark tweak.
+  1. Sectional: an aeronautical chart. Barlow Condensed, Barlow, IBM Plex Mono.
+  2. Jet Age: a 1960s travel poster. Archivo with the width axis.
+  3. The Ledger: a business broadsheet. Newsreader, Public Sans.
+  4. Tower: a radar scope with paper flight strips. B612, B612 Mono. Dark first.
+  5. Model Airport: a tabletop diorama of outlined toy pieces. Fredoka, Nunito.
+- All five show the real new-game state (Skybridge Pacific, LAX, 1 Jan 2015) on map geometry projected from `packages/app/src/map/land.json`. Every font is OFL and can be bundled offline.
+- Each one groups the 12 views as Network, Commercial and Company.
+- Open: the owner picks a direction. Recommended: Sectional, borrowing The Ledger's annotation callouts.
+
 ## claude/nifty-pasteur-xev7d3: the open items from the morning review (14 Dec 2026, evening)
 The owner's order was: 8966731 leftovers; deep dive #22, the goal panel and map/nav style; markets, loyalty and d296682 items; the integration planning screen; then deep dive #31–37. Each batch had the gate, e2e in both looks and a fresh reviewer, and the reviewer's findings were fixed in a follow-up commit.
 

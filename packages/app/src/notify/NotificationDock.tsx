@@ -17,8 +17,13 @@ const SEV: Record<Severity, { Icon: typeof IconInfo; label: string }> = {
   info: { Icon: IconInfo, label: "Info" }, good: { Icon: IconGood, label: "Good news" }, warn: { Icon: IconWarn, label: "Warning" }, alert: { Icon: IconAlert, label: "Alert" },
 };
 
-/** Free area for the dock: under the top bar, and beside a side toolbar (classic) or under a top toolbar (departure hall). */
+/**
+ * Free area for the dock: the main area, which every look places clear of its bars (side toolbar in classic, top sign band in
+ * the departure hall, bottom dock in the model airport). Without one, under the top bar and beside or under the toolbar.
+ */
 function freeBounds(): Rect {
+  const main = document.querySelector(".main")?.getBoundingClientRect();
+  if (main && main.width > 0 && main.height > 0) return { left: main.left + 6, top: main.top + 6, right: main.right - 6, bottom: main.bottom - 6 };
   const bar = document.querySelector(".topbar")?.getBoundingClientRect();
   const tool = document.querySelector(".toolbar")?.getBoundingClientRect();
   let top = bar?.bottom ?? 56;

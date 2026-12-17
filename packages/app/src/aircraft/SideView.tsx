@@ -22,7 +22,7 @@ export interface SideViewProps {
 
 /**
  * White-tail side view (nose to the right) as inline SVG. Pure: output depends only on the props.
- * Colours come from CSS classes (.sv-*) that read theme variables, so it works in light and dark.
+ * Colours come from CSS classes (.sv-*) that read theme variables, so it follows the look.
  * Proportions other than length and wingspan are drawing approximations.
  */
 export function SideView({ visual, widebody = false, name, className }: SideViewProps) {

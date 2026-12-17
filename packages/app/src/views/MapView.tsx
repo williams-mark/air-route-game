@@ -104,7 +104,7 @@ export function MapView() {
   return (
     <div className="map-view">
       <AirMap
-        ref={mapRef} airports={airports} routes={routes} simTime={simTime} theme={ui.theme}
+        ref={mapRef} airports={airports} routes={routes} simTime={simTime} look={ui.skin}
         preset={ui.preset} presetNonce={ui.presetNonce} padding={padding}
         selectedRouteId={selRoute?.id ?? null} selectedAirportId={focusCity} focusAirportId={focusCity}
         rivalMarkets={overlay}

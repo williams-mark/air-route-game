@@ -1,0 +1,12 @@
+/*
+ * Text budget for the model and hall looks (owner: at most four or five sentences on screen outside the tutorial).
+ * Page intros and setting descriptions go; headings, values and controls carry the screen. Explanatory notes stay hidden
+ * until the player asks for them with the (i) button in the top bar (data-explain). Status and warning lines
+ * (credit-status, empty states, decisions) always stay. The classic look shows everything.
+ */
+:root:is([data-skin="hall"], [data-skin="model"]) :is(.page-head p, .setting p) { display: none; }
+:root:is([data-skin="hall"], [data-skin="model"])[data-explain] :is(.page-head p, .setting p) { display: block; }
+:root:is([data-skin="hall"], [data-skin="model"]):not([data-explain]) :is(
+  .page p.foot-note, .cat-panel > p.hint, .cat-panel summary .hint, .ach-desc,
+  .hubs-intro, .fp-head p, .hb-note, .hubs-unlock > .dim
+) { display: none; }

@@ -1,13 +1,5 @@
-:root[data-theme="dark"] {
-  --bg: #0e1620; --panel: #16212e; --panel-2: #1c2a3a; --text: #e6edf5; --text-dim: #8fa3b8; --accent: #4cc2ff; --line: #2a3b4f;
-  --map-water: #091017; --map-land-focus: #1b2b3b; --map-land-border: #34506b; --map-coast-glow: #2f6f9c;
-  --route-profit: #36d79c; --route-marginal: #ff9b54; --route-loss: #ff5f6d; --route-planned: #8c9aab; --route-casing: #0b131b; --route-select: #ffffff; --route-rival: #b58cf0;
-  --airport-fill: #e8f1fa; --airport-stroke: #0b131b; --airport-hub: #4cc2ff; --aircraft: #f2f7fc;
-  --map-label: #dbe7f3; --map-label-halo: #0b131b; --shadow: 0 8px 28px rgba(0,0,0,.45);
-  --pos: #3fdca4; --neg: #ff8590; --sev-info: #6cc9ff; --sev-good: #3fdca4; --sev-warn: #ff9b54; --sev-alert: #ff8590; --focus: #8fd8ff; --scrim: rgba(4,9,14,.6);
-  --distress-bg: #3a1a22; --distress-line: #ff8590; --distress-text: #ffd9dd; --credit-bar: #4cc2ff; --credit-bar-warn: #ff9b54; --credit-bar-over: #ff8590;
-  --sv-body: #c3ccd6; --sv-wing: #9eacbb; --sv-engine: #aab7c4; --sv-tail: #ffffff; --sv-line: #7f93a8; --sv-window: #2a3b4f; --sv-prop: #8fa3b8;
-}
+/* Light only: the owner removed dark mode (16 Dec 2026). index.html sets data-theme="light" and the selectors still name it,
+   so their specificity stays as tuned. */
 :root[data-theme="light"] {
   --bg: #eef1f4; --panel: #ffffff; --panel-2: #f1f4f7; --text: #17212b; --text-dim: #5d6c7b; --accent: #0a6cb5; --line: #d5dce3;
   --map-water: #cfe2ee; --map-land-focus: #fbf9f3; --map-land-border: #a9b7c0; --map-coast-glow: #ffffff;
@@ -39,9 +31,10 @@ body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .seg button { border: 0; border-right: 1px solid var(--line); border-radius: 0; }
 .seg button:last-child { border-right: 0; }
-button { font: inherit; font-size: 13px; color: var(--text); background-color: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 11px; cursor: pointer; }
-button:hover { border-color: var(--accent); }
-button[aria-pressed="true"], button.on { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+/* The --btn-* and --on-* hooks let a look restyle every button without fighting component specificity; unset, they give the classic button. */
+button { font: inherit; font-size: 13px; color: var(--text); background-color: var(--panel-2); border: var(--btn-bw, 1px) solid var(--btn-line, var(--line)); border-radius: var(--btn-r, 8px); padding: 6px 11px; cursor: pointer; }
+button:hover { border-color: var(--btn-line-hover, var(--accent)); }
+button[aria-pressed="true"], button.on { background: var(--on-bg, var(--accent)); color: var(--on-ink, var(--bg)); border-color: var(--on-line, var(--accent)); }
 .zoom { left: 14px; top: 64px; display: flex; flex-direction: column; overflow: hidden; }
 .zoom button { border: 0; border-radius: 0; width: 38px; height: 36px; font-size: 20px; line-height: 1; background: transparent; }
 .zoom button + button { border-top: 1px solid var(--line); }
@@ -62,7 +55,6 @@ button[aria-pressed="true"], button.on { background: var(--accent); color: var(-
 @media (max-width: 900px) { .side { display: none; } }
 
 /* Cabin designer class colours (seat maps, legends). */
-:root[data-theme="dark"] { --cabin-F: #e0b04a; --cabin-J: #5fb4f0; --cabin-W: #9b8cf0; --cabin-Y: #5c7a96; }
 :root[data-theme="light"] { --cabin-F: #b8841a; --cabin-J: #1f78c1; --cabin-W: #6b57d6; --cabin-Y: #7f95aa; }
 
 /* Airport labels over the globe (HTML: the map's text layer does not draw in globe projection). */
