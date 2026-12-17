@@ -25,6 +25,10 @@ The owner asked for the open items from the Model Airport build to be fixed, and
     - The model dock fits in one row down to about 630 px, with smaller keys below 780 px.
     - Hall's signs drop their words below 1280 px rather than push Board, Finance and Settings off the band.
     - Narrower still, the row scrolls: the mouse wheel scrolls it sideways, the hidden end fades, and the open view's button scrolls into sight.
+- **Playable artifact** (owner request, 17 Dec 2026): "Air.io", https://claude.ai/artifact/S6URYD4UJ1V1mwPG7aaj3i, private to the owner. It is a new artifact; the public "Air Route Game: departure hall" link still serves the 15 Dec build.
+  - It is `build:single` of ef465e7 with a `claude:search` meta tag added to the copy (9.3 MB).
+  - Checked before upload under a strict content policy: it starts, runs the clock, and draws toy planes, pins and waves. There were no errors, policy violations or outside requests.
+  - In the artifact viewer, Export does nothing, because the viewer grants no downloads. Saves stay in the viewer's browser storage only.
 
 ### Left
 - Classic, below 561 px: "Competitors" is clipped in the 48 px side rail. This is older than the branch, and a fix needs a second, shorter label.
