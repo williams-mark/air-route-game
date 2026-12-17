@@ -10,7 +10,7 @@ const routes = [["LAX", "SFO"], ["LAX", "SEA"], ["SFO", "SEA"], ["JFK", "LHR"]].
 }));
 const model = buildModel(airports, routes as never);
 const drawnIds = (band: "far" | "mid", focus: string | null) => {
-  const layer = buildStaticLayers({ model, colors, band, selectedRoute: null, selectedAirport: null, focusAirport: focus, dark: false, labelIds: null }).find((l) => l.id === "routes")!;
+  const layer = buildStaticLayers({ model, colors, band, selectedRoute: null, selectedAirport: null, focusAirport: focus, labelIds: null }).find((l) => l.id === "routes")!;
   return (layer.props.data as Array<{ route: { id: string } }>).map((g) => g.route.id).sort();
 };
 

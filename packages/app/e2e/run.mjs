@@ -1,5 +1,5 @@
 // Playwright e2e smoke suite (plain node runner; uses the pre-installed `playwright`, no new dependencies).
-// Usage: pnpm --filter @arg/app e2e [-- --theme dark|light] [-- --url http://host:port/]   (starts vite itself unless --url is given)
+// Usage: pnpm --filter @arg/app e2e [-- --url http://host:port/]   (starts vite itself unless --url is given)
 // --skin model|hall|classic picks the look (default model). --only <text> runs just the checks whose name contains the text.
 // Exit code 0 only if every check passes. Screenshots go to packages/app/screenshots/qa/ (git-ignored).
 import { createRequire } from "node:module";
@@ -17,7 +17,7 @@ const outDir = path.join(root, "screenshots", "qa");
 mkdirSync(outDir, { recursive: true });
 const argv = process.argv.slice(2);
 const flag = (n) => { const i = argv.indexOf(`--${n}`); return i >= 0 ? argv[i + 1] : undefined; };
-const themes = flag("theme") ? [flag("theme")] : ["dark", "light"];
+const themes = ["light"]; // light only: the owner removed dark mode (16 Dec 2026); results keep the [light] label
 const PORT = 5198;
 const base = flag("url") ?? `http://localhost:${PORT}/`;
 const SKIN = flag("skin") ?? "model"; // model (default look), hall or classic
@@ -63,7 +63,7 @@ async function newPage(theme, extra = "") {
   page.on("console", (m) => { if (m.type() === "error") problems.push(`console: ${m.text()}`); });
   page.on("pageerror", (e) => problems.push(`pageerror: ${e.message}`));
   await page.addInitScript(() => { try { localStorage.clear(); } catch {} });
-  await page.goto(`${base}?${QUERY}&theme=${theme}&paused=1${extra}`);
+  await page.goto(`${base}?${QUERY}&paused=1${extra}`);
   await page.waitForFunction(() => window.__argMap && window.__argMap.loaded(), null, { timeout: 30000 });
   await page.waitForTimeout(800);
   return { page, problems };
@@ -85,9 +85,9 @@ for (const theme of themes) {
   console.log(`\n== theme ${theme} ==`);
   const { page, problems } = await newPage(theme);
 
-  await check(theme, "boots with theme applied and top bar visible", async () => {
+  await check(theme, "boots in the light theme with the top bar visible", async () => {
     const t = await page.evaluate(() => document.documentElement.dataset.theme);
-    assert(t === theme, `data-theme is ${t}`);
+    assert(t === "light", `data-theme is ${t}`);
     await page.locator(".topbar .brand strong").waitFor();
     assert(/Skybridge/.test(await page.locator(".brand").innerText()), "airline name missing");
     assert((await simDay(page)) === 0, "game should start paused at day 0");
@@ -96,7 +96,7 @@ for (const theme of themes) {
 
   await check(theme, "every view renders its key text", async () => {
     const views = [["Routes", "Routes", /routes/i], ["Fleet", "Fleet", /Your aircraft|Fleet/i], ["Orders / Offers", "Orders / Offers", /new order/i], ["Finance", "Finance", /Finance/i],
-      ["Settings", "Settings", /Theme/i], ["Cabin designer", "Cabin designer", /./]];
+      ["Settings", "Settings", /Look/i], ["Cabin designer", "Cabin designer", /./]];
     for (const [btn, h1, body] of views) {
       await nav(page, btn);
       await heading(page, h1);
@@ -211,21 +211,25 @@ for (const theme of themes) {
     await nav(page, "Map");
   });
 
-  await check(theme, "theme toggle changes CSS variables", async () => {
-    const read = () => page.evaluate(() => { const s = getComputedStyle(document.documentElement); return { bg: s.getPropertyValue("--bg").trim(), panel: s.getPropertyValue("--panel").trim(), t: document.documentElement.dataset.theme, body: getComputedStyle(document.body).backgroundColor }; });
-    const a = await read();
-    await page.getByRole("button", { name: /Switch to (light|dark) theme/ }).click();
-    await page.waitForTimeout(400);
-    const b = await read();
-    assert(a.t !== b.t && a.bg !== b.bg && a.panel !== b.panel && a.body !== b.body, `variables did not change: ${JSON.stringify([a, b])}`);
-    await shot(page, theme, "toggled");
-    await page.getByRole("button", { name: /Switch to (light|dark) theme/ }).click();
-    await page.waitForTimeout(300);
-    assert((await read()).t === a.t, "toggle back failed");
-    // Settings seg control agrees
+  await check(theme, "dark mode is gone: no toggle, no Settings row, no palette command, old choices ignored", async () => {
+    assert((await page.getByRole("button", { name: /Switch to (light|dark) theme/ }).count()) === 0, "a theme toggle is still in the top bar");
     await nav(page, "Settings");
-    assert((await page.getByRole("button", { name: theme === "dark" ? "Dark" : "Light", exact: true }).getAttribute("aria-pressed")) === "true", "Settings does not show current theme");
+    assert((await page.locator("#s-theme").count()) === 0, "Settings still has a Theme row");
     await nav(page, "Map");
+    await page.keyboard.press("Control+k");
+    await page.getByRole("dialog", { name: "Command palette" }).waitFor({ timeout: 4000 });
+    await page.locator(".palette-input").fill("theme");
+    assert(!/dark/i.test(await page.locator(".palette-list").innerText()), "the palette still offers a theme toggle");
+    await page.keyboard.press("Escape");
+    // A player who chose dark before keeps a stored "arg-theme"; a stale ?theme=dark link must not bring it back either.
+    const old = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    await old.addInitScript(() => { try { localStorage.setItem("arg-theme", "dark"); } catch {} });
+    await old.goto(`${base}?${QUERY}&theme=dark&paused=1`);
+    await old.locator(".topbar").waitFor();
+    const t = await old.evaluate(() => ({ t: document.documentElement.dataset.theme, bg: getComputedStyle(document.documentElement).getPropertyValue("--bg").trim() }));
+    const fresh = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--bg").trim());
+    assert(t.t === "light" && t.bg === fresh, `stored or linked dark theme still applies: ${JSON.stringify(t)} vs ${fresh}`);
+    await old.close();
   });
 
   await check(theme, "command palette and shortcuts overlay open and close", async () => {
@@ -602,7 +606,7 @@ for (const theme of themes) {
     const errs = [];
     p2.on("pageerror", (e) => errs.push(e.message));
     await p2.addInitScript(() => { try { localStorage.clear(); } catch {} });
-    await p2.goto(`${base}?theme=${theme}`);
+    await p2.goto(`${base}?skin=${SKIN}`);
     await p2.locator("#start-hub").waitFor({ timeout: 30000 });
     assert((await p2.locator("#start-hub option").count()) >= 55, "hub list should offer about 60 airports");
     await p2.locator("#start-airline").fill("Thames Air");
@@ -626,7 +630,7 @@ for (const theme of themes) {
     const errs = [];
     p2.on("pageerror", (e) => errs.push(e.message));
     await p2.addInitScript(() => { try { localStorage.clear(); } catch {} });
-    await p2.goto(`${base}?theme=${theme}`);
+    await p2.goto(`${base}?skin=${SKIN}`);
     await p2.getByTestId("open-scenarios").click();
     await p2.getByRole("heading", { level: 1, name: "Scenarios" }).waitFor({ timeout: 15000 });
     assert((await p2.locator(".scn-card").count()) >= 6, "scenario cards missing");
@@ -648,7 +652,7 @@ for (const theme of themes) {
     const errs = [];
     p3.on("pageerror", (e) => errs.push(e.message));
     await p3.addInitScript(() => { try { localStorage.clear(); } catch {} });
-    await p3.goto(base + "?theme=" + theme + "&skin=" + SKIN);
+    await p3.goto(base + "?skin=" + SKIN);
     await p3.getByTestId("open-scenarios").click();
     const card = p3.getByTestId("scenario-island-network");
     assert(/2 years/.test(await card.innerText()), "the card should show the campaign length");
@@ -675,7 +679,7 @@ for (const theme of themes) {
     const errs = [];
     p4.on("pageerror", (e) => errs.push(e.message));
     await p4.addInitScript(() => { try { localStorage.clear(); } catch {} });
-    await p4.goto(base + "?theme=" + theme + "&skin=" + SKIN);
+    await p4.goto(base + "?skin=" + SKIN);
     await p4.getByTestId("open-scenarios").click();
     await p4.getByTestId("scenario-deregulation").click();
     await p4.locator(".scn-start").click();
@@ -708,7 +712,7 @@ for (const theme of themes) {
     const errs = [];
     p5.on("pageerror", (e) => errs.push(e.message));
     await p5.addInitScript(() => { try { localStorage.clear(); } catch {} });
-    await p5.goto(`${base}?${QUERY}&theme=${theme}&paused=1`);
+    await p5.goto(`${base}?${QUERY}&paused=1`);
     await p5.waitForFunction(() => window.__argMap && window.__argMap.loaded(), null, { timeout: 30000 });
     await p5.keyboard.press("n");
     await p5.getByRole("combobox", { name: "From" }).fill("lax");
@@ -766,7 +770,7 @@ for (const theme of themes) {
     p7.on("pageerror", (e) => errs.push(e.message));
     p7.on("console", (m) => { if (m.type() === "error") errs.push(m.text()); });
     await p7.addInitScript(() => { try { localStorage.clear(); } catch {} });
-    await p7.goto(`${base}?${QUERY}&theme=${theme}&paused=1`);
+    await p7.goto(`${base}?${QUERY}&paused=1`);
     await p7.waitForFunction(() => window.__argMap && window.__argMap.loaded(), null, { timeout: 30000 });
     let ok = false;
     for (let i = 0; i < 12 && !ok; i++) { await p7.evaluate(() => window.__argTest.stepDays(30)); ok = await p7.evaluate(() => window.__argTest.forceTakeoverBid()); }
@@ -854,7 +858,7 @@ for (const theme of themes) {
     const errs = [];
     p6.on("pageerror", (e) => errs.push(e.message));
     await p6.addInitScript(() => { try { localStorage.clear(); } catch {} });
-    await p6.goto(`${base}?${QUERY}&theme=${theme}&paused=1`);
+    await p6.goto(`${base}?${QUERY}&paused=1`);
     await p6.waitForFunction(() => window.__argMap && window.__argMap.loaded(), null, { timeout: 30000 });
     await p6.keyboard.press("5");
     await nav(p6, "Finance");
@@ -887,14 +891,13 @@ for (const theme of themes) {
   });
 
   // Playtest brief: at step 9 one click on Finance switches screens, clears the route drawer and advances the tutorial.
-  // Light theme clicks Finance with the drawer open; dark closes the drawer by hand first. Each skin's run covers both.
-  const drawerPath = theme === "light";
-  await check(theme, `tutorial step 9: one Finance click advances ${drawerPath ? "with the route drawer open" : "after closing the drawer"}`, async () => {
+  // One run clicks Finance with the drawer open, the other closes the drawer by hand first.
+  for (const drawerPath of [true, false]) await check(theme, `tutorial step 9: one Finance click advances ${drawerPath ? "with the route drawer open" : "after closing the drawer"}`, async () => {
     const p3 = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     const errs = [];
     p3.on("pageerror", (e) => errs.push(e.message));
     await p3.addInitScript(() => { try { localStorage.clear(); } catch {} });
-    await p3.goto(base + "?theme=" + theme + "&skin=" + SKIN);
+    await p3.goto(base + "?skin=" + SKIN);
     const stepNo = async () => Number((/step (\d+) of/.exec((await p3.locator(".tut-step").textContent()) ?? "") ?? [])[1]);
     const toolbar = (label) => p3.locator('.toolbar button[aria-label="' + label + '"]');
     await p3.locator(".start-tutorial").click();

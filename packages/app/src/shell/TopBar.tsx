@@ -2,7 +2,7 @@ import { useSim } from "../sim/useSim";
 import { toggleDock } from "../notify/NotificationDock";
 import { formatDay, formatMoney } from "../sim/format";
 import { isCompactSkin, useUi } from "../store";
-import { IconKeyboard, IconMoon, IconSearch, IconSun, IconBell, IconTag, IconInfo } from "./icons";
+import { IconKeyboard, IconSearch, IconBell, IconTag, IconInfo } from "./icons";
 import { Sparkline } from "./Sparkline";
 import { useOffersUi } from "../offers/store";
 import { GameMenu } from "./GameMenu";
@@ -50,9 +50,6 @@ export function TopBar() {
         {compact && <button className="icon-btn" aria-label="Show explanations" aria-pressed={ui.explain} title="Show or hide explanatory notes" onClick={() => ui.setExplain(!ui.explain)}><IconInfo size={18} /></button>}
         <button className="icon-btn" aria-label="Open command palette" title="Command palette (Ctrl/Cmd+K)" onClick={() => ui.setPalette(true)}><IconSearch size={18} /></button>
         <button className="icon-btn hide-narrow" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)" onClick={() => ui.setHelp(true)}><IconKeyboard size={18} /></button>
-        <button className="icon-btn" aria-label={`Switch to ${ui.theme === "dark" ? "light" : "dark"} theme`} title="Toggle theme" onClick={() => ui.setTheme(ui.theme === "dark" ? "light" : "dark")}>
-          {ui.theme === "dark" ? <IconSun size={18} /> : <IconMoon size={18} />}
-        </button>
       </div>
     </header>
   );

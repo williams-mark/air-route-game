@@ -32,9 +32,43 @@ function glow(diorama: boolean) {
     : { "line-width": 7, "line-blur": 8, "line-opacity": 0.55 };
 }
 
+/**
+ * A 96 px sea tile (drawn at twice that for sharp screens) with two small wave marks, staggered so the repeat does not read as
+ * rows. MapLibre paints a pattern instead of the colour, so the tile carries the water colour too.
+ */
+function waveTile(water: string, wave: string): ImageData | null {
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = 192;
+  const g = cv.getContext("2d");
+  if (!g) return null;
+  g.fillStyle = water;
+  g.fillRect(0, 0, 192, 192);
+  g.strokeStyle = wave;
+  g.lineWidth = 3.4;
+  g.lineCap = "round";
+  for (const [x, y] of [[26, 52], [122, 148]] as const) {
+    g.beginPath();
+    g.moveTo(x, y);
+    g.quadraticCurveTo(x + 7, y - 7, x + 14, y);
+    g.quadraticCurveTo(x + 21, y + 7, x + 28, y);
+    g.stroke();
+  }
+  return g.getImageData(0, 0, 192, 192);
+}
+
+/** Wave marks on the water in the model look; plain colour otherwise. */
+function applyWaves(map: MLMap, c: MapColors): void {
+  const tile = c.wave ? waveTile(c.water, c.wave) : null;
+  if (!tile) { map.setPaintProperty("water", "background-pattern", undefined); return; }
+  if (map.hasImage("waves")) map.updateImage("waves", tile);
+  else map.addImage("waves", tile, { pixelRatio: 2 });
+  map.setPaintProperty("water", "background-pattern", "waves");
+}
+
 export function applyStyleColors(map: MLMap, c: MapColors): void {
   if (!map.getLayer("water")) return;
   map.setPaintProperty("water", "background-color", c.water);
+  applyWaves(map, c);
   map.setLayoutProperty("land-side", "visibility", c.diorama ? "visible" : "none");
   map.setPaintProperty("land-side", "fill-color", c.landSide);
   map.setPaintProperty("land-glow", "line-color", c.coastGlow);

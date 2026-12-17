@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { CameraPresetId, Theme } from "./map/types";
+import type { CameraPresetId } from "./map/types";
 import { startScreenWanted } from "./save/saves";
 import { parseVolume } from "./ui/clickSound";
 
@@ -13,7 +13,6 @@ export const isCompactSkin = (s: Skin) => s !== "classic";
 export const UI_SCALES = [90, 100, 110, 125] as const;
 
 interface UiState {
-  theme: Theme;
   skin: Skin;
   /** Model and hall skins: show the explanatory notes they normally hide (not persisted). */
   explain: boolean;
@@ -42,7 +41,6 @@ interface UiState {
   /** Takeover deal review or post-closing integration checklist (null = closed); not persisted. */
   dealPanel: "deal" | "integration" | null;
   /** Fleet view sort (per session). */
-  setTheme: (t: Theme) => void;
   setSkin: (s: Skin) => void;
   setExplain: (v: boolean) => void;
   setView: (v: ViewId) => void;
@@ -66,9 +64,6 @@ interface UiState {
 const read = (k: string): string | null => { try { return localStorage.getItem(k); } catch { return null; } };
 const write = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } };
 
-function applyTheme(t: Theme) {
-  document.documentElement.dataset.theme = t; // synchronous so map code can read CSS variables right away
-}
 function applySkin(s: Skin) {
   document.documentElement.dataset.skin = s;
 }
@@ -76,14 +71,6 @@ function applyScale(pct: number) {
   document.documentElement.style.fontSize = `${(16 * pct) / 100}px`;
 }
 
-const initial: Theme = (() => {
-  try {
-    const q = new URLSearchParams(location.search).get("theme");
-    if (q === "light" || q === "dark") return q;
-  } catch { /* ignore */ }
-  const s = read("arg-theme");
-  return s === "light" || s === "dark" ? s : "light";
-})();
 const initialSkin: Skin = (() => {
   try {
     const q = new URLSearchParams(location.search).get("skin");
@@ -96,13 +83,11 @@ const initialScale = (() => {
   const n = Number(read("arg-scale"));
   return (UI_SCALES as readonly number[]).includes(n) ? n : 100;
 })();
-applyTheme(initial);
 applySkin(initialSkin);
 applyScale(initialScale);
 document.documentElement.dataset.view = "map";
 
 export const useUi = create<UiState>((set) => ({
-  theme: initial,
   skin: initialSkin,
   explain: false,
   view: "map",
@@ -123,7 +108,6 @@ export const useUi = create<UiState>((set) => ({
   feedOpen: true,
   snoozed: [],
   dealPanel: null,
-  setTheme: (t) => { applyTheme(t); write("arg-theme", t); set({ theme: t }); },
   setSkin: (skin) => { applySkin(skin); write("arg-skin", skin); set({ skin }); },
   setExplain: (explain) => { if (explain) document.documentElement.dataset.explain = "1"; else delete document.documentElement.dataset.explain; set({ explain }); },
   // The route inspector belongs to the map and the Routes list: switching to any other screen closes it in the same click.

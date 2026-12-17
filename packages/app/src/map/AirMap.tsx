@@ -6,11 +6,11 @@ import type { Airport } from "@arg/contracts";
 import { readMapColors } from "./colors";
 import { applyStyleColors, buildStyle } from "./style";
 import type { RivalMapEdge } from "./layers";
-import { bandOf, buildAircraftLayer, buildGhostLayers, buildRivalEdges, buildRivalLayer, buildStaticLayers, declutterLabels, labelText, type Ghost, type ZoomBand } from "./layers";
+import { bandOf, buildAircraftLayer, buildGhostLayers, buildRivalEdges, buildRivalLayer, buildStaticLayers, declutterLabels, labelText, pinHeads, type Ghost, type ScreenFrame, type ZoomBand } from "./layers";
 import { buildModel, toDisplay, type RouteGeo } from "./model";
 import { markerBudget, markerSpacing, selectMarkers } from "./lod";
 import { boundsFor, loadCamera, networkBounds, saveCamera } from "./presets";
-import type { CameraPresetId, MapRoute, Theme } from "./types";
+import type { CameraPresetId, MapRoute } from "./types";
 
 export interface AirMapHandle {
   zoomBy(delta: number): void;
@@ -22,8 +22,7 @@ export interface AirMapProps {
   routes: MapRoute[];
   /** Sim-minutes. Aircraft positions are a pure function of this; hold it constant to pause. */
   simTime: number;
-  theme: Theme;
-  /** The UI look (Settings > Look); a change re-reads the map colours, like a theme change. */
+  /** The UI look (Settings > Look); a change re-reads the map colours. */
   look?: string;
   preset: CameraPresetId;
   /** Increment to (re)fly to `preset`. */
@@ -70,7 +69,7 @@ function fitCamera(map: MLMap, preset: CameraPresetId, airports: readonly Airpor
 const tierWord = { profit: "Profitable", marginal: "Marginal", loss: "Loss-making", planned: "Planned" } as const;
 
 export const AirMap = forwardRef<AirMapHandle, AirMapProps>(function AirMap(props, ref) {
-  const { airports, routes, simTime, theme, look, preset, presetNonce, selectedRouteId = null, selectedAirportId = null, focusAirportId = null, ghost = null, showAllAirports = false, rivalMarkets } = props;
+  const { airports, routes, simTime, look, preset, presetNonce, selectedRouteId = null, selectedAirportId = null, focusAirportId = null, ghost = null, showAllAirports = false, rivalMarkets } = props;
   const pad = useMemo(() => ({ top: 70, bottom: 60, left: 60, right: 60, ...props.padding }), [props.padding]);
   const el = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MLMap | null>(null);
@@ -81,7 +80,7 @@ export const AirMap = forwardRef<AirMapHandle, AirMapProps>(function AirMap(prop
   padRef.current = pad;
   const [band, setBand] = useState<ZoomBand>("far");
   const [ready, setReady] = useState(false);
-  const [lod, setLod] = useState<{ markers: Set<string>; labels: Set<string> } | null>(null);
+  const [lod, setLod] = useState<{ markers: Set<string>; labels: Set<string>; heads: Map<string, [number, number]> | null } | null>(null);
   const airportsRef = useRef(airports);
   airportsRef.current = airports;
   const [tip, setTip] = useState<Tip | null>(null);
@@ -104,10 +103,16 @@ export const AirMap = forwardRef<AirMapHandle, AirMapProps>(function AirMap(prop
     const t = mapRef.current?.transform as unknown as { isLocationOccluded?: (l: maplibregl.LngLat) => boolean } | undefined;
     return !t?.isLocationOccluded?.(new maplibregl.LngLat(lon, lat));
   }).current;
+  // The live camera for pieces drawn a set number of pixels from their point (model look: pin heads, toy planes).
+  // Use only once the map exists (`ready`).
+  const frame = useRef<ScreenFrame>({
+    project: (lon, lat) => mapRef.current!.project([lon, lat]),
+    unproject: (x, y) => { const l = mapRef.current!.unproject([x, y]); return [l.lng, l.lat]; },
+  }).current;
   /** Bumped when the camera moves, so layers that hide far-side points are rebuilt. */
   const [view, setView] = useState(0);
-  // Re-read on a theme or look change: both swap the CSS variables the map colours come from.
-  const colors = useMemo(() => readMapColors(), [theme, look]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Re-read on a look change: it swaps the CSS variables the map colours come from.
+  const colors = useMemo(() => readMapColors(), [look]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useImperativeHandle(ref, () => ({
     zoomBy: (d) => mapRef.current?.easeTo({ zoom: mapRef.current.getZoom() + d, duration: 220 }),
@@ -213,9 +218,15 @@ export const AirMap = forwardRef<AirMapHandle, AirMapProps>(function AirMap(prop
       });
       const shown = model.airports.filter((a) => markers.has(a.id));
       const kept = declutterLabels(shown, model.rank, b, project, c.clientWidth, c.clientHeight);
-      setLod({ markers, labels: kept });
+      // Model look: pin heads stand above their point, and each label sits beside its head. (A selected airport without a
+      // marker has no pin, so its ring stays on the point.)
+      const heads = colors.diorama ? pinHeads(shown, b, frame) : null;
+      setLod({ markers, labels: kept, heads });
       const off = b === "near" ? 14 : b === "far" ? 12 : 9;
-      setLabels(shown.filter((a) => kept.has(a.id)).map((a) => { const p = project(a.lon, a.lat); return { id: a.id, text: labelText(a, b), x: Math.round(p.x + off), y: Math.round(p.y), hub: model.hubs.has(a.id) }; }));
+      setLabels(shown.filter((a) => kept.has(a.id)).map((a) => {
+        const h = heads?.get(a.id), p = project(a.lon, a.lat), y = h ? project(h[0], h[1]).y : p.y;
+        return { id: a.id, text: labelText(a, b), x: Math.round(p.x + off), y: Math.round(y), hub: model.hubs.has(a.id) };
+      }));
       setView((v) => v + 1);
     };
     run();
@@ -236,7 +247,7 @@ export const AirMap = forwardRef<AirMapHandle, AirMapProps>(function AirMap(prop
     };
     map.on("move", onMove);
     return () => { map.off("moveend", run); map.off("move", onMove); cancelAnimationFrame(raf); };
-  }, [ready, model, showAllAirports, selectedAirportId]);
+  }, [ready, model, showAllAirports, selectedAirportId, colors]);
 
   // A game has just started or loaded (the first routes appear): turn the globe to the player's network.
   const hadFocus = useRef(false);
@@ -273,15 +284,15 @@ export const AirMap = forwardRef<AirMapHandle, AirMapProps>(function AirMap(prop
     map.jumpTo({ ...cam, center: [((c.lng + mid + 540) % 360) - 180, c.lat] });
   }, [fitNonce, ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Theme restyle.
+  // Look restyle.
   useEffect(() => {
     const map = mapRef.current;
     if (map && ready) applyStyleColors(map, colors);
   }, [colors, ready]);
 
   const staticLayers = useMemo(
-    () => buildStaticLayers({ model, colors, band, selectedRoute: selectedRouteId, selectedAirport: selectedAirportId, dark: theme === "dark", labelIds: lod?.labels ?? null, markerIds: lod?.markers ?? null, allAirports: showAllAirports, visible, domLabels: true, focusAirport: focusAirportId }),
-    [model, colors, band, selectedRouteId, selectedAirportId, focusAirportId, theme, lod, showAllAirports],
+    () => buildStaticLayers({ model, colors, band, selectedRoute: selectedRouteId, selectedAirport: selectedAirportId, labelIds: lod?.labels ?? null, markerIds: lod?.markers ?? null, allAirports: showAllAirports, visible, domLabels: true, focusAirport: focusAirportId, pinHeads: lod?.heads }),
+    [model, colors, band, selectedRouteId, selectedAirportId, focusAirportId, lod, showAllAirports],
   );
 
   const rivalLayer = useMemo(() => {
@@ -293,7 +304,7 @@ export const AirMap = forwardRef<AirMapHandle, AirMapProps>(function AirMap(prop
   useEffect(() => {
     if (!ready) return;
     const ghostLayers = ghost ? buildGhostLayers({ a: ghost.a && toDisplay(ghost.a), b: ghost.b && toDisplay(ghost.b) }, colors, visible) : [];
-    overlayRef.current?.setProps({ layers: [...(rivalLayer ? [rivalLayer] : []), ...staticLayers, ...ghostLayers, buildAircraftLayer(model, colors, band, simTime, visible, focusAirportId)] });
+    overlayRef.current?.setProps({ layers: [...(rivalLayer ? [rivalLayer] : []), ...staticLayers, ...ghostLayers, ...buildAircraftLayer(model, colors, band, simTime, visible, focusAirportId, frame)] });
   }, [ready, staticLayers, rivalLayer, model, colors, band, simTime, ghost, view, focusAirportId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (

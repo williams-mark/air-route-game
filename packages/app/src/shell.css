@@ -17,7 +17,7 @@ button:focus-visible, [role="option"]:focus-visible { outline-offset: 1px; }
 /* Top bar */
 .topbar { grid-column: 1 / -1; grid-row: 1; display: flex; align-items: center; gap: 1.25rem; padding: 0 .9rem; background: var(--panel); border-bottom: 1px solid var(--line); z-index: 35; min-width: 0; } /* above the toolbar (30) so the Game menu drops over it */
 .brand { display: flex; align-items: center; gap: .6rem; white-space: nowrap; font-size: .95rem; min-width: 0; flex: 0 1 auto; }
-.brand-name { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.brand-name { overflow: hidden; text-overflow: ellipsis; min-width: 0; max-width: 16rem; } /* names run to 40 characters; the full name is in the tooltip */
 .brand .chip { flex: none; }
 .chip { font-size: .72rem; padding: .15rem .5rem; border-radius: 999px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text-dim); }
 .stats { display: flex; gap: 1.6rem; flex: 1; min-width: 0; justify-content: center; }
@@ -124,6 +124,7 @@ kbd { font: inherit; font-size: .74rem; padding: .08rem .4rem; border: 1px solid
 
 /* Narrow layouts. Desktop is the target; the supported minimum is 360 px wide (see QA.md). */
 @media (max-width: 900px) {
+  .main.on-map { --right-inset: 14px; } /* the map's side panel goes full width here, so the time pill keeps no strip for it */
   .topbar { gap: .75rem; }
   .stats { gap: .9rem; justify-content: flex-end; }
   .stat .spark, .stat svg.spark { display: none; }
@@ -168,7 +169,7 @@ kbd { font: inherit; font-size: .74rem; padding: .08rem .4rem; border: 1px solid
 .foot-note { margin: .8rem 0 0; color: var(--text-dim); font-size: .78rem; }
 .order-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: .9rem 1.2rem; align-items: start; }
 .order-form select, .order-form input { width: 100%; }
-/* Same themed controls as the route panel (they are only themed inside .route-panel); without this they are native white boxes in dark mode. */
+/* Same themed controls as the route panel (they are only themed inside .route-panel); without this they are unthemed native boxes. */
 .order-form input[type="number"], .order-form select, .hubs-unlock input[type="text"] { font: inherit; font-size: .88rem; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: .4rem .55rem; min-width: 0; }
 .order-form input[type="number"] { font-variant-numeric: tabular-nums; }
 .order-form input:focus-visible, .order-form select:focus-visible, .hubs-unlock input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; border-color: var(--accent); }
@@ -213,6 +214,11 @@ kbd { font: inherit; font-size: .74rem; padding: .08rem .4rem; border: 1px solid
 /* Twelve views: keep the whole toolbar visible on short windows (1280x720). */
 .toolbar { overflow-y: auto; scrollbar-width: none; }
 @media (max-height: 800px) { .toolbar { gap: .1rem; padding: .35rem .3rem; } .tool-btn { padding: .28rem 0 .2rem; gap: .08rem; } }
+/* Hall and model lay the views in a row, which scrolls sideways when the window is too narrow for every button. Toolbar.tsx
+   marks the ends that hide buttons; they fade so the cut-off button reads as "more this way". */
+.toolbar[data-more="end"] { mask-image: linear-gradient(to right, #000 calc(100% - 3rem), rgb(0 0 0 / .2)); }
+.toolbar[data-more="start"] { mask-image: linear-gradient(to left, #000 calc(100% - 3rem), rgb(0 0 0 / .2)); }
+.toolbar[data-more="both"] { mask-image: linear-gradient(to right, rgb(0 0 0 / .2), #000 3rem, #000 calc(100% - 3rem), rgb(0 0 0 / .2)); }
 
 /* Order financing cards (OrdersView): purchase vs lease. */
 .fin-cards { grid-column: 1 / -1; border: 0; padding: 0; margin: 0; max-width: 44rem; }

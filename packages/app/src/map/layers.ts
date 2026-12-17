@@ -1,8 +1,8 @@
-import { IconLayer, PathLayer, ScatterplotLayer, TextLayer, type TextLayerProps } from "@deck.gl/layers";
+import { IconLayer, PathLayer, PolygonLayer, ScatterplotLayer, SolidPolygonLayer, TextLayer, type TextLayerProps } from "@deck.gl/layers";
 import type { Layer } from "@deck.gl/core";
 import type { Airport } from "@arg/contracts";
 import type { MapColors } from "./colors";
-import { aircraftAt, type MapModel, type RouteGeo } from "./model";
+import { aircraftAt, type AircraftPos, type MapModel, type RouteGeo } from "./model";
 import { routePath } from "./geo";
 import type { ProfitTier, Rgba } from "./types";
 
@@ -22,6 +22,48 @@ const ICONS = {
   glyph: { x: 64, y: 0, width: 64, height: 64, mask: true },
 };
 
+/** The live camera, for pieces drawn a set number of pixels from a map point (the model look's toy planes and pin heads). */
+export interface ScreenFrame {
+  project: (lon: number, lat: number) => { x: number; y: number };
+  unproject: (x: number, y: number) => [number, number];
+}
+
+const wrapLon = (d: number) => ((d + 540) % 360) - 180;
+/** True when the map point lands within 1.5 px of screen point (x, y). Off the globe's edge, unproject returns the horizon instead. */
+const lands = (f: ScreenFrame, p: [number, number], x: number, y: number) => { const q = f.project(p[0], p[1]); return Math.abs(q.x - x) < 1.5 && Math.abs(q.y - y) < 1.5; };
+
+/**
+ * Map point at a pixel offset from (lon, lat). Four unprojections, 12 px out on each side, give the local screen-to-map scale, and
+ * every offset uses it: a toy plane is about 22 px across, small enough for the straight-line estimate, and it costs a few camera
+ * calls per plane rather than a few per point. Null near the globe's edge (any probe falls off it), where the surface turns away
+ * too fast for the estimate. The result stays on the globe surface (path, polygon and disc layers draw there; icon layers do not).
+ */
+export function offsetFrom(f: ScreenFrame, lon: number, lat: number): ((dx: number, dy: number) => [number, number]) | null {
+  const s = f.project(lon, lat), r = 12;
+  const probes = ([[r, 0], [-r, 0], [0, r], [0, -r]] as const).map(([dx, dy]) => f.unproject(s.x + dx, s.y + dy));
+  if (!probes.every((p, i) => lands(f, p, s.x + (i === 0 ? r : i === 1 ? -r : 0), s.y + (i === 2 ? r : i === 3 ? -r : 0)))) return null;
+  const [e, w, so, n] = probes as [[number, number], [number, number], [number, number], [number, number]];
+  const lx = wrapLon(e[0] - w[0]) / (2 * r), ax = (e[1] - w[1]) / (2 * r), ly = wrapLon(so[0] - n[0]) / (2 * r), ay = (so[1] - n[1]) / (2 * r);
+  return (dx, dy) => [lon + lx * dx + ly * dy, lat + ax * dx + ay * dy];
+}
+
+/** How far a model-look airport pin's head stands above its point, in pixels: the largest head radius in the band plus a stem
+ *  about 6 px long. */
+export const pinLift = (band: ZoomBand) => (band === "far" ? 13 : band === "mid" ? 12 : 15);
+
+/**
+ * Model look: where each airport pin's head goes, straight above its point on screen. An airport left out (its head would fall
+ * off the globe's edge) keeps its head on the point. `AirMap` works these out with the labels, so a label always sits by its head.
+ */
+export function pinHeads(airports: Airport[], band: ZoomBand, f: ScreenFrame): Map<string, [number, number]> {
+  const lift = pinLift(band), out = new Map<string, [number, number]>();
+  for (const a of airports) {
+    const s = f.project(a.lon, a.lat), h = f.unproject(s.x, s.y - lift);
+    if (lands(f, h, s.x, s.y - lift)) out.set(a.id, [a.lon + wrapLon(h[0] - a.lon), h[1]]);
+  }
+  return out;
+}
+
 const tierColor = (c: MapColors, t: ProfitTier): Rgba => c[t];
 const withA = (c: Rgba, a: number): Rgba => [c[0], c[1], c[2], a];
 
@@ -33,7 +75,6 @@ export interface LayerInput {
   selectedAirport: string | null;
   /** Draw only the routes touching this airport (absent or null = every route). */
   focusAirport?: string | null;
-  dark: boolean;
   /** Airport ids whose label survived screen-space decluttering (null = show all). */
   labelIds: Set<string> | null;
   /** Airport ids that survived level-of-detail selection (null = apply the simple hub rule). */
@@ -44,6 +85,8 @@ export interface LayerInput {
   visible?: (lon: number, lat: number) => boolean;
   /** Show every airport even in the far band (route creation: all airports are clickable). */
   allAirports?: boolean;
+  /** Model look (`colors.diorama`): pin heads from `pinHeads`. With them, airports are drawn as pins standing on their point. */
+  pinHeads?: Map<string, [number, number]> | null;
 }
 
 /**
@@ -60,11 +103,11 @@ const ON_TOP = { depthCompare: "always" } as const;
 /** Pixel width by weekly frequency. The 1.5 px floor keeps a thin own route above the thickest rival line (1 px; deep dive #26) and keeps its colour readable inside the halo on the light map (review D #3). */
 export const routeWidth = (freq: number) => Math.max(1.5, Math.min(2.4, (1 + Math.sqrt(freq) * 0.75) / 3));
 
-/** Layers that only change with zoom band, data, theme or selection (not with simTime). */
+/** Layers that only change with zoom band, data, colours or selection (not with simTime). */
 export function buildStaticLayers(inp: LayerInput): Layer[] {
-  const { model, colors: c, band, selectedRoute, selectedAirport, focusAirport, dark, labelIds, allAirports, markerIds } = inp;
+  const { model, colors: c, band, selectedRoute, selectedAirport, focusAirport, labelIds, allAirports, markerIds } = inp;
   const layers: Layer[] = [];
-  const alpha = dark ? 205 : 225;
+  const alpha = 225;
   const far = band === "far";
   // With a city in focus only the routes touching it are drawn (owner, 23 Nov 2026).
   const drawn = focusAirport ? model.routes.filter((g) => g.o.id === focusAirport || g.d.id === focusAirport) : model.routes;
@@ -90,7 +133,7 @@ export function buildStaticLayers(inp: LayerInput): Layer[] {
       id: "routes", parameters: ON_TOP, data: lines, getPath: (d) => d.path,
       getColor: (d) => withA(tierColor(c, d.route.tier), d.route.tier === "planned" ? alpha - 40 : alpha),
       getWidth: (d) => routeWidth(d.route.weeklyFrequency), widthUnits: "pixels", capRounded: true, jointRounded: true,
-      pickable: true, autoHighlight: true, highlightColor: [255, 255, 255, 80], updateTriggers: { getColor: [c, dark] },
+      pickable: true, autoHighlight: true, highlightColor: [255, 255, 255, 80], updateTriggers: { getColor: [c] },
     }),
   );
 
@@ -102,12 +145,28 @@ export function buildStaticLayers(inp: LayerInput): Layer[] {
   const showGlyph = false as boolean;
   const near = band === "near";
   const isHub = (a: Airport) => model.hubs.has(a.id);
+  // Model look: each airport is a map pin, its head lifted above the point on a stem, a shadow where the stem meets the table.
+  // Routes still end at the point, like string between pins on a board. Heads move with the camera (rebuilt with the markers).
+  const heads = c.diorama ? inp.pinHeads : null;
+  const headOf = (a: Airport): [number, number] => heads?.get(a.id) ?? [a.lon, a.lat];
+  if (heads) {
+    layers.push(
+      new ScatterplotLayer<Airport>({
+        id: "airport-pin-foot", parameters: ON_TOP, billboard: true, data: shown, getPosition: (a) => [a.lon, a.lat],
+        getRadius: 2.6, radiusUnits: "pixels", getFillColor: withA(c.airportStroke, 80), pickable: false, updateTriggers: { getFillColor: [c] },
+      }),
+      new PathLayer<Airport>({
+        id: "airport-pin-stem", parameters: ON_TOP, data: shown, getPath: (a) => [[a.lon, a.lat], headOf(a)], getColor: c.airportStroke,
+        getWidth: 2, widthUnits: "pixels", capRounded: true, pickable: false, updateTriggers: { getColor: [c], getPath: [heads] },
+      }),
+    );
+  }
 
   layers.push(
     new ScatterplotLayer<Airport>({
-      id: "airport-select", parameters: ON_TOP, billboard: true, data: selAp ? [selAp] : [], getPosition: (a) => [a.lon, a.lat],
+      id: "airport-select", parameters: ON_TOP, billboard: true, data: selAp ? [selAp] : [], getPosition: headOf,
       getRadius: near ? 16 : 12, radiusUnits: "pixels", filled: false, stroked: true, getLineColor: c.airportHub,
-      getLineWidth: 2.5, lineWidthUnits: "pixels", updateTriggers: { getLineColor: [c], getRadius: [band] },
+      getLineWidth: 2.5, lineWidthUnits: "pixels", updateTriggers: { getLineColor: [c], getRadius: [band], getPosition: [heads] },
     }),
   );
   if (showGlyph) {
@@ -122,11 +181,11 @@ export function buildStaticLayers(inp: LayerInput): Layer[] {
   } else {
     layers.push(
       new ScatterplotLayer<Airport>({
-        id: "airports", parameters: ON_TOP, billboard: true, data: shown, getPosition: (a) => [a.lon, a.lat],
+        id: "airports", parameters: ON_TOP, billboard: true, data: shown, getPosition: headOf,
         getRadius: (a) => (far && !allAirports ? 7 : far ? (isHub(a) ? 7 : 5) : near ? (isHub(a) ? 9 : 7) : isHub(a) ? 6 : 4.2), radiusUnits: "pixels",
         getFillColor: (a) => (isHub(a) ? c.airportHub : c.airportFill), getLineColor: c.airportStroke,
         getLineWidth: 1.6, lineWidthUnits: "pixels", stroked: true, pickable: true, autoHighlight: true,
-        highlightColor: [255, 255, 255, 120], updateTriggers: { getRadius: [band, allAirports], getFillColor: [c], getLineColor: [c] },
+        highlightColor: [255, 255, 255, 120], updateTriggers: { getRadius: [band, allAirports], getFillColor: [c], getLineColor: [c], getPosition: [heads] },
       }),
     );
   }
@@ -146,17 +205,58 @@ export function buildStaticLayers(inp: LayerInput): Layer[] {
   return inp.domLabels ? layers.filter((l) => l.id !== "airport-labels") : layers;
 }
 
-export function buildAircraftLayer(model: MapModel, c: MapColors, band: ZoomBand, simTime: number, visible?: (lon: number, lat: number) => boolean, focusAirport?: string | null): Layer {
+export function buildAircraftLayer(model: MapModel, c: MapColors, band: ZoomBand, simTime: number, visible?: (lon: number, lat: number) => boolean, focusAirport?: string | null, frame?: ScreenFrame): Layer[] {
   const geos = focusAirport ? model.routes.filter((g) => g.o.id === focusAirport || g.d.id === focusAirport) : model.routes;
   const all = aircraftAt(geos, simTime, band === "far" && !focusAirport);
   const data = visible ? all.filter((d) => visible(d.position[0], d.position[1])) : all;
+  if (c.diorama && frame) return toyPlaneLayers(data, c, band, frame);
   // A disc, not the plane icon: icon layers do not draw on the globe (see buildStaticLayers).
-  return new ScatterplotLayer<{ position: [number, number] }>({
+  return [new ScatterplotLayer<{ position: [number, number] }>({
     id: "aircraft", parameters: ON_TOP, billboard: true, data, getPosition: (d) => d.position,
     getRadius: band === "far" ? 3.2 : 4.2, radiusUnits: "pixels", getFillColor: c.aircraft, getLineColor: c.casing,
     getLineWidth: 1.2, lineWidthUnits: "pixels", stroked: true, pickable: false,
     updateTriggers: { getFillColor: [c], getLineColor: [c] },
-  });
+  })];
+}
+
+/** The airliner from the sprite above as a polygon: nose up, centred, in sprite units (64 to the icon), x right, y down. */
+const PLANE: [number, number][] = ([
+  [32, 4], [34.6, 4.6], [35.8, 6.6], [36.2, 9.4], [36.2, 25], [58.8, 38.8], [58.8, 44.7], [36.2, 38], [36.2, 50.4], [42.4, 55],
+  [42.4, 59.3], [32, 56], [21.6, 59.3], [21.6, 55], [27.8, 50.4], [27.8, 38], [5.2, 44.7], [5.2, 38.8], [27.8, 25], [27.8, 9.4],
+  [28.2, 6.6], [29.4, 4.6],
+] as [number, number][]).map(([x, y]) => [x - 32, y - 32]);
+
+/**
+ * Model look: each aircraft is a toy plane, the airliner silhouette in white with an ink outline and a drop shadow, nose toward
+ * its next path point on screen. A polygon rather than an icon: icon layers do not draw on the globe. Rebuilt with the camera,
+ * so it keeps the same size in pixels at every zoom.
+ */
+function toyPlaneLayers(data: AircraftPos[], c: MapColors, band: ZoomBand, frame: ScreenFrame): Layer[] {
+  const k = (band === "far" ? 18 : 22) / 53.6; // wingspan in pixels over the sprite's span
+  const body: [number, number][][] = [], shadow: [number, number][][] = [];
+  for (const d of data) {
+    const s = frame.project(d.position[0], d.position[1]), t = frame.project(d.toward[0], d.toward[1]);
+    let fx = t.x - s.x, fy = t.y - s.y;
+    const len = Math.hypot(fx, fy);
+    if (len > 0.01) { fx /= len; fy /= len; } else { const a = (-d.angle * Math.PI) / 180; fx = Math.sin(a); fy = -Math.cos(a); }
+    const at = offsetFrom(frame, d.position[0], d.position[1]);
+    if (!at) continue; // on the globe's edge
+    // Sprite x runs along the right wing (-fy, fx), sprite -y along the nose (fx, fy).
+    const px = (x: number, y: number, dy: number) => at((x * -fy - y * fx) * k, (x * fx - y * fy) * k + dy);
+    body.push(PLANE.map(([x, y]) => px(x, y, 0)));
+    shadow.push(PLANE.map(([x, y]) => px(x, y, 3.5)));
+  }
+  return [
+    new SolidPolygonLayer<[number, number][]>({
+      id: "aircraft-shadow", parameters: ON_TOP, data: shadow, getPolygon: (d) => d, getFillColor: withA(c.airportStroke, 70),
+      pickable: false, updateTriggers: { getFillColor: [c] },
+    }),
+    new PolygonLayer<[number, number][]>({
+      id: "aircraft", parameters: ON_TOP, data: body, getPolygon: (d) => d, filled: true, stroked: true,
+      getFillColor: c.aircraft, getLineColor: c.airportStroke, getLineWidth: 1.6, lineWidthUnits: "pixels", lineJointRounded: true,
+      pickable: false, updateTriggers: { getFillColor: [c], getLineColor: [c] },
+    }),
+  ];
 }
 
 export const labelText = (a: Airport, band: ZoomBand) => (band === "near" ? `${a.id}  ${a.name}` : a.id);

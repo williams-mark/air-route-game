@@ -3,9 +3,10 @@
  * hall and the classic panels stay untouched when it is off.
  * Language: a tabletop diorama. Every object has a 2px ink outline and a solid lip under it; a button presses down into its lip;
  * the pressed or current one fills coral. Fredoka for headings and figures, Nunito for words (both OFL, bundled in main.tsx).
- * The map is a raised land tile with a beach on a toy sea (map/style.ts draws it when --map-diorama is 1).
- * Palette from the "5 · Model Airport" board. Contrast: ink on page 12.4:1, ink on coral 5.1:1, muted on white 6.0:1, night
- * table ink on card 13:1, muted on card 6.7:1. White on coral fails (2.7:1), so coral always carries ink.
+ * The map is a raised land tile with a beach on a toy sea with wave marks; airports stand as pins and aircraft fly as toy planes
+ * (map/style.ts and map/layers.ts draw them when --map-diorama is 1 and --map-wave is set).
+ * Palette from the "5 · Model Airport" board. Light only. Contrast: ink on page 12.4:1, ink on coral 5.1:1, muted on white 6.0:1.
+ * White on coral fails (2.7:1), so coral always carries ink.
  * The text budget (hidden intros, the (i) button) is shared with the hall look: skins/budget.css.
  */
 
@@ -13,7 +14,7 @@
 :root[data-skin="model"][data-theme="light"] {
   --edge: #1F2D3D; --coral: #FF6F59; --coral-tint: #FFE4DE; --on-coral: #1F2D3D; --on-danger: #FFFFFF; --mint: #34B37E; --amber: #F2A541;
   --bg: #EAF3F8; --panel: #FFFFFF; --panel-2: #F2F8FB; --text: #1F2D3D; --text-dim: #566577; --accent: #2B4C7E; --line: #D5E3EC;
-  --map-water: #8FD0EC; --map-land-focus: #A8D99A; --map-land-border: #8CC67E; --map-coast-glow: #F3E2B3; --map-land-side: #7DBB6E;
+  --map-water: #8FD0EC; --map-wave: #C4E7F6; --map-land-focus: #A8D99A; --map-land-border: #8CC67E; --map-coast-glow: #F3E2B3; --map-land-side: #7DBB6E;
   --route-profit: #1D7A52; --route-marginal: #C25E00; --route-loss: #B3283D; --route-planned: #566577; --route-casing: #1F2D3D;
   --route-select: #FF6F59; --route-rival: #2B4C7E;
   --airport-fill: #FFFFFF; --airport-stroke: #1F2D3D; --airport-hub: #FF6F59; --aircraft: #FFFFFF; --map-label: #1F2D3D; --map-label-halo: #FFFFFF;
@@ -21,19 +22,7 @@
   --scrim: rgba(31,45,61,.45);
   --distress-bg: #FFE4DE; --distress-line: #C24A33; --distress-text: #5C1A0F; --credit-bar: #2B4C7E; --credit-bar-warn: #F2A541; --credit-bar-over: #C24A33;
 }
-/* Night table: the same objects under a lamp. Ink outlines turn to near-black edges; coral, mint and amber lighten. */
-:root[data-skin="model"][data-theme="dark"] {
-  --edge: #070C16; --coral: #FF8A73; --coral-tint: #3A2A35; --on-coral: #121A2B; --on-danger: #121A2B; --mint: #5AD6A0; --amber: #FFB86B;
-  --bg: #121A2B; --panel: #1C2740; --panel-2: #233050; --text: #EAF0F7; --text-dim: #9FB0C6; --accent: #8FB4FF; --line: #2C3A57;
-  --map-water: #1B3A5C; --map-land-focus: #2F5A4A; --map-land-border: #3B6B58; --map-coast-glow: #5C5A45; --map-land-side: #0F2640;
-  --route-profit: #5AD6A0; --route-marginal: #FFB86B; --route-loss: #FF5C8A; --route-planned: #9FB0C6; --route-casing: #070C16;
-  --route-select: #FF8A73; --route-rival: #8FB4FF;
-  --airport-fill: #EAF0F7; --airport-stroke: #070C16; --airport-hub: #FF8A73; --aircraft: #EAF0F7; --map-label: #EAF0F7; --map-label-halo: #070C16;
-  --pos: #5AD6A0; --neg: #FF8A73; --sev-info: #8FB4FF; --sev-good: #5AD6A0; --sev-warn: #FFB86B; --sev-alert: #FF8A73; --focus: #8FB4FF;
-  --scrim: rgba(4,8,16,.6);
-  --distress-bg: #3A2A35; --distress-line: #FF8A73; --distress-text: #FFE0D8; --credit-bar: #8FB4FF; --credit-bar-warn: #FFB86B; --credit-bar-over: #FF8A73;
-}
-/* Both themes. [data-theme] lifts this above the per-theme button and shadow tokens in theme.css and ui/buttons.css. */
+/* [data-theme] lifts this above the button and shadow tokens in theme.css and ui/buttons.css. */
 :root[data-skin="model"][data-theme] {
   --map-diorama: 1;
   --font-ui: "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -232,6 +221,12 @@
   :root[data-skin="model"] .stat::before { display: none; }
   :root[data-skin="model"] .stat { padding: .3rem .9rem; }
 }
+/* Twelve buttons fit in one row down to about 630 px at this size; narrower windows scroll the dock (see shell.css). */
+@media (max-width: 780px) {
+  :root[data-skin="model"] .toolbar { gap: .3rem; }
+  :root[data-skin="model"] .tool-btn { width: 2.6rem; height: 2.7rem; border-radius: 13px; }
+  :root[data-skin="model"] .tool-sep { margin: 0 .1rem; }
+}
 /* Pills need more room than flat stats: below 900 px the top bar takes two rows (brand and buttons, then the figures). */
 @media (max-width: 900px) {
   :root[data-skin="model"][data-theme] { --topbar-h: 6.4rem; }
@@ -248,7 +243,6 @@
   :root[data-skin="model"] .stat .v { font-size: .88rem; }
   :root[data-skin="model"] .main, :root[data-skin="model"] .distress-banner { margin-left: .5rem; margin-right: .5rem; }
   :root[data-skin="model"] .toolbar { max-width: calc(100% - 1rem); }
-  :root[data-skin="model"] .tool-btn { width: 2.8rem; height: 2.7rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   :root[data-skin="model"] :is(.tool-btn, .speed > button, .hud-btn, .fin-card.on), :root[data-skin="model"] :where(button:active:not(:disabled)) { transition: none; transform: none; }

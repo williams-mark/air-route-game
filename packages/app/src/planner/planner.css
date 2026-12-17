@@ -1,8 +1,4 @@
-/* Fleet planner. Colours come from theme variables; route palette is defined for both themes. */
-:root[data-theme="dark"] {
-  --pl-r0: #4cc2ff; --pl-r1: #3fdca4; --pl-r2: #f4b942; --pl-r3: #b58cf0; --pl-r4: #ff8590; --pl-r5: #5fd6d6; --pl-r6: #d6a15c; --pl-r7: #8fa3f0; --pl-r8: #a3d65c; --pl-r9: #e87fc0;
-  --pl-active: #3a8f7a; --pl-idle: #55697e; --pl-check-B: #d9b04a; --pl-check-C: #e8893a; --pl-check-D: #e0505e; --pl-check-R: #9b78e0; --pl-ink: #0e1620; --pl-band: #131e2b; --pl-group: #1d2c3d;
-}
+/* Fleet planner. Colours come from theme variables. */
 :root[data-theme="light"] {
   --pl-r0: #1a8ed1; --pl-r1: #14a073; --pl-r2: #d99410; --pl-r3: #8a5bd0; --pl-r4: #d94a5c; --pl-r5: #1aa3a3; --pl-r6: #a8742a; --pl-r7: #4f6bd6; --pl-r8: #6f9e1e; --pl-r9: #c4439a;
   --pl-active: #2f9e7a; --pl-idle: #aab6c3; --pl-check-B: #c9981f; --pl-check-C: #d9701c; --pl-check-D: #c92f40; --pl-check-R: #7a4fc9; --pl-ink: #ffffff; --pl-band: #f6f8fa; --pl-group: #e6ebf0;
