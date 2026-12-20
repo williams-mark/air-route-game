@@ -1,3 +1,11 @@
+## claude/sleepy-tesla-lq8dis: model map labels back to pill signs (20 Dec 2026)
+The owner reported that PR #35 brought back the old style after PR #34's playful look was chosen.
+- **What actually regressed:** main still defaults to the model look. Its palette, fonts, toolbar, time pill and title screen are intact (screenshots of #34's head and main matched everywhere else). The one regression was in commit 8d38226 ("airports back to dots"): it dropped the model look's pill-sign labels as well as the pins, so airport codes fell back to the base haloed text from `theme.css`, the hall and classic label. That made the map read as the old style.
+- **Fix** (`skins/model.css`): the pill signs from #34 are restored beside each dot, with the hub's sign inverted. Airports stay dots, as the owner asked in the #35 session; the pins and stems are not restored.
+- **Not changed:** the published artifact (https://claude.ai/artifact/86RkKqWdaFAqUF34vsKYFm) still serves the PR #35 build until it is republished.
+- **Known, older than this branch:** on a 390 px phone, far-side labels (DUB, BOG) peek out beside the map controls. Main and #34 both show it; declutter does not avoid the overlay controls.
+- **Gate:** `pnpm typecheck && pnpm test && pnpm build` exit 0, 1,163 tests; e2e model 36/36.
+
 ## claude/inspiring-dirac-q8tv8h: title screen, leaner route creator, equal rivals, phone layout (20 Dec 2026)
 The owner asked for a hard pass:
 - cut the route planner's text;
