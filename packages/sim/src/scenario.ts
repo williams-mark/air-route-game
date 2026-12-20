@@ -338,14 +338,31 @@ function withDifficulty(sim: SimState, difficulty: Difficulty | undefined): SimS
   return difficulty && difficulty !== "medium" ? { ...sim, params: { ...sim.params, difficulty } } : sim;
 }
 
+/** Backing for the scripted takeover's bidder, as a multiple of the player's starting cash. Design choice. */
+export const TAKEOVER_BACKING_X = 3;
+
 export function startingScenario(airports: Airport[], aircraftTypes: AircraftType[], seed = 2015, options: ScenarioOptions = {}): SimState {
   const base = startingScenarioBase(airports, aircraftTypes, seed, options);
   const shocks = (options.fuelShocks ?? []).filter((x) => Number.isFinite(x.afterDays) && Number.isFinite(x.size) && x.size > -1)
     .map((x) => ({ day: base.world.day + Math.max(1, Math.round(x.afterDays)), size: x.size, ...(x.phi !== undefined ? { phi: Math.min(1, Math.max(0, x.phi)) } : {}) }));
   const sim = shocks.length > 0 ? { ...base, params: { ...base.params, fuelShocks: shocks } } : base;
   if (options.takeoverBidDays === undefined) return sim;
-  // A scripted takeover: a rival bids for the player on this day, ignoring the chance roll and the usual waiting period.
-  return { ...sim, deals: { ...dealsOf(sim), scriptedBidDay: sim.world.day + Math.max(1, Math.round(options.takeoverBidDays)) } };
+  // A scripted takeover: a rival bids for the player on this day, ignoring the chance roll and the usual waiting period. Rivals start
+  // with the player's cash (owner, 20 Dec 2026) and cannot pay a premium that early, so the scenario's "larger rival" is backed:
+  // the airline with the most routes nearest the player's hub gets TAKEOVER_BACKING_X times the player's cash on top. Authored
+  // exception for the scenario only.
+  const field = sim.rivals;
+  const hub = airports.find((a) => a.id === (sim.baseAirport ?? sim.world.homeHub));
+  let rivals = field;
+  if (field && hub) {
+    const byId = new Map(airports.map((a) => [a.id, a]));
+    const km = (id: string | undefined) => { const b = id ? byId.get(id) : undefined; return b ? Math.hypot(b.lat - hub.lat, (b.lon - hub.lon) * Math.cos((hub.lat * Math.PI) / 180)) : Infinity; };
+    const pick = [...field.airlines].filter((a) => a.status === "active" && a.routes.length >= 3)
+      .sort((x, y) => km(x.bases[0]) - km(y.bases[0]) || y.routes.length - x.routes.length || (x.id < y.id ? -1 : 1))[0];
+    const extra = TAKEOVER_BACKING_X * sim.world.cash;
+    if (pick) rivals = { ...field, airlines: field.airlines.map((a) => (a === pick ? { ...a, cash: a.cash + extra, initialCash: a.initialCash + extra } : a)) };
+  }
+  return { ...sim, ...(rivals ? { rivals } : {}), deals: { ...dealsOf(sim), scriptedBidDay: sim.world.day + Math.max(1, Math.round(options.takeoverBidDays)) } };
 }
 
 function startingScenarioBase(airports: Airport[], aircraftTypes: AircraftType[], seed: number, options: ScenarioOptions): SimState {
@@ -392,7 +409,10 @@ function buildStart(airports: Airport[], aircraftTypes: AircraftType[], seed: nu
     const sim = withDifficulty(newSim(seed, airports, aircraftTypes, options.pandemic === undefined ? { notionalFleet: false } : { notionalFleet: false, pandemic: options.pandemic }, opts), options.difficulty);
     // The campaign grade is a multiple of what the airline started with; here that includes the fleet it was given.
     const campaign = startCampaign(startYear, options.campaignYears, startCash + startFleetValueUsd(aircraftTypes, options.startFleet));
-    return { ...sim, rivals: createRivals(airports, aircraftTypes, seed, [], startDay, options.rivalField, worldOpts), ...(campaign ? { campaign: { ...campaign, peakCashUsd: startCash } } : {}) };
+    // Rivals copy the player's start (owner, 20 Dec 2026). The player opens their own routes here, so rivals get one route per two
+    // aircraft, the ratio of the standard start (4 routes, 8 aircraft). Design choice.
+    const start = { cashUsd: startCash, routes: Math.max(1, Math.ceil(fleet.length / 2)), fleet: fleet.length };
+    return { ...sim, rivals: createRivals(airports, aircraftTypes, seed, [], startDay, options.rivalField, { ...worldOpts, start }), ...(campaign ? { campaign: { ...campaign, peakCashUsd: startCash } } : {}) };
   }
 
   const buildFleet = (counts: ReadonlyMap<string, number>): Aircraft[] => {
@@ -456,7 +476,9 @@ function buildStart(airports: Airport[], aircraftTypes: AircraftType[], seed: nu
   const opts: StartOptions = { cash: startCash, fleet, routes, airlineName, baseAirport: hubId, day: startDay };
   const sim = withDifficulty(newSim(seed, airports, aircraftTypes, options.pandemic === undefined ? { notionalFleet: false } : { notionalFleet: false, pandemic: options.pandemic }, opts), options.difficulty);
   const campaign = startCampaign(startYear, options.campaignYears, startCash);
-  const rivals = createRivals(airports, aircraftTypes, seed, sim.world.routes, startDay, options.rivalField, worldOpts);
+  // Every rival copies the player's start: the same cash, as many routes and no more aircraft (owner, 20 Dec 2026).
+  const start = { cashUsd: startCash, routes: sim.world.routes.length, fleet: sim.world.fleet.length };
+  const rivals = createRivals(airports, aircraftTypes, seed, sim.world.routes, startDay, options.rivalField, { ...worldOpts, start });
   const priced = rivals.field === "world" ? priceAgainstField({ ...sim, rivals }) : sim;
   return { ...priced, rivals, ...(campaign ? { campaign } : {}) };
 }

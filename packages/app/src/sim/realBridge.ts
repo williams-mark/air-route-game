@@ -128,7 +128,8 @@ export class RealSimBridge implements SimBridge {
 
   constructor(opts: RealBridgeOptions = {}) {
     this.opts = opts;
-    this.reset(opts.initial ?? startingScenario(dataAirports, dataTypes, opts.seed ?? 2015, { categories: true }), opts.startPaused ? 0 : 1, true);
+    // The game behind the title screen and ?nostart links use the world field too, so every rival starts as the player does.
+    this.reset(opts.initial ?? startingScenario(dataAirports, dataTypes, opts.seed ?? 2015, { categories: true, rivalField: "world" }), opts.startPaused ? 0 : 1, true);
   }
 
   /** (Re)initialise all bridge state around `sim`. Used by the constructor, newGame and loadGame. */
@@ -377,8 +378,14 @@ export class RealSimBridge implements SimBridge {
     }
   }
 
+  /** Test hook (window.__argTest): force an inbound takeover bid now. Rivals start with the player's cash, so none can pay a premium
+   *  early on; if nobody can, the rivals are backed with $1.5B each first (as the sim's deal tests do) so the bid can be made. */
   forceTakeoverBid(): boolean {
-    const next = forceInboundBid(this.sim);
+    let next = forceInboundBid(this.sim);
+    if (!next && this.sim.rivals) {
+      const backed = { ...this.sim, rivals: { ...this.sim.rivals, airlines: this.sim.rivals.airlines.map((a) => ({ ...a, cash: a.cash + 1_500_000_000 })) } };
+      next = forceInboundBid(backed);
+    }
     if (!next) return false;
     this.sim = next;
     this.clock.setSpeed(0);

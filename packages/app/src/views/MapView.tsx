@@ -141,7 +141,7 @@ export function MapView() {
         <button aria-label="Zoom out" onClick={() => mapRef.current?.zoomBy(-0.8)}>{"−"}</button>
       </div>
 
-      <div className="credit">Geometry: US Census (us-atlas) and Natural Earth (world-atlas). Demo data, not final.</div>
+      <div className="credit">Geometry: US Census (us-atlas) and Natural Earth (world-atlas)<span className="credit-more">. Demo data, not final.</span></div>
     </div>
   );
 }

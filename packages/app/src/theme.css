@@ -51,7 +51,9 @@ button[aria-pressed="true"], button.on { background: var(--on-bg, var(--accent))
 .row-btn:hover { background: var(--panel-2); }
 .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 8px; }
 .tip { position: absolute; z-index: 6; pointer-events: none; padding: 6px 9px; font-size: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 7px; box-shadow: var(--shadow); white-space: nowrap; transform: translate(12px, 12px); }
-.credit { position: absolute; left: 50%; transform: translateX(-50%); bottom: 4px; font-size: 10px; color: var(--text-dim); z-index: 4; opacity: .8; }
+.credit { position: absolute; left: 50%; transform: translateX(-50%); bottom: 4px; font-size: 10px; color: var(--text-dim); z-index: 4; opacity: .8; white-space: nowrap; }
+/* Phones: one short line under the time pill rather than three lines beside it. */
+@media (max-width: 560px) { .credit { font-size: 9px; bottom: 2px; } .credit-more { display: none; } }
 @media (max-width: 900px) { .side { display: none; } }
 
 /* Cabin designer class colours (seat maps, legends). */

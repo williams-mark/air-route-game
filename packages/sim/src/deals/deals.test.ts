@@ -90,8 +90,11 @@ describe("deal arithmetic (the proposal's worked example)", () => {
 });
 
 describe("deal engine", () => {
-  // A world-field game four months in: the monthly value rests on 120 days of results, so rivals may bid.
-  const s0: SimState = runDays(startingScenario(airports, aircraftTypes, 2015, { rivalField: "world" }), 125);
+  // A world-field game four months in: the monthly value rests on 120 days of results, so rivals may bid. Rivals start with the
+  // player's cash (owner, 20 Dec 2026), so none can pay a premium this early; these tests are about the deal engine, so every rival
+  // is handed $1.5B more cash first.
+  const s00: SimState = runDays(startingScenario(airports, aircraftTypes, 2015, { rivalField: "world" }), 125);
+  const s0: SimState = { ...s00, rivals: { ...s00.rivals!, airlines: s00.rivals!.airlines.map((a) => ({ ...a, cash: a.cash + 1_500_000_000 })) } };
   const bid = forceInboundBid(s0)!;
   const deal = bid.deals!.active!;
   const rivalOf = (s: SimState, id = deal.rivalId) => s.rivals!.airlines.find((a) => a.id === id)!;
@@ -260,7 +263,7 @@ describe("deal engine", () => {
 
   it("the player can bid for a rival: refused below the reserve, then an ask, a counter and a deal", () => {
     // Four months in, a Medium start cannot afford even the smallest rival; give it a cash pile for the test.
-    const rich: SimState = { ...s0, world: { ...s0.world, cash: s0.world.cash + 400 * M } };
+    const rich: SimState = { ...s00, world: { ...s00.world, cash: s00.world.cash + 400 * M } };
     const target = rich.rivals!.airlines.find((a) => a.status === "active" && a.routes.length > 0 && rivalDealValueUsd(a) < (rich.world.cash - playerReserveUsd(rich)) / 1.5)!;
     expect(target).toBeDefined();
     const v = rivalDealValueUsd(target);
@@ -286,7 +289,7 @@ describe("deal engine", () => {
   });
 
   it("accepting a purchase counts the target's cash: the rule is the waterfall's cash at closing", () => {
-    const rich: SimState = { ...s0, world: { ...s0.world, cash: s0.world.cash + 400 * M } };
+    const rich: SimState = { ...s00, world: { ...s00.world, cash: s00.world.cash + 400 * M } };
     const target = rich.rivals!.airlines.find((a) => a.status === "active" && a.routes.length > 0 && a.cash > 20 * M && rivalDealValueUsd(a) < (rich.world.cash - playerReserveUsd(rich)) / 1.5)!;
     expect(target).toBeDefined();
     const p = applyCommand(rich, { kind: "proposeDeal", rivalId: target.id, priceUsd: Math.round(rivalDealValueUsd(target)) });

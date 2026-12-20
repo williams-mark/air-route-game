@@ -53,6 +53,17 @@ describe("generated world field: set-up", () => {
     }
   });
 
+  it("every airline starts like the player: the same cash, no more routes and no more aircraft (owner, 20 Dec 2026)", () => {
+    for (const a of field.airlines) {
+      expect(a.initialCash, a.name).toBe(s.world.cash);
+      expect(a.routes.length, a.name).toBeLessThanOrEqual(s.world.routes.length);
+      expect(a.fleet.length, a.name).toBeLessThanOrEqual(s.world.fleet.length);
+      expect(a.cash, a.name).toBeGreaterThan(s.world.cash * 0.75); // less only the deposits on its leased aircraft
+    }
+    const atFull = field.airlines.filter((a) => a.routes.length === s.world.routes.length).length;
+    expect(atFull).toBeGreaterThanOrEqual(field.airlines.length / 2);
+  });
+
   it("most airlines start with a network and the aircraft to fly it", () => {
     const flying = field.airlines.filter((a) => a.routes.length > 0);
     expect(flying.length).toBeGreaterThanOrEqual(40);
@@ -60,7 +71,7 @@ describe("generated world field: set-up", () => {
   });
 
   it("is deterministic in the seed, and another seed gives another field", () => {
-    const again = createRivals(airports, aircraftTypes, 2015, s.world.routes, s.world.day, "world", { homeHub: "LAX" });
+    const again = createRivals(airports, aircraftTypes, 2015, s.world.routes, s.world.day, "world", { homeHub: "LAX", start: { cashUsd: s.world.cash, routes: s.world.routes.length, fleet: s.world.fleet.length } });
     expect(again.airlines.map((a) => `${a.name}@${a.bases[0]}:${a.routes.length}`)).toEqual(field.airlines.map((a) => `${a.name}@${a.bases[0]}:${a.routes.length}`));
     const other = createRivals(airports, aircraftTypes, 7, [], 0, "world");
     expect(other.airlines.map((a) => a.bases[0])).not.toEqual(field.airlines.map((a) => a.bases[0]));
@@ -135,6 +146,8 @@ describe("campaigns that start before 2015 (days are negative)", () => {
   it("the 2005 field flies a real network on day one", () => {
     const s = startingScenario(airports, aircraftTypes, 2005, { rivalField: "world", hub: "DXB", startYear: 2005 });
     const routes = s.rivals!.airlines.reduce((t, a) => t + a.routes.length, 0);
-    expect(routes).toBeGreaterThan(150);
+    // Rivals now copy the player's start (a few routes each, owner 20 Dec 2026), so the bar is about half the field at the player's
+    // route count, not the 150 of the old field of 6-22 routes each. The bug this guards gave 3.
+    expect(routes).toBeGreaterThan(s.rivals!.airlines.length * Math.min(4, s.world.routes.length) * 0.5);
   }, 120_000);
 });

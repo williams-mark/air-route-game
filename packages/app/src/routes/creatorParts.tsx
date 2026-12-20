@@ -58,7 +58,7 @@ export function DisplacedBlock({ cuts, companyEffect, onProtect, usdSigned }: {
         Cuts {cuts.map((c, i) => <span key={c.name}>{i > 0 && " · "}<b className="rc-nw">{c.name} {c.before}→{c.after}</b></span>)} /wk
         {companyEffect !== null && <> · company {usdSigned(companyEffect)}/wk</>}
       </span>
-      <button type="button" className="link-btn" onClick={onProtect}>Protect them</button>
+      <button type="button" className="link-btn" onClick={onProtect} title="Lower this route's frequency so no other route loses flights">Keep them</button>
     </div>
   );
 }
@@ -67,8 +67,10 @@ export function DisplacedBlock({ cuts, companyEffect, onProtect, usdSigned }: {
  * One line of fuel exposure: what this route's fuel costs a week at today's price, and its profit if fuel rose 20% with everything
  * else held. Shown in the route creator and the route inspector, from the same evaluation as the profit above it.
  */
-export function FuelCheck({ fuelWeekly, priceUsdPerGallon, day, profit, usd, usdSigned, onOpenFuel }: {
+export function FuelCheck({ fuelWeekly, priceUsdPerGallon, day, profit, usd, usdSigned, onOpenFuel, compact }: {
   fuelWeekly: number; priceUsdPerGallon: number; day: number; profit: number; usd: (v: number) => string; usdSigned: (v: number) => string;
+  /** One short line (the route creator): the price and date move to the tooltip. */
+  compact?: boolean;
   /** Opens Finance › Fuel (the index and its 26-week trend). Absent where leaving the screen would lose work (the route creator). */
   onOpenFuel?: () => void;
 }) {
@@ -78,6 +80,12 @@ export function FuelCheck({ fuelWeekly, priceUsdPerGallon, day, profit, usd, usd
   const gal = "$" + priceUsdPerGallon.toFixed(2);
   const date = formatDate(day);
   const trendHint = onOpenFuel ? "" : " The price trend is in Finance › Fuel.";
+  const tip = `Fuel is ${usd(fuelWeekly)} a week at ${gal} a gallon, the price on ${date}. At ${pct}% more, with passengers, fares and other costs held, profit is ${usdSigned(adverse)} a week.${trendHint}`;
+  if (compact) return (
+    <p className="rc-fuel compact" data-testid="fuel-check" title={tip}>
+      <span className="k">Fuel</span> {usd(fuelWeekly)}/wk <span className="sep" aria-hidden="true">·</span> <span className="rc-nw">if fuel +{pct}%: <b className={adverse >= 0 ? "pos" : "neg"}>{usdSigned(adverse)}</b></span>
+    </p>
+  );
   return (
     <p className="rc-fuel" data-testid="fuel-check" title={`Fuel is ${usd(fuelWeekly)} a week at ${gal} a gallon, the price on ${date}. At ${pct}% more, with passengers, fares and other costs held, profit is ${usdSigned(adverse)} a week.${trendHint}`}>
       <span className="k">Fuel</span> {usd(fuelWeekly)}/wk at{" "}

@@ -1,3 +1,83 @@
+## claude/inspiring-dirac-q8tv8h: title screen, leaner route creator, equal rivals, phone layout (20 Dec 2026)
+The owner asked for a hard pass:
+- cut the route planner's text;
+- fix crowding on small screens;
+- make the title "exude quality";
+- turn airport flags back into dots;
+- start every rival like the player;
+- keep a backlog for an Astra 6.2 agent and a list of questions for later;
+- run at least three rounds of Sonnet playtests.
+
+This branch was cut from PR #34's head (84134b3), so merging it brings #34 in too (owner question 2).
+
+- **Map**: the airport pins and pill signs from PR #34 are gone. Airports are dots again, with haloed labels, and the model colours are kept.
+- **Rivals start as you do** (`sim/rivals/engine.ts` `EqualStart`, `fitsFleetCap`, `seedOwn`):
+  - In the world field, each rival opens with cash no greater than the player's, at most the player's route count, and a fleet no larger than the player's.
+  - The app's boot game (title background, `?nostart`) now asks for the world field too; it used the old classic field.
+  - The scripted takeover scenario backs its one bidder with 3x cash (`TAKEOVER_BACKING_X`), so it still plays.
+- **Title screen** (`save/TitleGlobe.tsx`, `save/title.css`, `save/SaveUi.tsx`):
+  - A sky with drifting clouds, a canvas globe turning under live route arcs, the Air.io wordmark, and one column of chunky buttons.
+  - New airline setup on one card: hub map, segmented controls, Advanced holding the seed.
+  - Load game is its own screen listing real saves only.
+  - Escape is Back on every sub-screen; each stage's Modal has a key, so focus moves into the new card.
+  - Zooming the hub map to a continent picks that continent's largest hub.
+  - Scenarios: the cards scroll and the brief is a footer under them.
+- **Route creator**:
+  - Legends, captions and the market-link buttons are removed. Detail moved into tooltips.
+  - The pause pill is icon-only, and fuel takes one line.
+  - It shows only on the map, and keeps its draft when you switch views.
+  - It opens at the chart's Best frequency once the bars are priced. There is no "Use best" button until that move is made.
+  - A disabled Open route says why beside the button ("Needs more aircraft hours at SFO").
+  - A pair you already fly offers "You fly X: open it".
+  - The profit headline shows its basis again ("before ownership").
+  - The footer is sticky, and the time pill and dock hide while the creator is open.
+- **Phones**:
+  - The toolbar wraps into two rows, with smaller keys on short phones.
+  - The route panel (creator and inspector) is a sheet under the top bar instead of a box inside the map pane: 544 px tall instead of 334 on a 390x664 window.
+  - The view reserves 4.2rem for the time pill instead of 4.6rem.
+  - The welcome toast says "Tap ▶" on touch screens.
+  - The Game menu is pinned to the right edge.
+  - The dock starts minimised.
+  - The time pill and speed keys are narrower.
+  - The map credit is one line under the pill.
+- **Logs**: `docs/agent-backlog.md` (items owned by Astra 6.2 or by Claude) and `docs/owner-questions.md`.
+
+### Playtests (Sonnet, three rounds, 3 testers each)
+- **Round 1** (first hour, rivals, small screens). Fixes in 0beea4e:
+  - creator on the map only;
+  - fare placeholders back to "req." and "–";
+  - profit basis shown again;
+  - "You fly X: open it";
+  - phone dock minimised;
+  - world rival field at boot.
+- **Round 2** (title 6/10, creator text 6/10, small screens). Fixes in the round-2 commit:
+  - Load screen, Escape and focus, hub zoom, scenarios layout;
+  - creator copy and Best default;
+  - phone toolbar and Game menu.
+- **Round 3** (QA 10/10 pass; first session 6/10; phone 5/10). Fixes:
+  - no premature Best button;
+  - disabled Open route says why;
+  - phone route sheet, smaller pill band, touch hint.
+  - The rival claim was checked and is false for the start. On day 0 at SFO medium, Crimson Express has 4 routes, 7 aircraft, 168 dep/wk and $145M; the player has 4, 8, 168 and $150M.
+  - The real gap is the player's starter network, which loses money while rivals pick their own routes (backlog 29, owner question 8).
+
+### Left (details in docs/agent-backlog.md)
+- **Balance, for Claude.** These are the biggest problems the playtests found, and they are not layout problems:
+  - route profits run hot, and the route figure reads as net (backlog 11, 19);
+  - the player's starter network loses money (29);
+  - the aircraft card and the "Flown by" chip disagree (18).
+- **Phones, for Astra 6.2**:
+  - tables hide their money columns (20);
+  - tap targets (23);
+  - toasts over controls (31);
+  - Settings wrapping (24).
+- The title and setup screens are styled for the model look only; hall and classic fall back to plain colours (1).
+
+### Gate
+- `pnpm typecheck && pnpm test && pnpm build` exit 0: 1,163 tests (desktop 25, data 87, sim 636, app 415).
+- e2e: model 36/36 on the final code; hall 36/36 and classic 36/36 on the round-2 code.
+- 4 AM check-in (20 Dec, 12:00 UTC): 13b9b01 is clean, matches origin, and the gate passes again (1,163 tests). Every task is done; what is left is in the backlog.
+
 ## claude/elegant-thompson-qk0zmk: dark mode removed, toy pieces built, narrow-window fixes (17 Dec 2026)
 The owner asked for the open items from the Model Airport build to be fixed, and for dark mode to go from the whole game.
 
@@ -25,7 +105,7 @@ The owner asked for the open items from the Model Airport build to be fixed, and
     - The model dock fits in one row down to about 630 px, with smaller keys below 780 px.
     - Hall's signs drop their words below 1280 px rather than push Board, Finance and Settings off the band.
     - Narrower still, the row scrolls: the mouse wheel scrolls it sideways, the hidden end fades, and the open view's button scrolls into sight.
-- **Playable artifact** (owner request, 17 and 20 Dec 2026): the public game link, https://claude.ai/artifact/86RkKqWdaFAqUF34vsKYFm, now serves `build:single` of ef465e7 and is renamed "Air.io" (was "Air Route Game: departure hall").
+- **Playable artifact** (owner request, 17 and 20 Dec 2026): the public game link, https://claude.ai/artifact/86RkKqWdaFAqUF34vsKYFm, serves `build:single` of 1ad97ac (PR #35, republished 20 Dec 2026, version 1797800478-42e2; was ef465e7) and is renamed "Air.io" (was "Air Route Game: departure hall").
   - The copy carries a `claude:search` meta tag (9.3 MB). It was published in replace mode, which dropped the 125 loose `aircraft/*.webp` files: the single build inlines them and never fetches those paths.
   - Checked before upload under a strict content policy. It starts, runs the clock, and draws toy planes, pins, waves and all four fleet pictures. There were no errors, policy violations or outside requests.
   - Export works there, because that artifact declares the `downloads` capability (`save/saves.ts` uses it). Saves themselves stay in each viewer's browser storage.

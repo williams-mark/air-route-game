@@ -36,11 +36,22 @@ export function StartHubMap({ hubs, value, onChange }: { hubs: readonly Airport[
     }
     return best;
   };
+  // Zooming to a continent is a choice of region: if the home airport is off that map, move it to the region's largest hub
+  // (hubs arrive largest first), so the map and the Home airport list never disagree.
+  const pickInside = (c: Continent | "World") => {
+    if (c === "World") return;
+    const bx = boxes.get(c);
+    if (!bx) return;
+    const inside = (h: Airport) => { const [x, y] = project(h.lon, h.lat); return x >= bx.x && x <= bx.x + bx.w && y >= bx.y && y <= bx.y + bx.h; };
+    if (selected && inside(selected)) return;
+    const top = hubs.find(inside);
+    if (top) onChange(top.id);
+  };
   return (
     <div className="start-map">
       <div className="start-map-zoom" role="group" aria-label="Zoom the map">
         {(["World", ...boxes.keys()] as const).map((c) => (
-          <button key={c} type="button" aria-pressed={zoom === c} onClick={() => setZoom(c)}>{c}</button>
+          <button key={c} type="button" aria-pressed={zoom === c} onClick={() => { setZoom(c); pickInside(c); }}>{c}</button>
         ))}
       </div>
       <svg viewBox={`${box.x} ${box.y} ${box.w} ${box.h}`} role="img" aria-label={`World map of home airports${selected ? `; ${hubLabel(selected)} chosen` : ""}`}

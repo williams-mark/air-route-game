@@ -6,6 +6,8 @@
 .dock-pill.urgent { border-color: var(--sev-warn); }
 .dock-pill-n { font-variant-numeric: tabular-nums; }
 .dock-pill-sub { color: var(--text-dim); font-weight: 400; font-size: .74rem; }
+/* Phones: bell and count only, so the collapsed pill fits beside the time pill instead of stacking above it over the page. */
+@media (max-width: 560px) { .dock-pill-word { display: none; } .dock-pill { padding: 0 .6rem; gap: .3rem; } }
 .dock-head { display: flex; align-items: center; gap: .4rem; padding: .35rem .45rem .35rem .3rem; border-bottom: 1px solid var(--line); flex: none; }
 .dock-head h2 { margin: 0; font-size: .86rem; }
 .dock-sp { flex: 1; }

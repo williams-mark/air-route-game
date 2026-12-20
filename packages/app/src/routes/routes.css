@@ -94,7 +94,7 @@ button.danger.solid { background-color: var(--neg); color: var(--bg); }
 
 /* Segment mix */
 .seg-bar { display: flex; height: .7rem; border-radius: 999px; overflow: hidden; gap: 2px; margin: .6rem 0 .3rem; }
-.seg-bar span, .seg-legend i { background: var(--route-profit); }
+.seg-bar span, .seg-legend i, .seg-top i { background: var(--route-profit); }
 .seg-business { background: var(--accent) !important; }
 .seg-leisure { background: var(--route-profit) !important; }
 .seg-vfr { background: var(--route-marginal) !important; }
@@ -194,6 +194,9 @@ tr.selected { background: var(--panel-2); box-shadow: inset 3px 0 0 var(--accent
 .rc-mkt b { color: var(--text); font-size: 1.05rem; font-variant-numeric: tabular-nums; }
 .rc-mix .seg-bar { height: .55rem; margin: 0 0 .3rem; }
 .rc-mix .seg-legend { font-size: .66rem; gap: .1rem .6rem; }
+/* The route creator names only the largest segment; the bar's tooltips give the rest. */
+.seg-top { font-size: .7rem; color: var(--text-dim); white-space: nowrap; }
+.seg-top i { display: inline-block; width: .6rem; height: .6rem; border-radius: 2px; margin-right: .3rem; }
 .rc-rivals { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; color: var(--text-dim); min-width: 0; }
 .rc-tag { font-size: .7rem; font-weight: 600; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: .1rem .5rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .rc-tag.none { color: var(--pos); border-color: currentColor; }
@@ -255,7 +258,8 @@ tr.selected { background: var(--panel-2); box-shadow: inset 3px 0 0 var(--accent
 .rc-lf-in { position: relative; }
 .rc-lf-in input { width: 100%; box-sizing: border-box; padding-right: 1.6rem !important; }
 .rc-lf-in span { position: absolute; right: .55rem; top: 50%; transform: translateY(-50%); color: var(--text-dim); font-size: .85rem; pointer-events: none; }
-.rc-foot { display: flex; align-items: center; justify-content: flex-end; gap: .5rem; border-top: 1px solid var(--line); padding: .5rem .85rem; }
+/* Pinned to the bottom of the scrolling panel: Open route stays on screen on short windows and phones. */
+.rc-foot { position: sticky; bottom: -.5rem; z-index: 2; display: flex; align-items: center; justify-content: flex-end; gap: .5rem; border-top: 1px solid var(--line); padding: .5rem .85rem; margin: 0 -.85rem -.5rem; background: var(--panel); }
 .rc-msgs { display: flex; flex-wrap: wrap; gap: .3rem; margin-right: auto; min-width: 0; }
 .rc-foot button { font-size: .85rem; padding: .4rem .9rem; }
 @media (max-width: 900px) {
@@ -329,3 +333,15 @@ tr.selected { background: var(--panel-2); box-shadow: inset 3px 0 0 var(--accent
 .rp-info summary { cursor: pointer; }
 .rp-info summary b { font-weight: 600; }
 .rp-info p { margin: .35rem 0 0; color: var(--text-dim); }
+
+/* While the creator sandbox is open (past picking airports) the clock is held and the panel owns the screen: the time pill and the
+   notification dock step aside instead of floating over its footer and chart. They come back when the creator closes. */
+body:has(.route-panel.sandbox:not(.picking)) :is(.time-pill, .dock) { display: none; }
+@media (max-width: 900px) { .route-panel.sandbox:not(.picking) { bottom: 14px; } }
+.rc-basis { text-transform: none; letter-spacing: 0; font-weight: 600; opacity: .8; }
+.rc-existing { font-size: .8rem; padding: .3rem .7rem; border-color: var(--sev-warn); }
+/* Phones: the route panel (creator and inspector) is a sheet over everything under the top bar. Inside the map pane it got ~330 px
+   on a 664 px-tall phone (playtest round 3). Map-pick mode keeps the small panel so the map stays tappable. */
+@media (max-width: 560px) {
+  .route-panel:not(.picking) { position: fixed; z-index: 70; top: calc(var(--topbar-h) + .25rem); left: .5rem; right: .5rem; bottom: .5rem; width: auto; max-width: none; }
+}
