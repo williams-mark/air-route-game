@@ -76,6 +76,7 @@ This branch was cut from PR #34's head (84134b3), so merging it brings #34 in to
 ### Gate
 - `pnpm typecheck && pnpm test && pnpm build` exit 0: 1,163 tests (desktop 25, data 87, sim 636, app 415).
 - e2e: model 36/36 on the final code; hall 36/36 and classic 36/36 on the round-2 code.
+- 4 AM check-in (20 Dec, 12:00 UTC): 13b9b01 is clean, matches origin, and the gate passes again (1,163 tests). Every task is done; what is left is in the backlog.
 
 ## claude/elegant-thompson-qk0zmk: dark mode removed, toy pieces built, narrow-window fixes (17 Dec 2026)
 The owner asked for the open items from the Model Airport build to be fixed, and for dark mode to go from the whole game.
