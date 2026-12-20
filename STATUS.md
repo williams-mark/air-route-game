@@ -29,7 +29,7 @@ The owner asked for the open items from the Model Airport build to be fixed, and
   - The copy carries a `claude:search` meta tag (9.3 MB). It was published in replace mode, which dropped the 125 loose `aircraft/*.webp` files: the single build inlines them and never fetches those paths.
   - Checked before upload under a strict content policy. It starts, runs the clock, and draws toy planes, pins, waves and all four fleet pictures. There were no errors, policy violations or outside requests.
   - Export works there, because that artifact declares the `downloads` capability (`save/saves.ts` uses it). Saves themselves stay in each viewer's browser storage.
-  - A private copy, "Air.io" (https://claude.ai/artifact/S6URYD4UJ1V1mwPG7aaj3i), holds the same build without `downloads`, so Export there says it is not available. It is redundant now.
+  - The outdated game builds are deleted (owner, 20 Dec 2026): the duplicate "Air.io" copy from 17 Dec and "Air Route Game" from 12 Dec. The link above is the only playable one; the design canvases and the build plan doc are kept.
 
 ### Left
 - Classic, below 561 px: "Competitors" is clipped in the 48 px side rail. This is older than the branch, and a fix needs a second, shorter label.
