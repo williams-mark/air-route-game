@@ -212,14 +212,16 @@ function PairSandbox({ originId, destinationId }: { originId: string; destinatio
   // disagreed (3/wk against a starred 10/wk in playtests). Once the bars are priced, an untouched draft moves to Best, once. Best is
   // capped at the free hours, so the move never takes aircraft off another route.
   const firstFreq = useRef(freq);
-  const snapped = useRef(false);
+  const [snapped, setSnapped] = useState(false);
   useEffect(() => {
-    if (snapped.current || !ownFares || !best) return;
-    snapped.current = true;
+    if (snapped || !ownFares || !best) return;
+    setSnapped(true);
     if (freq === firstFreq.current && best.frequency !== freq) setFreq(best.frequency);
   }, [ownFares, best]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Until that move, a "Use best" button would offer what is about to happen anyway (playtest round 3 saw 10/wk, a button, then 21/wk).
+  const snapPending = autoFares && !snapped && freq === firstFreq.current;
   // "Use best" now comes from the same sweep as the bars and the headline, so it is offered only when it beats the current figure.
-  const useBest = best && (!livePrev || best.profit > livePrev.figures.profit) ? { frequency: best.frequency, profit: best.profit } : null;
+  const useBest = !snapPending && best && (!livePrev || best.profit > livePrev.figures.profit) ? { frequency: best.frequency, profit: best.profit } : null;
   const selectedType = aircraftTypes.find((t) => t.id === typeId);
   const issue = typeId ? validateRouteDraft(draft, routes, undefined, undefined, wkDay) : { code: "no_type", message: "No owned type can fly this pair." };
   const hoursShort = !!hours && hours.needed > hours.free + 1e-9;
@@ -270,7 +272,9 @@ function PairSandbox({ originId, destinationId }: { originId: string; destinatio
     : issue ? issue.message
     : hoursShort ? `Not enough block hours free at ${originId}: fewer flights or another aircraft.`
     : null;
-  const footMsgs = [issueMsg, fareMsg, lfMsg, openError].filter((m): m is string => !!m);
+  // Said beside the disabled button too, not only in its tooltip (playtest round 3 hit it on a third route and found no reason).
+  const hoursMsg = !existing && !issue && hoursShort ? `Needs more aircraft hours at ${originId}` : null;
+  const footMsgs = [issueMsg, hoursMsg, fareMsg, lfMsg, openError].filter((m): m is string => !!m);
   const mix = (Object.keys(market.shares) as Array<keyof typeof market.shares>);
   const kRivals = real
     ? [

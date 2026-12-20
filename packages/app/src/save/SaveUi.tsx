@@ -142,6 +142,9 @@ function Segmented<T extends string>({ label, value, options, onChange }: { labe
   );
 }
 
+/** Touch screens have no Space bar: point at the play button instead. */
+const clockHint = () => (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches ? "Tap ▶ to start the clock." : "Press Space to start the clock.");
+
 export function StartScreen() {
   const setStart = useUi((s) => s.setStartOpen);
   const setDialog = useUi((s) => s.setSaveDialog);
@@ -178,7 +181,7 @@ export function StartScreen() {
   const startScenario = (sc: Scenario) => {
     bridge.newGame?.(sc.seed, { hub: sc.hub, name: sc.airline, startYear: sc.year, presentYear, campaignYears: sc.campaignYears, difficulty: sc.difficulty, scenario: sc.id, ...(sc.pandemic ? { pandemic: true } : {}), ...(sc.takeoverBidDays !== undefined ? { takeoverBidDays: sc.takeoverBidDays } : {}), ...(sc.fuelShocks ? { fuelShocks: sc.fuelShocks } : {}) });
     bridge.setSpeed(0);
-    begin({ ok: true, message: `${sc.airline}: ${goalText(sc.goal)} Press Space to start the clock.` });
+    begin({ ok: true, message: `${sc.airline}: ${goalText(sc.goal)} ${clockHint()}` });
     useUi.setState({ briefing: true });
   };
   const startTutorial = () => {
@@ -193,7 +196,7 @@ export function StartScreen() {
     if (fleetErr) { setMsg({ ok: false, message: fleetErr }); return; }
     bridge.newGame?.(parsed, { hub, name: airline, startYear: yearNum, presentYear, campaignYears: campaign === "endless" ? null : Number(campaign), difficulty, ...(fleetMode === "custom" ? { startFleet: shownPicks } : {}) });
     bridge.setSpeed(0);
-    begin({ ok: true, message: `Welcome to ${airline.trim() || STARTING_AIRLINE}. Press Space to start the clock.` });
+    begin({ ok: true, message: `Welcome to ${airline.trim() || STARTING_AIRLINE}. ${clockHint()}` });
     useUi.setState({ briefing: true });
   };
   const status = (<>

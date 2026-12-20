@@ -254,6 +254,13 @@
   :root[data-skin="model"] .toolbar { flex-wrap: wrap; justify-content: center; overflow: visible; gap: .35rem; margin: .4rem 0 .55rem; padding: .35rem .4rem .45rem; }
   :root[data-skin="model"] .tool-btn { width: 2.75rem; height: 2.75rem; }
   :root[data-skin="model"] .tool-sep { display: none; }
+  /* The view stops above the time pill; the phone pill is shorter, so reserve a little less than the desktop 4.6rem. */
+  :root[data-skin="model"] { --pill-band: 4.2rem; }
+}
+/* Short phones (a 390 x 664 browser window): smaller keys, still every view on screen. */
+@media (max-width: 560px) and (max-height: 760px) {
+  :root[data-skin="model"] .toolbar { gap: .25rem; margin: .3rem 0 .4rem; padding: .3rem .35rem .4rem; }
+  :root[data-skin="model"] .tool-btn { width: 2.45rem; height: 2.45rem; border-radius: 11px; }
 }
 @media (prefers-reduced-motion: reduce) {
   :root[data-skin="model"] :is(.tool-btn, .speed > button, .hud-btn, .fin-card.on), :root[data-skin="model"] :where(button:active:not(:disabled)) { transition: none; transform: none; }

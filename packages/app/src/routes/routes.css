@@ -340,3 +340,8 @@ body:has(.route-panel.sandbox:not(.picking)) :is(.time-pill, .dock) { display: n
 @media (max-width: 900px) { .route-panel.sandbox:not(.picking) { bottom: 14px; } }
 .rc-basis { text-transform: none; letter-spacing: 0; font-weight: 600; opacity: .8; }
 .rc-existing { font-size: .8rem; padding: .3rem .7rem; border-color: var(--sev-warn); }
+/* Phones: the route panel (creator and inspector) is a sheet over everything under the top bar. Inside the map pane it got ~330 px
+   on a 664 px-tall phone (playtest round 3). Map-pick mode keeps the small panel so the map stays tappable. */
+@media (max-width: 560px) {
+  .route-panel:not(.picking) { position: fixed; z-index: 70; top: calc(var(--topbar-h) + .25rem); left: .5rem; right: .5rem; bottom: .5rem; width: auto; max-width: none; }
+}
