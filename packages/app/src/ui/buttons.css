@@ -5,14 +5,6 @@
    The raised rules use :where() so they carry no specificity: any component rule that sets its own
    background or box-shadow still wins. */
 
-:root[data-theme="dark"] {
-  /* Flat, modern depth: a solid face, a hairline shadow at rest, a soft lift on hover, a small squash when pressed. */
-  --btn-sheen: none;
-  --btn-raise: 0 1px 2px rgba(0,0,0,.35);
-  --btn-raise-hover: 0 3px 10px -2px rgba(0,0,0,.55);
-  --btn-sunk: inset 0 1px 2px rgba(0,0,0,.35);
-  --btn-flat-press: rgba(255,255,255,.08);
-}
 :root[data-theme="light"] {
   --btn-sheen: none;
   --btn-raise: 0 1px 2px rgba(20,40,60,.08);

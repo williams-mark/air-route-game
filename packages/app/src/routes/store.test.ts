@@ -1,6 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-// The app store touches the DOM on load (theme, scale); stub just enough for a node test.
+// The app store touches the DOM on load (skin, scale); stub just enough for a node test.
 type Store = typeof import("./store");
 type Sim = typeof import("../sim/useSim");
 let useCreation: Store["useCreation"];

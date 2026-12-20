@@ -1,18 +1,20 @@
 import { create } from "zustand";
-import type { CameraPresetId, Theme } from "./map/types";
+import type { CameraPresetId } from "./map/types";
 import { startScreenWanted } from "./save/saves";
 import { parseVolume } from "./ui/clickSound";
 
 export type Selection = { kind: "route" | "airport"; id: string } | null;
 export type ViewId = "map" | "routes" | "fleet" | "planner" | "orders" | "cabin" | "finance" | "rivals" | "settings" | "hubboard" | "hubs" | "farepolicy" | "service";
-/** Visual skin: "hall" = departure-hall signage and split-flap boards (default); "classic" = the original panels. */
-export type Skin = "hall" | "classic";
+/** Visual skin: "model" = the model-airport diorama (default); "hall" = departure-hall signage and split-flap boards; "classic" = the original panels. */
+export type Skin = "model" | "hall" | "classic";
+export const SKINS: readonly Skin[] = ["model", "hall", "classic"];
+/** Skins that follow the owner's text budget: short nav labels, the (i) button for explanatory notes, aircraft pictures, load lamps. */
+export const isCompactSkin = (s: Skin) => s !== "classic";
 export const UI_SCALES = [90, 100, 110, 125] as const;
 
 interface UiState {
-  theme: Theme;
   skin: Skin;
-  /** Departure-hall skin: show the explanatory notes it normally hides (not persisted). */
+  /** Model and hall skins: show the explanatory notes they normally hide (not persisted). */
   explain: boolean;
   view: ViewId;
   selection: Selection;
@@ -39,7 +41,6 @@ interface UiState {
   /** Takeover deal review or post-closing integration checklist (null = closed); not persisted. */
   dealPanel: "deal" | "integration" | null;
   /** Fleet view sort (per session). */
-  setTheme: (t: Theme) => void;
   setSkin: (s: Skin) => void;
   setExplain: (v: boolean) => void;
   setView: (v: ViewId) => void;
@@ -63,9 +64,6 @@ interface UiState {
 const read = (k: string): string | null => { try { return localStorage.getItem(k); } catch { return null; } };
 const write = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } };
 
-function applyTheme(t: Theme) {
-  document.documentElement.dataset.theme = t; // synchronous so map code can read CSS variables right away
-}
 function applySkin(s: Skin) {
   document.documentElement.dataset.skin = s;
 }
@@ -73,32 +71,23 @@ function applyScale(pct: number) {
   document.documentElement.style.fontSize = `${(16 * pct) / 100}px`;
 }
 
-const initial: Theme = (() => {
-  try {
-    const q = new URLSearchParams(location.search).get("theme");
-    if (q === "light" || q === "dark") return q;
-  } catch { /* ignore */ }
-  const s = read("arg-theme");
-  return s === "light" || s === "dark" ? s : "light";
-})();
 const initialSkin: Skin = (() => {
   try {
     const q = new URLSearchParams(location.search).get("skin");
-    if (q === "hall" || q === "classic") return q;
+    if ((SKINS as readonly string[]).includes(q ?? "")) return q as Skin;
   } catch { /* ignore */ }
-  return read("arg-skin") === "classic" ? "classic" : "hall";
+  const s = read("arg-skin");
+  return (SKINS as readonly string[]).includes(s ?? "") ? (s as Skin) : "model";
 })();
 const initialScale = (() => {
   const n = Number(read("arg-scale"));
   return (UI_SCALES as readonly number[]).includes(n) ? n : 100;
 })();
-applyTheme(initial);
 applySkin(initialSkin);
 applyScale(initialScale);
 document.documentElement.dataset.view = "map";
 
 export const useUi = create<UiState>((set) => ({
-  theme: initial,
   skin: initialSkin,
   explain: false,
   view: "map",
@@ -119,7 +108,6 @@ export const useUi = create<UiState>((set) => ({
   feedOpen: true,
   snoozed: [],
   dealPanel: null,
-  setTheme: (t) => { applyTheme(t); write("arg-theme", t); set({ theme: t }); },
   setSkin: (skin) => { applySkin(skin); write("arg-skin", skin); set({ skin }); },
   setExplain: (explain) => { if (explain) document.documentElement.dataset.explain = "1"; else delete document.documentElement.dataset.explain; set({ explain }); },
   // The route inspector belongs to the map and the Routes list: switching to any other screen closes it in the same click.

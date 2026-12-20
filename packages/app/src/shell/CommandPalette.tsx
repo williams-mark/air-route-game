@@ -32,7 +32,6 @@ function useCommands(): Cmd[] {
     }
     list.push(
       { id: "competitors", label: "Toggle competitors on the map", group: "Map", run: () => { ui().setView("map"); ui().setShowCompetitors(!ui().showCompetitors); } },
-      { id: "theme", label: "Toggle light / dark theme", group: "Interface", run: () => ui().setTheme(ui().theme === "dark" ? "light" : "dark") },
       { id: "feed", label: "Show / minimize notifications", group: "Interface", hint: "J", run: () => toggleDock() },
       { id: "decisions", label: "Show pending decisions", group: "Interface", run: () => { ui().unsnoozeAll(); toggleDock(true); } },
       { id: "dock-reset", label: "Reset notification position", group: "Interface", run: () => useDock.getState().resetPosition() },

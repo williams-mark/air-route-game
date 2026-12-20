@@ -45,7 +45,7 @@
 .sf-bar > i { display: block; height: 100%; background: var(--accent); }
 .start-hint.bad { color: var(--sev-alert); }
 
-/* Start screen: home airport on a world map. Colours from theme.css variables only (light and dark). */
+/* Start screen: home airport on a world map. Colours from theme.css variables only. */
 .start-map { grid-column: 1 / -1; display: flex; flex-direction: column; gap: .35rem; }
 .start-map svg { display: block; width: 100%; height: auto; aspect-ratio: 360 / 141; border: 1px solid var(--line); border-radius: 10px; background: var(--map-water); }
 .start-map .sea { fill: var(--map-water); }

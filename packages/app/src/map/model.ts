@@ -112,7 +112,8 @@ export function buildModel(rawAirports: Airport[], routes: MapRoute[]): MapModel
   return { airports, byId, hubs, hubRank, rank, served, routes: geos };
 }
 
-export interface AircraftPos { id: string; position: [number, number]; angle: number }
+/** `toward` is the next path point in the direction of travel (the toy planes turn their nose to it on screen). */
+export interface AircraftPos { id: string; position: [number, number]; angle: number; toward: [number, number] }
 
 /** Positions of all in-flight aircraft at simTime (sim-minutes). Pure function of simTime. */
 export function aircraftAt(geos: RouteGeo[], simTime: number, onlyHubToHub: boolean): AircraftPos[] {
@@ -132,7 +133,7 @@ export function aircraftAt(geos: RouteGeo[], simTime: number, onlyHubToHub: bool
       const A = g.path[i]!, B = g.path[i + 1]!;
       const pos: [number, number] = [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t];
       const brg = screenBearing(A, B);
-      out.push({ id: g.route.id, position: pos, angle: -(rev ? (brg + 180) % 360 : brg) });
+      out.push({ id: g.route.id, position: pos, angle: -(rev ? (brg + 180) % 360 : brg), toward: rev ? A : B });
     }
   }
   return out;

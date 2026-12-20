@@ -63,7 +63,7 @@ function createWindow(): void {
     height: 800,
     minWidth: 1024,
     minHeight: 640,
-    backgroundColor: "#0b0f14",
+    backgroundColor: "#eaf3f8", // the default look's page colour (light only), so a resize never flashes dark
     show: false,
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),

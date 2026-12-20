@@ -87,8 +87,8 @@ describe("save / load", () => {
     expect(latestSlot([])).toBeNull();
     expect([parseSeed("2015"), parseSeed(" 7 "), parseSeed("-1"), parseSeed("abc"), parseSeed("")]).toEqual([2015, 7, null, null, null]);
     expect(startScreenWanted("")).toBe(true);
-    for (const q of ["?newgame=1", "?seed=5", "?nostart=1", "?ff=30", "?mock=1", "?paused=1", "?theme=light&nostart=1"]) expect(startScreenWanted(q)).toBe(false);
-    expect(startScreenWanted("?theme=light")).toBe(true);
+    for (const q of ["?newgame=1", "?seed=5", "?nostart=1", "?ff=30", "?mock=1", "?paused=1", "?skin=hall&nostart=1"]) expect(startScreenWanted(q)).toBe(false);
+    expect(startScreenWanted("?skin=hall")).toBe(true);
   });
 });
 

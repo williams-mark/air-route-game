@@ -1,0 +1,249 @@
+/*
+ * Model-airport skin (Settings > Look; the default look). Everything is scoped to :root[data-skin="model"], so the departure
+ * hall and the classic panels stay untouched when it is off.
+ * Language: a tabletop diorama. Every object has a 2px ink outline and a solid lip under it; a button presses down into its lip;
+ * the pressed or current one fills coral. Fredoka for headings and figures, Nunito for words (both OFL, bundled in main.tsx).
+ * The map is a raised land tile with a beach on a toy sea with wave marks; airports stand as pins and aircraft fly as toy planes
+ * (map/style.ts and map/layers.ts draw them when --map-diorama is 1 and --map-wave is set).
+ * Palette from the "5 · Model Airport" board. Light only. Contrast: ink on page 12.4:1, ink on coral 5.1:1, muted on white 6.0:1.
+ * White on coral fails (2.7:1), so coral always carries ink.
+ * The text budget (hidden intros, the (i) button) is shared with the hall look: skins/budget.css.
+ */
+
+/* ---------- tokens ---------- */
+:root[data-skin="model"][data-theme="light"] {
+  --edge: #1F2D3D; --coral: #FF6F59; --coral-tint: #FFE4DE; --on-coral: #1F2D3D; --on-danger: #FFFFFF; --mint: #34B37E; --amber: #F2A541;
+  --bg: #EAF3F8; --panel: #FFFFFF; --panel-2: #F2F8FB; --text: #1F2D3D; --text-dim: #566577; --accent: #2B4C7E; --line: #D5E3EC;
+  --map-water: #8FD0EC; --map-wave: #C4E7F6; --map-land-focus: #A8D99A; --map-land-border: #8CC67E; --map-coast-glow: #F3E2B3; --map-land-side: #7DBB6E;
+  --route-profit: #1D7A52; --route-marginal: #C25E00; --route-loss: #B3283D; --route-planned: #566577; --route-casing: #1F2D3D;
+  --route-select: #FF6F59; --route-rival: #2B4C7E;
+  --airport-fill: #FFFFFF; --airport-stroke: #1F2D3D; --airport-hub: #FF6F59; --aircraft: #FFFFFF; --map-label: #1F2D3D; --map-label-halo: #FFFFFF;
+  --pos: #1D7A52; --neg: #C24A33; --sev-info: #2B4C7E; --sev-good: #1D7A52; --sev-warn: #B4570B; --sev-alert: #C24A33; --focus: #2B4C7E;
+  --scrim: rgba(31,45,61,.45);
+  --distress-bg: #FFE4DE; --distress-line: #C24A33; --distress-text: #5C1A0F; --credit-bar: #2B4C7E; --credit-bar-warn: #F2A541; --credit-bar-over: #C24A33;
+}
+/* [data-theme] lifts this above the button and shadow tokens in theme.css and ui/buttons.css. */
+:root[data-skin="model"][data-theme] {
+  --map-diorama: 1;
+  --font-ui: "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Fredoka", "Nunito", system-ui, sans-serif;
+  --font-mono: var(--font-ui); /* figures are Nunito with tabular digits; the mono face belongs to the hall's boards */
+  --shadow: 0 6px 0 var(--edge);
+  --btn-bw: 2px; --btn-line: var(--edge); --btn-line-hover: var(--edge); --btn-r: 12px;
+  --on-bg: var(--coral); --on-ink: var(--on-coral); --on-line: var(--edge);
+  --btn-sheen: none; --btn-raise: 0 3px 0 var(--edge); --btn-raise-hover: 0 4px 0 var(--edge); --btn-sunk: 0 1px 0 var(--edge);
+  --btn-flat-press: color-mix(in srgb, var(--coral) 22%, transparent);
+  --topbar-h: 4.3rem;
+}
+
+/* ---------- type ---------- */
+:root[data-skin="model"] body { font-feature-settings: normal; }
+:root[data-skin="model"] :is(.page-head h1, .hubs-head h1, .fp-head h1, .hb-head h1, .start-card h1, .gameover-card h1) { font: 600 1.75rem/1.15 var(--font-display); letter-spacing: 0; }
+:root[data-skin="model"] :is(.dialog-head h2, .rp-head h2, .briefing h2, .empty-state h2, .decision h3) { font-family: var(--font-display); font-weight: 600; }
+:root[data-skin="model"] :is(.panel-box h2, .side h2, .hb-box h2) { font: 600 1.02rem/1.2 var(--font-display); text-transform: none; letter-spacing: 0; color: var(--text); }
+:root[data-skin="model"] :is(.fin-stat .v, .rp-stat .v, .side .big, .value-hero b, .briefing-tiles dd, .rp-proj .big) { font-family: var(--font-display); font-weight: 600; }
+:root[data-skin="model"] :is(.fin-stat .k, .rp-stat .k, .briefing-tiles dt) { font-weight: 800; text-transform: none; letter-spacing: .02em; }
+
+/* ---------- buttons: raised on a lip, pressed into it ---------- */
+:root[data-skin="model"] button { font-weight: 700; }
+:root[data-skin="model"] :where(button:active:not(:disabled)) { transform: translateY(2px); box-shadow: 0 1px 0 var(--edge); }
+:root[data-skin="model"] button.primary { background-color: var(--coral); color: var(--on-coral); border-color: var(--edge); font-weight: 800; }
+:root[data-skin="model"] button.primary:hover:not(:disabled) { filter: brightness(1.04); }
+:root[data-skin="model"] button.danger { border-color: var(--edge); color: var(--neg); }
+:root[data-skin="model"] button.danger.solid { background-color: var(--neg); color: var(--on-danger); }
+:root[data-skin="model"] .seg { border: 2px solid var(--edge); border-radius: 12px; background: var(--panel); }
+:root[data-skin="model"] .seg button { border-right: 2px solid var(--edge); background: var(--panel); }
+:root[data-skin="model"] .seg button:last-child { border-right: 0; }
+:root[data-skin="model"] .seg button[aria-pressed="true"] { background: var(--coral); color: var(--on-coral); }
+:root[data-skin="model"] .icon-btn { border-radius: 50%; background: var(--panel); }
+:root[data-skin="model"] .link-btn { color: var(--text-dim); }
+:root[data-skin="model"] .switch { border: 2px solid var(--edge); background: var(--panel-2); }
+:root[data-skin="model"] .switch span { background: var(--panel); border: 2px solid var(--edge); }
+:root[data-skin="model"] .switch[aria-checked="true"] { background: var(--coral); border-color: var(--edge); }
+:root[data-skin="model"] .switch[aria-checked="true"] span { background: var(--panel); }
+
+/* ---------- objects on the table: outline and lip ---------- */
+:root[data-skin="model"] :is(.hud, .hud-btn, .dialog, .decision, .decision-compact, .time-pill, .gameover-card, .game-menu-list, .route-panel, .dock, .dock-pill,
+  .offer-popup, .start-card, .tut-card, .tut-pill, .briefing, .toast, .tip, .af-list, .pl-tip, .ledger-tip) { border: 2px solid var(--edge); box-shadow: var(--shadow); }
+:root[data-skin="model"] :is(.dialog, .decision, .gameover-card, .route-panel, .dock, .offer-popup, .start-card, .tut-card, .briefing) { border-radius: 20px; }
+:root[data-skin="model"] :is(.hud, .game-menu-list, .toast, .af-list) { border-radius: 14px; }
+:root[data-skin="model"] .tip { border-radius: 10px; box-shadow: 0 3px 0 var(--edge); font-weight: 700; }
+:root[data-skin="model"] .hud-btn { border-radius: 12px; box-shadow: 0 4px 0 var(--edge); }
+:root[data-skin="model"] .hud-btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--edge); }
+/* States the outline rule would otherwise paint over. */
+:root[data-skin="model"] .route-panel.sandbox { border-color: var(--sev-warn); }
+:root[data-skin="model"] .dock-pill.urgent { border-color: var(--sev-warn); box-shadow: 0 6px 0 var(--sev-warn); }
+:root[data-skin="model"] .dock.dragging { box-shadow: 0 10px 0 var(--edge); }
+:root[data-skin="model"] .toast-ico { flex: none; width: 1.5rem; height: 1.5rem; margin: 0; border-radius: 50%; border: 2px solid var(--edge); align-items: center; justify-content: center; color: var(--on-coral); background: var(--sev-info); }
+:root[data-skin="model"] .toast-ico svg { width: .85rem; height: .85rem; }
+:root[data-skin="model"] .toast-good .toast-ico { background: var(--mint); color: var(--on-coral); }
+:root[data-skin="model"] .toast-alert .toast-ico { background: var(--amber); color: var(--on-coral); }
+:root[data-skin="model"][data-theme="light"] .toast-info .toast-ico { color: #FFFFFF; }
+:root[data-skin="model"] .dialog-head { border-bottom: 2px solid var(--line); }
+
+/* In-page cards: the same outline with a shorter lip. */
+:root[data-skin="model"] :is(.panel-box, .card, .page > .table-wrap, .fin-stat, .fleet-types, .hb-box, .fin-card, .empty-state, .value-formula .tile,
+  .hubs-card, .fp-box, .fp-form, .rivals-grid .table-wrap, .seatmap-wrap, .cabin-readout, .scn-card, .slot, .start-fleet, .deal-counter) {
+  border: 2px solid var(--edge); border-radius: 18px; box-shadow: 0 4px 0 var(--edge);
+}
+:root[data-skin="model"] :is(.rp-stat, .briefing-tiles > div, .svc-tile, .svc-totals > div, .rp-proj) { border: 2px solid var(--edge); border-radius: 14px; box-shadow: 0 3px 0 var(--edge); background: var(--panel); }
+:root[data-skin="model"] .empty-state { border-style: dashed; box-shadow: none; }
+/* A chosen card presses into its lip and takes the coral tint (it was an accent border). */
+:root[data-skin="model"] :is(.fin-card.on, .scn-card[aria-checked="true"]) { background: var(--coral-tint); border-color: var(--edge); box-shadow: 0 1px 0 var(--edge); transform: translateY(3px); }
+:root[data-skin="model"] .value-formula .total .tile { background: var(--coral-tint); }
+:root[data-skin="model"] .fleet-types { overflow: hidden; }
+:root[data-skin="model"] .chip { border: 2px solid var(--edge); background: var(--panel); color: var(--text); font-weight: 800; }
+
+/* ---------- shell: the board sits in a tray, the views in a dock below it ---------- */
+:root[data-skin="model"] .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--topbar-h) auto minmax(0, 1fr) auto; background: var(--bg); }
+:root[data-skin="model"] .distress-banner { margin: 0 .9rem .7rem; border: 2px solid var(--edge); border-radius: 16px; box-shadow: 0 4px 0 var(--edge); }
+:root[data-skin="model"] .main { grid-column: 1; grid-row: 3; margin: 0 .9rem; border: 2px solid var(--edge); border-radius: 24px; box-shadow: 0 6px 0 var(--edge); }
+:root[data-skin="model"] .view { border-bottom: 0; }
+
+:root[data-skin="model"] .toolbar {
+  grid-column: 1; grid-row: 4; justify-self: center; flex-direction: row; align-items: center; gap: .4rem;
+  max-width: calc(100% - 1.8rem); margin: .85rem 0 .9rem; padding: .45rem .55rem .6rem;
+  background: var(--panel); border: 2px solid var(--edge); border-radius: 22px; box-shadow: 0 5px 0 var(--edge);
+  overflow-x: auto; overflow-y: hidden;
+}
+:root[data-skin="model"] .tool-btn {
+  flex: none; width: 4rem; height: 3.85rem; padding: .3rem 0 .25rem; gap: .25rem; justify-content: center;
+  border: 2px solid var(--edge); border-radius: 16px; background: var(--panel); color: var(--text);
+  font: 800 .68rem/1 var(--font-ui); box-shadow: 0 3px 0 var(--edge); transition: transform 80ms ease-out, box-shadow 80ms ease-out;
+}
+:root[data-skin="model"] .tool-btn:hover { background: var(--panel-2); color: var(--text); border-color: var(--edge); }
+:root[data-skin="model"] .tool-btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--edge); background-image: none; }
+:root[data-skin="model"] .tool-btn[aria-current="page"], :root[data-skin="model"] .tool-btn[aria-current="page"]:hover { background: var(--coral); color: var(--on-coral); border-color: var(--edge); transform: translateY(2px); box-shadow: 0 1px 0 var(--edge); }
+:root[data-skin="model"] .tool-sep { flex: none; width: 2px; height: 2.6rem; align-self: center; margin: 0 .2rem; background: var(--line); border-radius: 1px; }
+
+/* ---------- top bar: pills on the table ---------- */
+:root[data-skin="model"] .topbar { background: transparent; border-bottom: 0; padding: .55rem .9rem .7rem; gap: .8rem; }
+:root[data-skin="model"] .brand { background: var(--panel); border: 2px solid var(--edge); border-radius: 999px; box-shadow: 0 4px 0 var(--edge); padding: .2rem .95rem .2rem .2rem; gap: .55rem; }
+:root[data-skin="model"] .brand::before { content: ""; flex: none; width: 2.25rem; height: 2.25rem; border-radius: 50%; border: 2px solid var(--edge); background: var(--coral) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%231F2D3D' d='M21 15.5 13 11V5.5a1.5 1.5 0 0 0-3 0V11l-8 4.5v2l8-2.5v4.5l-2 1.5v1.5l3.5-1 3.5 1v-1.5l-2-1.5V15l8 2.5z'/%3E%3C/svg%3E") center / 1.25rem no-repeat; }
+:root[data-skin="model"] .brand-name { font: 600 1.08rem/1.1 var(--font-display); }
+:root[data-skin="model"] .brand .chip { border: 0; background: transparent; padding: 0; color: var(--text-dim); font: 800 .74rem var(--font-ui); }
+:root[data-skin="model"] .stats { gap: .7rem; }
+:root[data-skin="model"] .stat {
+  display: grid; grid-template-columns: auto auto; align-items: center; column-gap: .5rem; row-gap: .05rem;
+  background: var(--panel); border: 2px solid var(--edge); border-radius: 999px; box-shadow: 0 4px 0 var(--edge); padding: .2rem 1rem .2rem .25rem;
+}
+:root[data-skin="model"] .stat .v { grid-column: 2; grid-row: 1; font: 600 1.05rem/1.05 var(--font-display); }
+:root[data-skin="model"] .stat .k { grid-column: 2; grid-row: 2; font: 800 .62rem/1 var(--font-ui); text-transform: none; letter-spacing: .02em; }
+:root[data-skin="model"] .stat::before {
+  grid-column: 1; grid-row: 1 / 3; content: ""; width: 1.9rem; height: 1.9rem; border-radius: 50%; border: 2px solid var(--edge);
+  display: flex; align-items: center; justify-content: center; font: 700 .95rem/1 var(--font-display); color: #1F2D3D;
+}
+/* One clock on the table: the date lives in the time pill, so the top bar shows it only on phones, where the pill drops it. */
+:root[data-skin="model"] .stat-date { display: none; padding: .2rem 1rem; }
+:root[data-skin="model"] .stat-date::before { content: none; }
+:root[data-skin="model"] .stat-cash::before { content: "$"; background: var(--amber); }
+:root[data-skin="model"] .stat-profit::before { background: var(--mint) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 13V3M3.5 7.5 8 3l4.5 4.5' fill='none' stroke='%231F2D3D' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 1rem no-repeat; }
+:root[data-skin="model"] .stat-profit:has(.v.neg)::before { background: var(--coral) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 3v10M3.5 8.5 8 13l4.5-4.5' fill='none' stroke='%231F2D3D' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 1rem no-repeat; }
+:root[data-skin="model"] .topbar-right { gap: .5rem; }
+:root[data-skin="model"] .topbar :is(.icon-btn, .pill-btn, .game-menu-btn) { height: 2.5rem; }
+:root[data-skin="model"] .topbar .icon-btn { width: 2.5rem; }
+:root[data-skin="model"] .topbar :is(.pill-btn, .game-menu-btn) { border-radius: 999px; padding: 0 1rem; background: var(--panel); }
+
+/* ---------- time controls: a date pill and round speed keys ---------- */
+:root[data-skin="model"] .time-pill { padding: .35rem .45rem .45rem 1rem; gap: .6rem; }
+:root[data-skin="model"] .tp-date { font: 600 .98rem/1 var(--font-display); }
+:root[data-skin="model"] .time-pill .speed { border: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: visible; gap: .3rem; }
+:root[data-skin="model"] .speed > button {
+  width: 2.25rem; height: 2.25rem; min-width: 0; padding: 0; border: 2px solid var(--edge); border-radius: 50%;
+  background: var(--panel); box-shadow: 0 3px 0 var(--edge); font: 600 .95rem/1 var(--font-display);
+}
+:root[data-skin="model"] .speed > button:hover { background: var(--panel-2); }
+:root[data-skin="model"] .speed > button:active:not(:disabled), :root[data-skin="model"] .speed > button[aria-pressed="true"] { transform: translateY(2px); box-shadow: 0 1px 0 var(--edge); background-image: none; }
+:root[data-skin="model"] .speed > button[aria-pressed="true"] { background: var(--coral); color: var(--on-coral); }
+
+/* ---------- map furniture ---------- */
+:root[data-skin="model"] .zoom button + button { border-top: 2px solid var(--edge); }
+:root[data-skin="model"] .legend { font-weight: 700; color: var(--text); }
+:root[data-skin="model"] .legend i { height: 6px; border-radius: 3px; box-shadow: 0 0 0 1.5px var(--edge); }
+/* Airport codes on little pill signs; the hub's sign is inverted. */
+:root[data-skin="model"] .map-labels span {
+  font: 600 11.5px/1 var(--font-display); color: var(--text); text-shadow: none;
+  background: var(--panel); border: 2px solid var(--edge); border-radius: 999px; padding: 2px 6px 3px; box-shadow: 0 2px 0 var(--edge);
+}
+:root[data-skin="model"] .map-labels span.hub { font-size: 13px; background: var(--text); color: var(--panel); }
+
+/* ---------- pages ---------- */
+:root[data-skin="model"] :is(table.data, .fleet-types, .fleet-members, .hb-table, .comp-table) thead th { font: 800 .74rem var(--font-ui); text-transform: none; letter-spacing: .02em; color: var(--text-dim); }
+:root[data-skin="model"] table.data thead th { background: var(--panel); }
+:root[data-skin="model"] :is(table.data th, table.data td) { border-bottom: 2px solid var(--line); }
+:root[data-skin="model"] :is(table.data, .fleet-types) > tbody > tr:last-child > * { border-bottom: 0; }
+:root[data-skin="model"] table.data tbody th { font-weight: 800; }
+:root[data-skin="model"] table.data td.num { font: 700 .88rem var(--font-ui); font-variant-numeric: tabular-nums; }
+:root[data-skin="model"] table.data tbody tr:hover { background: var(--panel-2); }
+:root[data-skin="model"] tr.selected, :root[data-skin="model"] .routes-table tbody tr.selected { background: var(--coral-tint); box-shadow: inset 5px 0 0 var(--coral); }
+:root[data-skin="model"] .page > .table-wrap { padding: 0 .4rem .3rem; }
+:root[data-skin="model"] .routes-table .row-link { font: 600 .98rem var(--font-display); color: var(--text); }
+/* Load factor as a little pie (RoutesView sets --load). */
+:root[data-skin="model"] .lamps {
+  display: inline-block; width: 1.1rem; height: 1.1rem; margin-right: .5rem; vertical-align: -.25rem; border-radius: 50%; border: 2px solid var(--edge);
+  background: conic-gradient(var(--tone) calc(var(--load, 0) * 1turn), var(--panel-2) 0);
+}
+:root[data-skin="model"] .lamps i { display: none; }
+:root[data-skin="model"] .lamps.hi { --tone: var(--mint); } :root[data-skin="model"] .lamps.mid { --tone: var(--amber); } :root[data-skin="model"] .lamps.lo { --tone: var(--coral); }
+:root[data-skin="model"] .fleet-type-toggle { display: inline-flex; align-items: center; gap: .6rem; font-weight: 800; text-decoration: none; color: var(--text); }
+:root[data-skin="model"] .fleet-type-img { height: 2.3rem; width: 8.5rem; object-fit: contain; object-position: left center; }
+:root[data-skin="model"] .palette-list li.sel, :root[data-skin="model"] .af-list li.sel { background: var(--coral); color: var(--on-coral); }
+/* The start screen's region zoom keys press in coral like every other on-state. */
+:root[data-skin="model"] .start-map-zoom button[aria-pressed="true"] { background: var(--on-bg); border-color: var(--on-line); color: var(--on-ink); }
+:root[data-skin="model"] .signage { border: 2px solid var(--edge); border-radius: 12px; background: var(--panel); color: var(--text); font-family: var(--font-display); font-weight: 600; letter-spacing: .03em; }
+:root[data-skin="model"] .signage .sg-code { border: 2px solid var(--edge); border-radius: 8px; background: var(--coral); color: var(--on-coral); }
+
+/* ---------- form fields ---------- */
+:root[data-skin="model"] :is(input[type="text"], input[type="number"], input[type="search"], input:not([type]), select) {
+  border: 2px solid var(--edge); border-radius: 10px; background-color: var(--panel); color: var(--text); font-weight: 600;
+}
+:root[data-skin="model"] input[aria-invalid="true"] { border-color: var(--sev-alert); }
+:root[data-skin="model"] input[type="range"] { accent-color: var(--accent); }
+/* Checkbox and radio as little toy switches: an outlined square or disc that fills coral when on. */
+:root[data-skin="model"] :is(input[type="checkbox"], input[type="radio"]) {
+  appearance: none; -webkit-appearance: none; width: 1.05rem; height: 1.05rem; margin: 0 .35rem 0 0; flex: none; vertical-align: -.18rem; cursor: pointer;
+  background: var(--panel); border: 2px solid var(--edge); border-radius: 4px;
+}
+:root[data-skin="model"] input[type="radio"] { border-radius: 50%; }
+:root[data-skin="model"] :is(input[type="checkbox"], input[type="radio"]):checked { background: var(--coral); box-shadow: inset 0 0 0 2px var(--panel); }
+:root[data-skin="model"] :is(input[type="checkbox"], input[type="radio"]):disabled { cursor: not-allowed; opacity: .5; }
+:root[data-skin="model"] .cat-chip { white-space: nowrap; border: 2px solid var(--edge); }
+:root[data-skin="model"] .cat-chip.on { background: var(--coral-tint); }
+
+/* ---------- narrow and short windows ---------- */
+@media (max-height: 800px) {
+  :root[data-skin="model"] .toolbar { margin: .55rem 0 .65rem; padding: .35rem .45rem .5rem; }
+  :root[data-skin="model"] .tool-btn { height: 3.2rem; gap: .12rem; }
+}
+@media (max-width: 1000px) {
+  :root[data-skin="model"] .tool-btn { width: 3.2rem; height: 3rem; }
+  :root[data-skin="model"] .tool-btn .tool-label { display: none; }
+  :root[data-skin="model"] .stat::before { display: none; }
+  :root[data-skin="model"] .stat { padding: .3rem .9rem; }
+}
+/* Twelve buttons fit in one row down to about 630 px at this size; narrower windows scroll the dock (see shell.css). */
+@media (max-width: 780px) {
+  :root[data-skin="model"] .toolbar { gap: .3rem; }
+  :root[data-skin="model"] .tool-btn { width: 2.6rem; height: 2.7rem; border-radius: 13px; }
+  :root[data-skin="model"] .tool-sep { margin: 0 .1rem; }
+}
+/* Pills need more room than flat stats: below 900 px the top bar takes two rows (brand and buttons, then the figures). */
+@media (max-width: 900px) {
+  :root[data-skin="model"][data-theme] { --topbar-h: 6.4rem; }
+  :root[data-skin="model"] .topbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; align-content: center; padding: .4rem .6rem .6rem; gap: .5rem .5rem; }
+  :root[data-skin="model"] .brand { grid-column: 1; grid-row: 1; justify-self: start; min-width: 0; max-width: 100%; padding-right: .7rem; }
+  :root[data-skin="model"] .brand-name { max-width: none; }
+  :root[data-skin="model"] .topbar-right { grid-column: 2; grid-row: 1; }
+  :root[data-skin="model"] .stats { grid-column: 1 / -1; grid-row: 2; justify-content: center; }
+}
+@media (max-width: 560px) {
+  :root[data-skin="model"] .stats { justify-content: space-between; gap: .4rem; }
+  :root[data-skin="model"] .stat-date { display: grid; }
+  :root[data-skin="model"] .stat { padding: .2rem .6rem; }
+  :root[data-skin="model"] .stat .v { font-size: .88rem; }
+  :root[data-skin="model"] .main, :root[data-skin="model"] .distress-banner { margin-left: .5rem; margin-right: .5rem; }
+  :root[data-skin="model"] .toolbar { max-width: calc(100% - 1rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-skin="model"] :is(.tool-btn, .speed > button, .hud-btn, .fin-card.on), :root[data-skin="model"] :where(button:active:not(:disabled)) { transition: none; transform: none; }
+}
