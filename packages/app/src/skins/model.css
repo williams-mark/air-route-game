@@ -3,7 +3,7 @@
  * hall and the classic panels stay untouched when it is off.
  * Language: a tabletop diorama. Every object has a 2px ink outline and a solid lip under it; a button presses down into its lip;
  * the pressed or current one fills coral. Fredoka for headings and figures, Nunito for words (both OFL, bundled in main.tsx).
- * The map is a raised land tile with a beach on a toy sea with wave marks; airports stand as pins and aircraft fly as toy planes
+ * The map is a raised land tile with a beach on a toy sea with wave marks; airports are dots and aircraft fly as toy planes
  * (map/style.ts and map/layers.ts draw them when --map-diorama is 1 and --map-wave is set).
  * Palette from the "5 · Model Airport" board. Light only. Contrast: ink on page 12.4:1, ink on coral 5.1:1, muted on white 6.0:1.
  * White on coral fails (2.7:1), so coral always carries ink.
@@ -160,12 +160,12 @@
 :root[data-skin="model"] .zoom button + button { border-top: 2px solid var(--edge); }
 :root[data-skin="model"] .legend { font-weight: 700; color: var(--text); }
 :root[data-skin="model"] .legend i { height: 6px; border-radius: 3px; box-shadow: 0 0 0 1.5px var(--edge); }
-/* Airport codes on little pill signs; the hub's sign is inverted. */
+/* Airport codes as plain ink text with a white halo beside each dot (the pill signs on pins were removed, owner 20 Dec 2026). */
 :root[data-skin="model"] .map-labels span {
-  font: 600 11.5px/1 var(--font-display); color: var(--text); text-shadow: none;
-  background: var(--panel); border: 2px solid var(--edge); border-radius: 999px; padding: 2px 6px 3px; box-shadow: 0 2px 0 var(--edge);
+  font: 700 12px/1 var(--font-display); color: var(--text);
+  text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 1px 1px 0 #fff, -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff;
 }
-:root[data-skin="model"] .map-labels span.hub { font-size: 13px; background: var(--text); color: var(--panel); }
+:root[data-skin="model"] .map-labels span.hub { font-size: 14px; }
 
 /* ---------- pages ---------- */
 :root[data-skin="model"] :is(table.data, .fleet-types, .fleet-members, .hb-table, .comp-table) thead th { font: 800 .74rem var(--font-ui); text-transform: none; letter-spacing: .02em; color: var(--text-dim); }

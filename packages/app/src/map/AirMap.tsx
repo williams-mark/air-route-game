@@ -6,7 +6,7 @@ import type { Airport } from "@arg/contracts";
 import { readMapColors } from "./colors";
 import { applyStyleColors, buildStyle } from "./style";
 import type { RivalMapEdge } from "./layers";
-import { bandOf, buildAircraftLayer, buildGhostLayers, buildRivalEdges, buildRivalLayer, buildStaticLayers, declutterLabels, labelText, pinHeads, type Ghost, type ScreenFrame, type ZoomBand } from "./layers";
+import { bandOf, buildAircraftLayer, buildGhostLayers, buildRivalEdges, buildRivalLayer, buildStaticLayers, declutterLabels, labelText, type Ghost, type ScreenFrame, type ZoomBand } from "./layers";
 import { buildModel, toDisplay, type RouteGeo } from "./model";
 import { markerBudget, markerSpacing, selectMarkers } from "./lod";
 import { boundsFor, loadCamera, networkBounds, saveCamera } from "./presets";
@@ -80,7 +80,7 @@ export const AirMap = forwardRef<AirMapHandle, AirMapProps>(function AirMap(prop
   padRef.current = pad;
   const [band, setBand] = useState<ZoomBand>("far");
   const [ready, setReady] = useState(false);
-  const [lod, setLod] = useState<{ markers: Set<string>; labels: Set<string>; heads: Map<string, [number, number]> | null } | null>(null);
+  const [lod, setLod] = useState<{ markers: Set<string>; labels: Set<string>; } | null>(null);
   const airportsRef = useRef(airports);
   airportsRef.current = airports;
   const [tip, setTip] = useState<Tip | null>(null);
@@ -103,7 +103,7 @@ export const AirMap = forwardRef<AirMapHandle, AirMapProps>(function AirMap(prop
     const t = mapRef.current?.transform as unknown as { isLocationOccluded?: (l: maplibregl.LngLat) => boolean } | undefined;
     return !t?.isLocationOccluded?.(new maplibregl.LngLat(lon, lat));
   }).current;
-  // The live camera for pieces drawn a set number of pixels from their point (model look: pin heads, toy planes).
+  // The live camera for pieces drawn a set number of pixels from their point (model look: toy planes).
   // Use only once the map exists (`ready`).
   const frame = useRef<ScreenFrame>({
     project: (lon, lat) => mapRef.current!.project([lon, lat]),
@@ -218,14 +218,11 @@ export const AirMap = forwardRef<AirMapHandle, AirMapProps>(function AirMap(prop
       });
       const shown = model.airports.filter((a) => markers.has(a.id));
       const kept = declutterLabels(shown, model.rank, b, project, c.clientWidth, c.clientHeight);
-      // Model look: pin heads stand above their point, and each label sits beside its head. (A selected airport without a
-      // marker has no pin, so its ring stays on the point.)
-      const heads = colors.diorama ? pinHeads(shown, b, frame) : null;
-      setLod({ markers, labels: kept, heads });
+      setLod({ markers, labels: kept });
       const off = b === "near" ? 14 : b === "far" ? 12 : 9;
       setLabels(shown.filter((a) => kept.has(a.id)).map((a) => {
-        const h = heads?.get(a.id), p = project(a.lon, a.lat), y = h ? project(h[0], h[1]).y : p.y;
-        return { id: a.id, text: labelText(a, b), x: Math.round(p.x + off), y: Math.round(y), hub: model.hubs.has(a.id) };
+        const p = project(a.lon, a.lat);
+        return { id: a.id, text: labelText(a, b), x: Math.round(p.x + off), y: Math.round(p.y), hub: model.hubs.has(a.id) };
       }));
       setView((v) => v + 1);
     };
@@ -291,7 +288,7 @@ export const AirMap = forwardRef<AirMapHandle, AirMapProps>(function AirMap(prop
   }, [colors, ready]);
 
   const staticLayers = useMemo(
-    () => buildStaticLayers({ model, colors, band, selectedRoute: selectedRouteId, selectedAirport: selectedAirportId, labelIds: lod?.labels ?? null, markerIds: lod?.markers ?? null, allAirports: showAllAirports, visible, domLabels: true, focusAirport: focusAirportId, pinHeads: lod?.heads }),
+    () => buildStaticLayers({ model, colors, band, selectedRoute: selectedRouteId, selectedAirport: selectedAirportId, labelIds: lod?.labels ?? null, markerIds: lod?.markers ?? null, allAirports: showAllAirports, visible, domLabels: true, focusAirport: focusAirportId }),
     [model, colors, band, selectedRouteId, selectedAirportId, focusAirportId, lod, showAllAirports],
   );
 

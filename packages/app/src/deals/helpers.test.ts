@@ -4,7 +4,9 @@ import { applyCommand, brandCostsUsd, combinedCashUsd, DEAL_PARAMS, forceInbound
 import { cashOutlook, closingSteps, dealView, integrationFinished, integrationReview, integrationView, offerBlock, offerRisk, previewRisk, reserveChart, REVIEW_DAYS, RISK_TEXT } from "./helpers";
 
 describe("deal helpers", () => {
-  const s0: SimState = runDays(startingScenario(airports, aircraftTypes, 2015, { rivalField: "world" }), 125);
+  const s00: SimState = runDays(startingScenario(airports, aircraftTypes, 2015, { rivalField: "world" }), 125);
+  // Rivals start with the player's cash, so none can afford a premium in year one; fund them for the fixture.
+  const s0: SimState = { ...s00, rivals: { ...s00.rivals!, airlines: s00.rivals!.airlines.map((a) => ({ ...a, cash: a.cash + 1_500_000_000 })) } };
   const bid = forceInboundBid(s0)!;
   const deal = bid.deals!.active!;
   const rival = bid.rivals!.airlines.find((a) => a.id === deal.rivalId)!;

@@ -594,8 +594,15 @@ export function makeContext(
   return { airports, types, day, year: dayToDate(day).year, rng, player, demandFactor };
 }
 
-/** World field options at creation: difficulty intensity and the player's home hub (for WorldIntensity.homeRivals). */
-export interface WorldOptions { intensity?: WorldIntensity; homeHub?: Id }
+/**
+ * The player's starting position, which every world airline copies (owner, 20 Dec 2026: "all competitors should start in a similar
+ * situation to the player with equivalent starting conditions"): the same opening cash, about the same number of routes, and no
+ * more aircraft than the player has.
+ */
+export interface EqualStart { cashUsd: number; routes: number; fleet: number }
+
+/** World field options at creation: difficulty intensity, the player's home hub (for WorldIntensity.homeRivals) and start. */
+export interface WorldOptions { intensity?: WorldIntensity; homeHub?: Id; start?: EqualStart }
 
 /** Build the 2015 field. Deterministic in `seed`. */
 export function createRivals(
@@ -635,7 +642,7 @@ export function createRivals(
  * Build a starting network procedurally: walk the candidate markets from the bases in order of potential and open each one that the
  * true (noise-free) economics say pays, until `count` routes. Deterministic; shares the market with airlines already in `state`.
  */
-function seedNetwork(ctx: RivalCtx, state: RivalsState, air: RivalAirline, count: number) {
+function seedNetwork(ctx: RivalCtx, state: RivalsState, air: RivalAirline, count: number, fleetCap = Infinity) {
   const all = marketIndex(state);
   const spec = ARCHETYPES[air.archetype];
   for (const c of candidatePairs(ctx, air, count * 3)) {
@@ -651,6 +658,7 @@ function seedNetwork(ctx: RivalCtx, state: RivalsState, air: RivalAirline, count
       if (res && res.profit - res.ownership > 0) { route = cand; break; }
     }
     if (!route) continue;
+    if (!fitsFleetCap(air, ctx, route, fleetCap)) continue;
     air.nextRoute++;
     air.routes.push(route);
     const k = marketKey(c.a.id, c.b.id);
@@ -658,6 +666,15 @@ function seedNetwork(ctx: RivalCtx, state: RivalsState, air: RivalAirline, count
     acquireForSetup(air, ctx);
     air.memory[k] = quietMemory(ctx, "self");
   }
+}
+
+/** True when the airline can fly `route` as well as its routes without its fleet passing `cap` aircraft. */
+function fitsFleetCap(air: RivalAirline, ctx: RivalCtx, route: RivalRoute, cap: number): boolean {
+  if (!Number.isFinite(cap)) return true;
+  air.routes.push(route);
+  const extra = [...shortfall(air, ctx).values()].reduce((t, n) => t + n, 0);
+  air.routes.pop();
+  return air.fleet.length + extra <= cap;
 }
 
 function acquireForSetup(air: RivalAirline, ctx: RivalCtx) {
@@ -957,6 +974,9 @@ function reactToPlayerCuts(ctx: RivalCtx, rivals: RivalsState, sink: Sink) {
       const gapSeats = (was - is) * (seats[k] || rt.seatsPerFlight);
       rt.frequency = Math.min(spec.maxFrequency, prev + Math.max(1, Math.round((0.5 * gapSeats) / rt.seatsPerFlight)));
       if (!canAffordGrowth(air, ctx)) { rt.frequency = prev; continue; }
+      // An incumbent flying from an outstation at its block-hour cap cannot add flights: let the next incumbent answer instead of
+      // counting this one as the market's response (found with the equal-start field, 20 Dec 2026).
+      if (!withinStations(air, ctx, rt)) { rt.frequency = prev; continue; }
       worldGrowthCheck(ctx, sink, air, rt, prev, ` ${cause}`);
       mark(air);
       if (rt.frequency > prev) {
@@ -1418,6 +1438,18 @@ export function wageOverheadScale(base: Airport): number {
  * (random, seeded), a random archetype, a starting network built from its hub (`seedNetwork`: only routes the true economics say pay)
  * and a decision week of the cycle (spread evenly). Deterministic in `seed`.
  */
+/** An airline's own starting network, up to `count` routes and `cap` aircraft. A regional or low-cost airline that finds no paying
+ *  market at its hub (few short-haul neighbours in the data) becomes a network carrier instead, which may also fly long-haul. */
+function seedOwn(ctx: RivalCtx, state: RivalsState, air: RivalAirline, count: number, cap: number) {
+  seedNetwork(ctx, state, air, count, cap);
+  if (air.routes.length === 0 && air.archetype !== "legacy") {
+    air.archetype = "legacy";
+    air.maxRoutes = WORLD_FIELD.maxRoutes.legacy;
+    seedNetwork(ctx, state, air, Number.isFinite(cap) ? count : WORLD_FIELD.seedRoutes.legacy[0], cap);
+  }
+  for (const r of air.routes) air.memory[marketKey(r.origin, r.destination)] ??= quietMemory(ctx, "self");
+}
+
 function createWorldRivals(airports: readonly Airport[], types: readonly AircraftType[], seed: number, playerRoutes: readonly Route[], day: Day, opts: WorldOptions = {}): RivalsState {
   const ctx = makeContext(new Map(airports.map((a) => [a.id, a])), new Map(types.map((t) => [t.id, t])), day, makeRng(mixSeed(seed, 0x30e1d)), playerRoutes);
   ctx.world = true;
@@ -1438,26 +1470,30 @@ function createWorldRivals(airports: readonly Airport[], types: readonly Aircraf
   const hubs = [...near, ...regional, ...shuffled(top.filter((a) => !chosen.has(a.id)), ctx.rng)].slice(0, intensity.airlines);
   const weeks = shuffled(hubs.map((_, i) => i % intensity.decisionCycleWeeks), ctx.rng);
   const used = new Set<string>();
+  const eq = opts.start;
+  const cap = eq ? Math.max(1, eq.fleet) : Infinity;
+  const counts: number[] = [];
   hubs.forEach((hub, i) => {
     const archetype = pickArchetype(ctx.rng);
     const [lo, hi] = WORLD_FIELD.seedRoutes[archetype];
-    const count = lo + Math.floor(ctx.rng() * (hi - lo + 1));
+    const count = eq ? Math.max(1, eq.routes) : lo + Math.floor(ctx.rng() * (hi - lo + 1));
+    counts.push(count);
     const name = worldName(ctx.rng, used);
     used.add(name);
-    const air = newAirline(ctx, `w${i}`, name, archetype, [hub.id], WORLD_FIELD.cashPerRoute[archetype] * count, { scope: { world: true }, maxRoutes: WORLD_FIELD.maxRoutes[archetype] });
+    const cash = eq ? eq.cashUsd : WORLD_FIELD.cashPerRoute[archetype] * count;
+    const air = newAirline(ctx, `w${i}`, name, archetype, [hub.id], cash, { scope: { world: true }, maxRoutes: WORLD_FIELD.maxRoutes[archetype] });
     worldify(air, ctx, weeks[i]!);
     state.airlines.push(air);
-    seedNetwork(ctx, state, air, count);
-    // A regional or low-cost airline that finds no paying market at its hub (few short-haul neighbours in the data) becomes a
-    // network carrier instead, which may also fly long-haul.
-    if (air.routes.length === 0 && archetype !== "legacy") {
-      air.archetype = "legacy";
-      air.maxRoutes = WORLD_FIELD.maxRoutes.legacy;
-      seedNetwork(ctx, state, air, WORLD_FIELD.seedRoutes.legacy[0]);
-    }
-    for (const r of air.routes) air.memory[marketKey(r.origin, r.destination)] ??= quietMemory(ctx, "self");
+    // Old rule: each airline seeds its own network, then incumbents fill the player's markets on top. Equal start: incumbents
+    // first, so an incumbent route counts toward the airline's routes and fleet like any other.
+    if (!eq) seedOwn(ctx, state, air, count, cap);
   });
-  seedIncumbents(ctx, state, playerRoutes, intensity.startCoverage ?? 0);
+  if (eq) {
+    seedIncumbents(ctx, state, playerRoutes, intensity.startCoverage ?? 0, cap);
+    state.airlines.forEach((air, i) => seedOwn(ctx, state, air, counts[i]!, cap));
+  } else {
+    seedIncumbents(ctx, state, playerRoutes, intensity.startCoverage ?? 0);
+  }
   state.nextAirline = state.airlines.length;
   return state;
 }
@@ -1475,7 +1511,7 @@ function createWorldRivals(airports: readonly Airport[], types: readonly Aircraf
  * airline is tried. At most WORLD_FIELD.maxStartIncumbents airlines per market. Deterministic; draws from the creation rng only for
  * the new aircraft's ages.
  */
-function seedIncumbents(ctx: RivalCtx, state: RivalsState, playerRoutes: readonly Route[], coverage: number) {
+function seedIncumbents(ctx: RivalCtx, state: RivalsState, playerRoutes: readonly Route[], coverage: number, fleetCap = Infinity) {
   if (coverage <= 0) return;
   const done = new Set<string>();
   const started = new Map<RivalAirline, number>();
@@ -1521,6 +1557,7 @@ function seedIncumbents(ctx: RivalCtx, state: RivalsState, playerRoutes: readonl
         // Outstations (an existing one, or the one this route would open) keep within OUTSTATION_PARAMS.blockHoursPerWeek.
         const capped = [...(air.outstations ?? []), ...(station ? [station.id] : [])].filter((o) => o === a.id || o === b.id);
         if (capped.some((o) => stationHours(air, ctx, o, route) > OUTSTATION_PARAMS.blockHoursPerWeek + 1e-9)) continue;
+        if (!fitsFleetCap(air, ctx, route, fleetCap)) continue;
         const res = evaluateMarket(ctx, a, b, [...(all.get(k) ?? []), { air, route }]).get(route);
         if (res && res.profit > 0) { air.nextRoute++; placed = route; break; }
       }

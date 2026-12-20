@@ -22,7 +22,7 @@ const ICONS = {
   glyph: { x: 64, y: 0, width: 64, height: 64, mask: true },
 };
 
-/** The live camera, for pieces drawn a set number of pixels from a map point (the model look's toy planes and pin heads). */
+/** The live camera, for pieces drawn a set number of pixels from a map point (the model look's toy planes). */
 export interface ScreenFrame {
   project: (lon: number, lat: number) => { x: number; y: number };
   unproject: (x: number, y: number) => [number, number];
@@ -47,23 +47,6 @@ export function offsetFrom(f: ScreenFrame, lon: number, lat: number): ((dx: numb
   return (dx, dy) => [lon + lx * dx + ly * dy, lat + ax * dx + ay * dy];
 }
 
-/** How far a model-look airport pin's head stands above its point, in pixels: the largest head radius in the band plus a stem
- *  about 6 px long. */
-export const pinLift = (band: ZoomBand) => (band === "far" ? 13 : band === "mid" ? 12 : 15);
-
-/**
- * Model look: where each airport pin's head goes, straight above its point on screen. An airport left out (its head would fall
- * off the globe's edge) keeps its head on the point. `AirMap` works these out with the labels, so a label always sits by its head.
- */
-export function pinHeads(airports: Airport[], band: ZoomBand, f: ScreenFrame): Map<string, [number, number]> {
-  const lift = pinLift(band), out = new Map<string, [number, number]>();
-  for (const a of airports) {
-    const s = f.project(a.lon, a.lat), h = f.unproject(s.x, s.y - lift);
-    if (lands(f, h, s.x, s.y - lift)) out.set(a.id, [a.lon + wrapLon(h[0] - a.lon), h[1]]);
-  }
-  return out;
-}
-
 const tierColor = (c: MapColors, t: ProfitTier): Rgba => c[t];
 const withA = (c: Rgba, a: number): Rgba => [c[0], c[1], c[2], a];
 
@@ -85,8 +68,6 @@ export interface LayerInput {
   visible?: (lon: number, lat: number) => boolean;
   /** Show every airport even in the far band (route creation: all airports are clickable). */
   allAirports?: boolean;
-  /** Model look (`colors.diorama`): pin heads from `pinHeads`. With them, airports are drawn as pins standing on their point. */
-  pinHeads?: Map<string, [number, number]> | null;
 }
 
 /**
@@ -145,28 +126,11 @@ export function buildStaticLayers(inp: LayerInput): Layer[] {
   const showGlyph = false as boolean;
   const near = band === "near";
   const isHub = (a: Airport) => model.hubs.has(a.id);
-  // Model look: each airport is a map pin, its head lifted above the point on a stem, a shadow where the stem meets the table.
-  // Routes still end at the point, like string between pins on a board. Heads move with the camera (rebuilt with the markers).
-  const heads = c.diorama ? inp.pinHeads : null;
-  const headOf = (a: Airport): [number, number] => heads?.get(a.id) ?? [a.lon, a.lat];
-  if (heads) {
-    layers.push(
-      new ScatterplotLayer<Airport>({
-        id: "airport-pin-foot", parameters: ON_TOP, billboard: true, data: shown, getPosition: (a) => [a.lon, a.lat],
-        getRadius: 2.6, radiusUnits: "pixels", getFillColor: withA(c.airportStroke, 80), pickable: false, updateTriggers: { getFillColor: [c] },
-      }),
-      new PathLayer<Airport>({
-        id: "airport-pin-stem", parameters: ON_TOP, data: shown, getPath: (a) => [[a.lon, a.lat], headOf(a)], getColor: c.airportStroke,
-        getWidth: 2, widthUnits: "pixels", capRounded: true, pickable: false, updateTriggers: { getColor: [c], getPath: [heads] },
-      }),
-    );
-  }
-
   layers.push(
     new ScatterplotLayer<Airport>({
-      id: "airport-select", parameters: ON_TOP, billboard: true, data: selAp ? [selAp] : [], getPosition: headOf,
+      id: "airport-select", parameters: ON_TOP, billboard: true, data: selAp ? [selAp] : [], getPosition: (a) => [a.lon, a.lat],
       getRadius: near ? 16 : 12, radiusUnits: "pixels", filled: false, stroked: true, getLineColor: c.airportHub,
-      getLineWidth: 2.5, lineWidthUnits: "pixels", updateTriggers: { getLineColor: [c], getRadius: [band], getPosition: [heads] },
+      getLineWidth: 2.5, lineWidthUnits: "pixels", updateTriggers: { getLineColor: [c], getRadius: [band] },
     }),
   );
   if (showGlyph) {
@@ -181,11 +145,11 @@ export function buildStaticLayers(inp: LayerInput): Layer[] {
   } else {
     layers.push(
       new ScatterplotLayer<Airport>({
-        id: "airports", parameters: ON_TOP, billboard: true, data: shown, getPosition: headOf,
+        id: "airports", parameters: ON_TOP, billboard: true, data: shown, getPosition: (a) => [a.lon, a.lat],
         getRadius: (a) => (far && !allAirports ? 7 : far ? (isHub(a) ? 7 : 5) : near ? (isHub(a) ? 9 : 7) : isHub(a) ? 6 : 4.2), radiusUnits: "pixels",
         getFillColor: (a) => (isHub(a) ? c.airportHub : c.airportFill), getLineColor: c.airportStroke,
         getLineWidth: 1.6, lineWidthUnits: "pixels", stroked: true, pickable: true, autoHighlight: true,
-        highlightColor: [255, 255, 255, 120], updateTriggers: { getRadius: [band, allAirports], getFillColor: [c], getLineColor: [c], getPosition: [heads] },
+        highlightColor: [255, 255, 255, 120], updateTriggers: { getRadius: [band, allAirports], getFillColor: [c], getLineColor: [c] },
       }),
     );
   }
