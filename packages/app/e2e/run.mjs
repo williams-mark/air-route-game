@@ -309,11 +309,15 @@ for (const theme of themes) {
     await page.waitForTimeout(600);
     // The pair is already flown: Open route is disabled up front and the reason is on screen (it used to be clickable and fail with a toast).
     assert(await page.getByRole("button", { name: "Open route" }).isDisabled(), "Open route should be disabled for an existing pair");
-    const dupText = await page.locator(".rc-msgs").innerText().catch(() => "");
-    assert(/already flown/i.test(dupText), `duplicate reason not shown. Text: ${dupText.slice(0, 200)}`);
+    // The reason is now a way out: "You fly LAX–SFO: open it" closes the draft and opens the flown route.
+    const open = page.locator(".rc-existing");
+    const dupText = await open.innerText().catch(() => "");
+    assert(/you fly lax.sfo/i.test(dupText), `duplicate reason not shown. Text: ${dupText.slice(0, 200)}`);
     await shot(page, theme, "route-duplicate");
+    await open.click();
+    await page.waitForTimeout(400);
+    assert(!(await page.locator(".route-panel.sandbox").count()), "the draft should close after opening the flown route");
     await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: /Cancel|Close/ }).first().click({ timeout: 1500 }).catch(() => {});
   });
 
   await check(theme, "route creator: profit bars agree with the headline (no all-red chart beside a profit)", async () => {

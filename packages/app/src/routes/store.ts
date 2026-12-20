@@ -48,7 +48,7 @@ interface CreationState {
 export const useCreation = create<CreationState>((set, get) => ({
   open: false, origin: null, destination: null, pick: "origin", prevSpeed: 0,
   begin: (origin) => {
-    if (get().open) { if (origin) get().assign(origin, "origin"); return; }
+    if (get().open) { if (useUi.getState().view !== "map") useUi.getState().setView("map"); if (origin) get().assign(origin, "origin"); return; }
     // Tutorial, before deregulation: the Board picks the routes, so the route creator stays shut (the bridge refuses them too).
     if (regulated(bridge.getState().tutorial)) { useToasts.getState().push("info", REGULATED_MESSAGE); return; }
     const prev = bridge.getState().speed;

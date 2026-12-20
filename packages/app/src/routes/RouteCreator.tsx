@@ -260,7 +260,7 @@ function PairSandbox({ originId, destinationId }: { originId: string; destinatio
     : issue ? issue.message
     : hoursShort ? `Not enough block hours free at ${originId}: fewer flights or another aircraft.`
     : null;
-  const footMsgs = [existingMsg, issueMsg, fareMsg, lfMsg, openError].filter((m): m is string => !!m);
+  const footMsgs = [issueMsg, fareMsg, lfMsg, openError].filter((m): m is string => !!m);
   const mix = (Object.keys(market.shares) as Array<keyof typeof market.shares>);
   const kRivals = real
     ? [
@@ -349,7 +349,7 @@ function PairSandbox({ originId, destinationId }: { originId: string; destinatio
         <section className="rc-sec rc-result" aria-label="Projection">
           <div className="rc-out" aria-live="polite" aria-busy={settling} title={`${MONTHS[year.month]} ${year.year}${livePrev ? ", on your fleet" : ", standalone model"}. ${basis.tip}`}>
             <div className="rc-profit">
-              <span className="k">{profitLabel}</span>
+              <span className="k">{profitLabel}{!settling && <span className="rc-basis"> · {basis.short}</span>}</span>
               <span className={`big ${!showProfit || settling ? "settling" : ev!.profit >= 0 ? "pos" : "neg"}`}>{showProfit ? usdSigned(ev!.profit) : "–"}</span>
             </div>
             <Ring value={lfVal} label="Load" tone={lfVal === null ? undefined : lfVal >= 0.75 ? "pos" : lfVal >= 0.55 ? "mid" : "neg"} title="Load factor" />
@@ -388,7 +388,13 @@ function PairSandbox({ originId, destinationId }: { originId: string; destinatio
         </section>
       </div>
       <div className="rc-foot">
-        <div className="rc-msgs" aria-live="polite">{footMsgs.map((m) => <Chip key={m} tone="alert" role="alert">{m}</Chip>)}</div>
+        <div className="rc-msgs" aria-live="polite">
+          {existing && existingMsg && (
+            <button type="button" className="rc-existing" title={`${existingMsg} Open it to change its flights, aircraft or fares.`}
+              onClick={() => { end(); selectUi({ kind: "route", id: existing.id }); }}>You fly {routeName(existing)}: open it</button>
+          )}
+          {footMsgs.map((m) => <Chip key={m} tone="alert" role="alert">{m}</Chip>)}
+        </div>
         <button type="button" onClick={() => end()}>Cancel</button>
         <button type="button" className="primary" disabled={!typeId || !parsed || !lf.ok || !!blockedReason} title={blockedReason ?? undefined} onClick={open}>{cuts.length > 0 && !blockedReason ? "Open and cut flights" : "Open route"}</button>
       </div>
@@ -415,7 +421,7 @@ function FareStrip({ text, onChange, km, from, to, suggested, suggestedTitle, on
               <label htmlFor={`rc-fare-${c}`}>{SHORT_CABIN[c]}</label>
               <div className="rp-fare-in">
                 <span aria-hidden="true">$</span>
-                <input id={`rc-fare-${c}`} type="number" inputMode="numeric" min={1} step={1} value={text[c]} placeholder={String(hint)}
+                <input id={`rc-fare-${c}`} type="number" inputMode="numeric" min={1} step={1} value={text[c]} placeholder={c === "Y" ? "req." : "–"}
                   title={`${c === "Y" ? "Required" : "Optional; blank = not offered"}. Market fare $${hint}: double-click to use it.`} onDoubleClick={() => { if (text[c] === "") onChange({ ...text, [c]: String(hint) }); }} onChange={(e) => onChange({ ...text, [c]: e.target.value })} aria-invalid={note !== null || undefined} />
               </div>
               {note && <div className="rp-input-note" role="status">{note}</div>}

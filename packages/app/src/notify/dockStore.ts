@@ -2,7 +2,14 @@ import { create } from "zustand";
 import { parseSaved, type Corner, type Pt } from "./dockLogic";
 
 const KEY = "arg-dock";
-const initial = (() => { try { return parseSaved(localStorage.getItem(KEY)); } catch { return parseSaved(null); } })();
+// With nothing saved, a phone-width window starts with the dock as its small pill: open, it covers a third of the map.
+const initial = (() => {
+  let raw: string | null = null;
+  try { raw = localStorage.getItem(KEY); } catch { /* ignore */ }
+  const d = parseSaved(raw);
+  const narrow = typeof window !== "undefined" && (window.matchMedia?.("(max-width: 560px)").matches ?? false);
+  return raw === null && narrow ? { ...d, minimized: true } : d;
+})();
 
 interface DockState {
   minimized: boolean;

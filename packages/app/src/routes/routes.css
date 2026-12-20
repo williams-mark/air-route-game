@@ -338,3 +338,5 @@ tr.selected { background: var(--panel-2); box-shadow: inset 3px 0 0 var(--accent
    notification dock step aside instead of floating over its footer and chart. They come back when the creator closes. */
 body:has(.route-panel.sandbox:not(.picking)) :is(.time-pill, .dock) { display: none; }
 @media (max-width: 900px) { .route-panel.sandbox:not(.picking) { bottom: 14px; } }
+.rc-basis { text-transform: none; letter-spacing: 0; font-weight: 600; opacity: .8; }
+.rc-existing { font-size: .8rem; padding: .3rem .7rem; border-color: var(--sev-warn); }
