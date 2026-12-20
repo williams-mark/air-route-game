@@ -25,10 +25,11 @@ The owner asked for the open items from the Model Airport build to be fixed, and
     - The model dock fits in one row down to about 630 px, with smaller keys below 780 px.
     - Hall's signs drop their words below 1280 px rather than push Board, Finance and Settings off the band.
     - Narrower still, the row scrolls: the mouse wheel scrolls it sideways, the hidden end fades, and the open view's button scrolls into sight.
-- **Playable artifact** (owner request, 17 Dec 2026): "Air.io", https://claude.ai/artifact/S6URYD4UJ1V1mwPG7aaj3i, private to the owner. It is a new artifact; the public "Air Route Game: departure hall" link still serves the 15 Dec build.
-  - It is `build:single` of ef465e7 with a `claude:search` meta tag added to the copy (9.3 MB).
-  - Checked before upload under a strict content policy: it starts, runs the clock, and draws toy planes, pins and waves. There were no errors, policy violations or outside requests.
-  - In the artifact viewer, Export does nothing, because the viewer grants no downloads. Saves stay in the viewer's browser storage only.
+- **Playable artifact** (owner request, 17 and 20 Dec 2026): the public game link, https://claude.ai/artifact/86RkKqWdaFAqUF34vsKYFm, now serves `build:single` of ef465e7 and is renamed "Air.io" (was "Air Route Game: departure hall").
+  - The copy carries a `claude:search` meta tag (9.3 MB). It was published in replace mode, which dropped the 125 loose `aircraft/*.webp` files: the single build inlines them and never fetches those paths.
+  - Checked before upload under a strict content policy. It starts, runs the clock, and draws toy planes, pins, waves and all four fleet pictures. There were no errors, policy violations or outside requests.
+  - Export works there, because that artifact declares the `downloads` capability (`save/saves.ts` uses it). Saves themselves stay in each viewer's browser storage.
+  - A private copy, "Air.io" (https://claude.ai/artifact/S6URYD4UJ1V1mwPG7aaj3i), holds the same build without `downloads`, so Export there says it is not available. It is redundant now.
 
 ### Left
 - Classic, below 561 px: "Competitors" is clipped in the 48 px side rail. This is older than the branch, and a fix needs a second, shorter label.
