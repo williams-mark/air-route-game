@@ -80,7 +80,6 @@ export function FrequencyBars({ points, bestFreq, current, onPick, cap = Infinit
       {bestIdx >= 0 && (
         <text x={Math.min(Math.max(bx(bestIdx), L + 30), W - R - 30)} y={T - 8} textAnchor="middle" className="best-label">{`Best ${bestFreq}/wk`}</text>
       )}
-      <text x={W - R} y={H - 1} textAnchor="end" className="axis">flights per week, each way</text>
     </svg>
   );
 }

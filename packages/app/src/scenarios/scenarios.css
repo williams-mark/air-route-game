@@ -1,5 +1,7 @@
-.start-card.scenarios-open { width: min(52rem, 100%); }
-.scenarios { display: flex; flex-direction: column; gap: .9rem; }
+.start-card.scenarios-open { width: min(52rem, 100%); overflow: hidden; }
+/* The grid scrolls and the brief sits under it as a footer, so it never covers a card (it used to be sticky over the grid). */
+.scenarios { display: flex; flex-direction: column; gap: .9rem; min-height: 0; flex: 1 1 auto; }
+.scn-grid { overflow-y: auto; min-height: 9rem; flex: 1 1 auto; grid-auto-rows: max-content; align-content: start; padding: 3px 3px 6px; margin: -3px; }
 .scn-head { display: flex; align-items: center; gap: .8rem; }
 .scn-head h1 { margin: 0; }
 .scn-back { padding: .35rem .8rem; }
@@ -17,7 +19,7 @@
 .scn-easy { color: var(--pos); }
 .scn-medium { color: var(--accent); }
 .scn-hard { color: var(--neg); }
-.scn-detail { position: sticky; bottom: 0; z-index: 1; box-shadow: 0 -6px 14px -10px rgba(0, 0, 0, .35); display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .8rem 1rem; border-radius: 12px; background: var(--panel-2); }
+.scn-detail { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .8rem 1rem; border-radius: 12px; background: var(--panel-2); }
 .scn-detail p { margin: 0; }
 .scn-airline { margin: 0 0 .15rem; font-size: .78rem; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
 .scn-brief { font-weight: 600; }
@@ -27,4 +29,7 @@
 .scn-start:hover { filter: brightness(1.08); }
 .start-scenarios { display: flex; flex-direction: column; align-items: flex-start; gap: .15rem; text-align: left; padding: .7rem 1rem; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); color: var(--text); }
 .start-scenarios span { font-size: .8rem; color: var(--text-dim); }
-@media (max-width: 40rem) { .scn-detail { flex-direction: column; align-items: stretch; } }
+@media (max-width: 40rem) {
+  .scn-detail { flex-direction: column; align-items: stretch; gap: .6rem; padding: .7rem .8rem; }
+  .scn-brief { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: .9rem; }
+}

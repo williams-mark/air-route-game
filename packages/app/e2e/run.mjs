@@ -359,7 +359,7 @@ for (const theme of themes) {
       assert(await p.getByRole("button", { name: "Open route" }).isDisabled(), "Open route should be disabled before LAS has aircraft");
       // Cash in the top bar ("$152.55M"; the hall look draws it with flaps, so wait for them to settle).
       const cashM = async () => { await p.waitForTimeout(1500); const t = (await p.locator(".stat").filter({ has: p.locator(".k", { hasText: /^Cash$/ }) }).locator(".v").textContent()).replace(/\s/g, ""); return parseFloat(t.replace(/[^0-9.]/g, "")) * (t.includes("B") ? 1000 : t.includes("M") ? 1 : 1e-6); };
-      const unlockBtn = unlockBox.getByRole("button", { name: /Unlock hub for \$/ });
+      const unlockBtn = unlockBox.getByRole("button", { name: /Unlock hub \$/ });
       const costM = parseFloat((await unlockBtn.innerText()).replace(/[^0-9.]/g, "")) * ((await unlockBtn.innerText()).includes("M") ? 1 : 1e-3);
       const cash0 = await cashM();
       await unlockBtn.click();
@@ -617,7 +617,11 @@ for (const theme of themes) {
     assert((await p2.locator("#start-hub option").count()) >= 55, "hub list should offer about 60 airports");
     await p2.locator("#start-airline").fill("Thames Air");
     // The home airport is picked on the map: zoom to Europe and click London Heathrow; the list follows.
+    // Zooming to Europe moves the home airport there (its largest hub), so the list never names a city off the map.
     await p2.locator(".start-map").getByRole("button", { name: "Europe" }).click();
+    assert((await p2.locator("#start-hub").inputValue()) === "LHR", "zooming to Europe should pick its largest hub");
+    await p2.locator('.start-map .hub[data-id="CDG"]').click();
+    assert((await p2.locator("#start-hub").inputValue()) === "CDG", "clicking CDG on the map should choose it");
     await p2.locator('.start-map .hub[data-id="LHR"]').click();
     assert((await p2.locator("#start-hub").inputValue()) === "LHR", "clicking LHR on the map should choose it");
     await p2.getByRole("button", { name: "Start game" }).click();
@@ -703,7 +707,7 @@ for (const theme of themes) {
     const txt = await block.innerText();
     assert(/ATL/.test(txt) && /DTW/.test(txt) && /PHL/.test(txt), "the cuts should name ATL, DTW and PHL: " + txt);
     await shot(p4, theme, "route-displaced");
-    await block.getByRole("button", { name: "Protect them" }).click();
+    await block.getByRole("button", { name: "Keep them" }).click();
     await p4.waitForTimeout(600);
     assert((await p4.locator(".rc-displace").count()) === 0, "Protect them should leave no cuts");
     const f = Number(await freqIn.inputValue());

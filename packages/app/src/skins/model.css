@@ -250,6 +250,10 @@
   :root[data-skin="model"] .stat .v { font-size: .88rem; }
   :root[data-skin="model"] .main, :root[data-skin="model"] .distress-banner { margin-left: .5rem; margin-right: .5rem; }
   :root[data-skin="model"] .toolbar { max-width: calc(100% - 1rem); }
+  /* Twelve views cannot share one row on a phone; scrolling hid five of them (playtest round 2). Two rows of six, 44 px each. */
+  :root[data-skin="model"] .toolbar { flex-wrap: wrap; justify-content: center; overflow: visible; gap: .35rem; margin: .4rem 0 .55rem; padding: .35rem .4rem .45rem; }
+  :root[data-skin="model"] .tool-btn { width: 2.75rem; height: 2.75rem; }
+  :root[data-skin="model"] .tool-sep { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   :root[data-skin="model"] :is(.tool-btn, .speed > button, .hud-btn, .fin-card.on), :root[data-skin="model"] :where(button:active:not(:disabled)) { transition: none; transform: none; }

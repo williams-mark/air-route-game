@@ -208,6 +208,16 @@ function PairSandbox({ originId, destinationId }: { originId: string; destinatio
   // When only bars past the hours cap are green, the caption must say the cap is the problem, not the market.
   const aboveCapWins = sweep.some((p) => p.feasible && p.frequency > capFreq && p.profit > 0);
   const best = useMemo(() => { const b = bestFrequency(sweep.filter((p) => p.frequency <= capFreq)); return b && b.profit > 0 ? b : null; }, [sweep, capFreq]);
+  // Open at Best: the first frequency above is priced at the market fare, the bars at their own opening fares, so the two often
+  // disagreed (3/wk against a starred 10/wk in playtests). Once the bars are priced, an untouched draft moves to Best, once. Best is
+  // capped at the free hours, so the move never takes aircraft off another route.
+  const firstFreq = useRef(freq);
+  const snapped = useRef(false);
+  useEffect(() => {
+    if (snapped.current || !ownFares || !best) return;
+    snapped.current = true;
+    if (freq === firstFreq.current && best.frequency !== freq) setFreq(best.frequency);
+  }, [ownFares, best]); // eslint-disable-line react-hooks/exhaustive-deps
   // "Use best" now comes from the same sweep as the bars and the headline, so it is offered only when it beats the current figure.
   const useBest = best && (!livePrev || best.profit > livePrev.figures.profit) ? { frequency: best.frequency, profit: best.profit } : null;
   const selectedType = aircraftTypes.find((t) => t.id === typeId);
@@ -341,7 +351,7 @@ function PairSandbox({ originId, destinationId }: { originId: string; destinatio
           {sweep.length > 0 && (
             <div className="rc-chart" title={livePrev ? "Where profit peaks by frequency. Click a bar to price it on your fleet." : "Click a bar to pick it."}>
               <FrequencyBars points={sweep} bestFreq={best?.frequency ?? null} current={hoursShort ? achievable : freq} onPick={setFreq} cap={capFreq} capWhere={originId} />
-              {!best && <p className="hint rc-chart-basis" data-testid="rc-chart-basis">{aboveCapWins ? `Only frequencies past ${originId}'s free hours make money; outlined bars need more aircraft.` : ownFares ? "No frequency makes money at its suggested fare." : "No frequency makes money at the fares below."}</p>}
+              {!best && <p className="hint rc-chart-basis" data-testid="rc-chart-basis">{aboveCapWins ? "Outlined bars need more aircraft." : ownFares ? "Loses money at any frequency." : "Loses money at any frequency at these fares."}</p>}
             </div>
           )}
         </section>
@@ -356,9 +366,9 @@ function PairSandbox({ originId, destinationId }: { originId: string; destinatio
             <Ring value={week && !noFlights ? week.snapshot.playerShare : null} label="Share" title={`Your share of everyone who flies this market (you and rivals).${carry !== null ? ` You would carry ${carry}% of ${Math.round(week!.snapshot.weeklyDemand).toLocaleString()} potential passengers a week each way.` : ""}`} />
           </div>
           <div className="rc-chips">
-            {capLine && <Chip tone="warn" role="status" title={capLine}>Capped at {achievable}/wk</Chip>}
+            {capLine && achievable > 0 && <Chip tone="warn" role="status" title={capLine}>Capped at {achievable}/wk</Chip>}
             {substituted && <Chip tone="info" role="status" title={substituted}>Flown by {substituted.replace(/^Planned .*?, flown by /, "")}</Chip>}
-            {planned && <Chip tone="info" role="status" title="No free aircraft today; figures use the standalone model">Planned, not flying yet</Chip>}
+            {planned && <Chip tone="info" role="status" title="No free aircraft today; figures use the standalone model">No free aircraft</Chip>}
             {partial && <Chip tone="info" role="status" title="Your fleet can fly this share of the round trips">Fleet flies {Math.round(livePrev!.operatedFraction * 100)}%</Chip>}
             {ev && !ev.feasible && <Chip tone="alert" role="alert" title={ev.infeasibleReasons.join("; ")}>{ev.infeasibleReasons[0] ?? "Not feasible"}</Chip>}
           </div>
@@ -411,7 +421,7 @@ function FareStrip({ text, onChange, km, from, to, suggested, suggestedTitle, on
 }) {
   return (
     <fieldset className="rc-fares">
-      <legend>Fares <span className="hint">one way</span>{suggested !== null && <button type="button" className="rc-sugg" title={suggestedTitle} onClick={onSuggested}><IconStar size={12} />{usd(suggested)}</button>}</legend>
+      <legend title="One way, per passenger">Fares{suggested !== null && <button type="button" className="rc-sugg" title={suggestedTitle} onClick={onSuggested}><IconStar size={12} />{usd(suggested)}</button>}</legend>
       <div className="rc-fare-row">
         {[...CABINS].reverse().map((c) => {
           const hint = fareHint(km, c, from, to);

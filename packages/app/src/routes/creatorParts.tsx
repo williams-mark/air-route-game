@@ -58,7 +58,7 @@ export function DisplacedBlock({ cuts, companyEffect, onProtect, usdSigned }: {
         Cuts {cuts.map((c, i) => <span key={c.name}>{i > 0 && " · "}<b className="rc-nw">{c.name} {c.before}→{c.after}</b></span>)} /wk
         {companyEffect !== null && <> · company {usdSigned(companyEffect)}/wk</>}
       </span>
-      <button type="button" className="link-btn" onClick={onProtect}>Protect them</button>
+      <button type="button" className="link-btn" onClick={onProtect} title="Lower this route's frequency so no other route loses flights">Keep them</button>
     </div>
   );
 }
@@ -83,7 +83,7 @@ export function FuelCheck({ fuelWeekly, priceUsdPerGallon, day, profit, usd, usd
   const tip = `Fuel is ${usd(fuelWeekly)} a week at ${gal} a gallon, the price on ${date}. At ${pct}% more, with passengers, fares and other costs held, profit is ${usdSigned(adverse)} a week.${trendHint}`;
   if (compact) return (
     <p className="rc-fuel compact" data-testid="fuel-check" title={tip}>
-      <span className="k">Fuel</span> {usd(fuelWeekly)}/wk <span className="sep" aria-hidden="true">·</span> <span className="rc-nw">+{pct}%: <b className={adverse >= 0 ? "pos" : "neg"}>{usdSigned(adverse)}</b></span>
+      <span className="k">Fuel</span> {usd(fuelWeekly)}/wk <span className="sep" aria-hidden="true">·</span> <span className="rc-nw">if fuel +{pct}%: <b className={adverse >= 0 ? "pos" : "neg"}>{usdSigned(adverse)}</b></span>
     </p>
   );
   return (

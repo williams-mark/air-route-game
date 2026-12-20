@@ -128,7 +128,7 @@ export async function quickSave(): Promise<void> {
   useToasts.getState().push(o.ok ? "good" : "alert", o.ok ? `Saved to ${slotName(slot)} · ${formatDate(day)}` : o.message);
 }
 
-type Stage = "menu" | "setup" | "scenarios";
+type Stage = "menu" | "setup" | "scenarios" | "load";
 type Difficulty = "easy" | "medium" | "hard";
 
 /** A row of radio-style buttons: one choice from a few. */
@@ -169,7 +169,6 @@ export function StartScreen() {
   const hubs = useMemo(() => hubCandidates(airports, START_HUB_COUNT), []);
   const hubGroups = useMemo(() => hubsByContinent(hubs), [hubs]);
   const [msg, setMsg] = useState<Outcome | null>(null);
-  const [showLoad, setShowLoad] = useState(false);
   const latest = metas ? latestSlot(metas) : null;
 
   const begin = (o: Outcome) => { setMsg(o); if (o.ok) { freshStart(); setStart(false); setDialog(null); push("good", o.message); } };
@@ -179,7 +178,7 @@ export function StartScreen() {
   const startScenario = (sc: Scenario) => {
     bridge.newGame?.(sc.seed, { hub: sc.hub, name: sc.airline, startYear: sc.year, presentYear, campaignYears: sc.campaignYears, difficulty: sc.difficulty, scenario: sc.id, ...(sc.pandemic ? { pandemic: true } : {}), ...(sc.takeoverBidDays !== undefined ? { takeoverBidDays: sc.takeoverBidDays } : {}), ...(sc.fuelShocks ? { fuelShocks: sc.fuelShocks } : {}) });
     bridge.setSpeed(0);
-    begin({ ok: true, message: `${sc.airline}: ${goalText(sc.goal)} Paused: press Space to start.` });
+    begin({ ok: true, message: `${sc.airline}: ${goalText(sc.goal)} Press Space to start the clock.` });
     useUi.setState({ briefing: true });
   };
   const startTutorial = () => {
@@ -194,7 +193,7 @@ export function StartScreen() {
     if (fleetErr) { setMsg({ ok: false, message: fleetErr }); return; }
     bridge.newGame?.(parsed, { hub, name: airline, startYear: yearNum, presentYear, campaignYears: campaign === "endless" ? null : Number(campaign), difficulty, ...(fleetMode === "custom" ? { startFleet: shownPicks } : {}) });
     bridge.setSpeed(0);
-    begin({ ok: true, message: `New game (${difficulty}), seed ${parsed}, ${yearNum}, ${airline.trim() || STARTING_AIRLINE} at ${hub}. Paused: press Space to start.` });
+    begin({ ok: true, message: `Welcome to ${airline.trim() || STARTING_AIRLINE}. Press Space to start the clock.` });
     useUi.setState({ briefing: true });
   };
   const status = (<>
@@ -203,13 +202,13 @@ export function StartScreen() {
   </>);
 
   if (stage === "scenarios") return (
-    <Modal label="Scenarios" scrimClassName="start" className="start-card scenarios-open" initialFocus='.scn-card[aria-checked="true"]' closeOnEscape={false} closeOnBackdrop={false} onClose={() => undefined}>
+    <Modal key="scenarios" label="Scenarios" scrimClassName="start" className="start-card scenarios-open" initialFocus='.scn-card[aria-checked="true"]' closeOnBackdrop={false} onClose={() => setStage("menu")}>
       <ScenariosPage onBack={() => setStage("menu")} onStart={startScenario} />
     </Modal>
   );
 
   if (stage === "setup") return (
-    <Modal label="Start screen" scrimClassName="start" className="start-card setup-card" initialFocus="#start-airline" closeOnEscape={false} closeOnBackdrop={false} onClose={() => undefined}>
+    <Modal key="setup" label="Start screen" scrimClassName="start" className="start-card setup-card" initialFocus="#start-airline" closeOnBackdrop={false} onClose={() => { setStage("menu"); setMsg(null); }}>
       <form className="setup" onSubmit={(e) => { e.preventDefault(); submit(); }}>
         <header className="setup-head">
           <button type="button" className="setup-back" onClick={() => { setStage("menu"); setMsg(null); }} aria-label="Back to the title menu">{"←"} Back</button>
@@ -253,14 +252,35 @@ export function StartScreen() {
         {fleetMode === "custom" && <div className="start-fleet-wrap"><StartFleet year={yearNum} picks={shownPicks} onChange={setPicks} />{fleetErr && shownPicks.length > 0 && <p className="start-hint bad">{fleetErr}</p>}</div>}
         <footer className="setup-foot">
           {status}
+          {fleetErr !== null && shownPicks.length === 0 && <p className="start-hint setup-why">Add at least one aircraft.</p>}
           <button type="submit" className="primary setup-go" disabled={fleetErr !== null}>Start game</button>
         </footer>
       </form>
     </Modal>
   );
 
+  if (stage === "load") {
+    const saved = ALL_SLOTS.filter((s) => (metas ?? []).some((m) => m.slot === s));
+    return (
+      <Modal key="load" label="Load game" scrimClassName="start" className="start-card load-card" initialFocus=".slot button, .save-files button" closeOnBackdrop={false} onClose={() => { setStage("menu"); setMsg(null); }}>
+        <header className="setup-head">
+          <button type="button" className="setup-back" onClick={() => { setStage("menu"); setMsg(null); }} aria-label="Back to the title menu">{"←"} Back</button>
+          <h1>Load game</h1>
+        </header>
+        {metas && saved.length === 0 && <p className="load-empty">No saved games in this browser yet.</p>}
+        {saved.length > 0 && (
+          <ul className="slots" aria-label="Save slots">
+            {saved.map((s) => (<SlotRow key={s} slot={s} meta={(metas ?? []).find((m) => m.slot === s)} mode="load" busy={slotBusy} onLoad={() => load(s)} />))}
+          </ul>
+        )}
+        <FileButtons importOnly onResult={begin} />
+        {status}
+      </Modal>
+    );
+  }
+
   return (
-    <Modal label="Start screen" scrimClassName="start title-scene" className="title-card" closeOnEscape={false} closeOnBackdrop={false} onClose={() => undefined}>
+    <Modal key="menu" label="Start screen" scrimClassName="start title-scene" className="title-card" closeOnEscape={false} closeOnBackdrop={false} onClose={() => undefined}>
       <div className="title-sky" aria-hidden="true"><i className="cloud c1" /><i className="cloud c2" /><i className="cloud c3" /></div>
       <div className="title-art"><TitleGlobe className="title-globe" /></div>
       <div className="title-menu">
@@ -276,16 +296,8 @@ export function StartScreen() {
           <button className={`title-btn ${latest ? "" : "start-primary"}`} onClick={() => { setStage("setup"); setMsg(null); }}><strong>New game</strong></button>
           <button type="button" className="title-btn start-scenarios" data-testid="open-scenarios" onClick={() => setStage("scenarios")}><strong>Scenarios</strong></button>
           {bridge.setTutorial && <button className="title-btn start-tutorial" onClick={startTutorial}><strong>Tutorial</strong></button>}
-          <button className="title-btn" aria-expanded={showLoad} onClick={() => setShowLoad((v) => !v)}><strong>Load game</strong></button>
+          <button className="title-btn" onClick={() => { setStage("load"); setMsg(null); }}><strong>Load game</strong></button>
         </nav>
-        {showLoad && (
-          <div className="title-load">
-            <ul className="slots" aria-label="Save slots">
-              {ALL_SLOTS.map((s) => (<SlotRow key={s} slot={s} meta={(metas ?? []).find((m) => m.slot === s)} mode="load" busy={slotBusy} onLoad={() => load(s)} />))}
-            </ul>
-            <FileButtons importOnly onResult={begin} />
-          </div>
-        )}
         {status}
       </div>
       <p className="title-foot">{airports.length.toLocaleString("en-US")} airports {"·"} {aircraftTypes.length} aircraft types {"·"} build {__BUILD_SHA__}</p>

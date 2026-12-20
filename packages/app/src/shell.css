@@ -279,6 +279,8 @@ kbd { font: inherit; font-size: .74rem; padding: .08rem .4rem; border: 1px solid
 .game-menu-list { position: absolute; right: 0; top: calc(100% + .35rem); z-index: 60; min-width: 15rem; display: flex; flex-direction: column; padding: .35rem;
   background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); }
 .game-menu-list > button { text-align: left; border: 0; background: transparent; padding: .5rem .6rem; border-radius: 6px; display: flex; justify-content: space-between; gap: 1rem; }
+/* The Game button moves along the row on a phone (the offer pill can push it left): pin the menu to the screen's right edge. */
+@media (max-width: 560px) { .game-menu-list { position: fixed; top: 3.6rem; right: .5rem; left: auto; max-width: calc(100vw - 1rem); } }
 .game-menu-list > button:hover, .game-menu-list > button:focus-visible { background: var(--panel-2); }
 .game-menu-list kbd { font-size: .72rem; color: var(--text-dim); }
 .game-menu-list hr { border: 0; border-top: 1px solid var(--line); margin: .3rem 0; width: 100%; }

@@ -58,10 +58,10 @@ export function HubMoveCallout({ originId, destinationId, typeId, available, nee
     }
     return (
       <div className="rc-callout" role="group" aria-label={`${code} is not a hub`}>
-        <p title="Routes start from a hub or an outstation. A base is bought on its own, outside the route draft."><b>{code}</b> is not a base yet · separate purchase</p>
+        <p title="Routes start from a hub or an outstation. A base is bought on its own, outside the route draft."><b>{code}</b> isn't one of your bases</p>
         <div className="rc-callout-acts">
-          <button type="button" className="primary" disabled={cash < stationCost} title={cash < stationCost ? "Not enough cash" : `${OUTSTATION_PARAMS.blockHoursPerWeek} block h/wk through ${code}`} onClick={() => setBuying("openOutstation")}>Open outstation for {money(stationCost)}</button>
-          <button type="button" disabled={cash < hubCost} title={cash < hubCost ? "Not enough cash" : "No block-hour limit"} onClick={() => setBuying("unlockHub")}>Unlock hub for {money(hubCost)}</button>
+          <button type="button" className="primary" disabled={cash < stationCost} title={cash < stationCost ? "Not enough cash" : `${OUTSTATION_PARAMS.blockHoursPerWeek} block h/wk through ${code}`} onClick={() => setBuying("openOutstation")}>Open outstation {money(stationCost)}</button>
+          <button type="button" disabled={cash < hubCost} title={cash < hubCost ? "Not enough cash" : "No block-hour limit"} onClick={() => setBuying("unlockHub")}>Unlock hub {money(hubCost)}</button>
         </div>
       </div>
     );
@@ -90,7 +90,7 @@ export function HubMoveCallout({ originId, destinationId, typeId, available, nee
   return (
     <div className="rc-callout" role="group" aria-label={`Move aircraft to ${code}`}>
       <p title={rows.length === 0 ? undefined : "Only idle aircraft can move"}>{why}</p>
-      {rows.length === 0 ? <p className="hint" title="Lower the frequency, pick another type, or order aircraft (Orders)">Nothing to move here</p> : (
+      {rows.length === 0 ? null : (
         <>
           {eligible.length === 0 && <p className="hint" title={`No idle aircraft at another base can fly ${code} to ${destinationId}`}>No idle aircraft fit</p>}
           {eligible.length > 0 && (

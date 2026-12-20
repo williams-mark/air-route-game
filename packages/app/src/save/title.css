@@ -17,7 +17,8 @@
 }
 .title-card:focus { outline: none; }
 
-.title-sky { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.title-sky { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.title-art, .title-menu, .title-foot { z-index: 1; }
 .cloud {
   position: absolute; display: block; height: 2.6rem; border-radius: 999px;
   background: var(--panel); border: 2px solid var(--edge, var(--line)); box-shadow: 0 4px 0 var(--edge, var(--line));
@@ -58,8 +59,6 @@
 :root[data-skin="model"] .title-btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 5px 0 var(--edge); }
 :root[data-skin="model"] .title-btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--edge); }
 
-.title-load { display: flex; flex-direction: column; gap: .5rem; width: min(100%, 26rem); padding: .7rem; border-radius: 14px; background: var(--panel); border: 2px solid var(--edge, var(--line)); }
-.title-load .slots { margin: 0; }
 .title-menu .save-msg:empty { display: none; }
 
 .title-foot { grid-column: 1 / -1; grid-row: 2; position: relative; margin: 0; font-size: .78rem; font-weight: 600; color: var(--text-dim); font-variant-numeric: tabular-nums; }
@@ -110,6 +109,11 @@
 .setup-adv summary { cursor: pointer; font-size: .8rem; font-weight: 700; color: var(--text-dim); margin-top: .4rem; }
 .setup-adv[open] { display: flex; flex-direction: column; gap: .4rem; }
 .setup-adv #start-seed { width: 9rem; }
+.setup-adv label { margin-top: .35rem; }
+.setup-why { margin: 0 auto 0 0; align-self: center; }
+.start-card.load-card { width: min(34rem, 100%); }
+.load-empty { margin: .4rem 0; color: var(--text-dim); }
+.load-card .save-msg:empty { display: none; }
 .setup-foot { display: flex; align-items: center; justify-content: flex-end; gap: 1rem; flex-wrap: wrap; }
 .setup-foot .save-msg { margin: 0 auto 0 0; }
 .setup-foot .save-msg:empty { display: none; }
