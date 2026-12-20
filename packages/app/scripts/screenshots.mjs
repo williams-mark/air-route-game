@@ -225,7 +225,7 @@ async function saveUiShots(theme) {
   // 3. Start screen with a save present (same browser profile -> same IndexedDB).
   page = await open("");
   await page.getByRole("button", { name: /Continue/ }).waitFor();
-  await page.getByRole("button", { name: "Load slot" }).click();
+  await page.getByRole("button", { name: "Load game" }).click();
   await snap(page, "start-continue");
   await page.close();
   if (problems.length) console.log("[saveui problems]", theme, problems.slice(0, 5));

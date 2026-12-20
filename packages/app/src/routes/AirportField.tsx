@@ -115,7 +115,7 @@ export function AirportField({ label, value, onChange, exclude = [], picking, on
         </ul>
       )}
       {open && options.length === 0 && <div className="af-none" role="status">No airport matches{activeCount ? " these filters" : ""}.</div>}
-      <div className="af-sub">{selected ? placeLabel(selected) : picking ? "Click an airport on the map." : " "}</div>
+      <div className="af-sub" title={selected ? placeLabel(selected) : undefined}>{selected ? selected.city : picking ? "Click an airport on the map." : " "}</div>
     </div>
   );
 }

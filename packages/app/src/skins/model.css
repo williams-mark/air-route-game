@@ -155,6 +155,13 @@
 :root[data-skin="model"] .speed > button:hover { background: var(--panel-2); }
 :root[data-skin="model"] .speed > button:active:not(:disabled), :root[data-skin="model"] .speed > button[aria-pressed="true"] { transform: translateY(2px); box-shadow: 0 1px 0 var(--edge); background-image: none; }
 :root[data-skin="model"] .speed > button[aria-pressed="true"] { background: var(--coral); color: var(--on-coral); }
+/* Phones: the date moves to the top bar, so the pill drops its left padding and the keys shrink; the collapsed notification pill then
+   fits beside it rather than stacking above it over the page. */
+@media (max-width: 560px) {
+  :root[data-skin="model"] .time-pill { padding: .3rem .35rem .4rem; gap: .3rem; }
+  :root[data-skin="model"] .time-pill .speed { gap: .2rem; }
+  :root[data-skin="model"] .speed > button { width: 2rem; height: 2rem; font-size: .88rem; }
+}
 
 /* ---------- map furniture ---------- */
 :root[data-skin="model"] .zoom button + button { border-top: 2px solid var(--edge); }

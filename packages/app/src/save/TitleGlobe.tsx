@@ -38,7 +38,7 @@ function landRings(): Ring[] {
 }
 
 /** Long-haul showcase routes between real airports in the data (skipped if an id is missing). */
-const SHOW = [["LAX", "HND"], ["JFK", "LHR"], ["LHR", "DXB"], ["DXB", "SIN"], ["SIN", "SYD"], ["LAX", "JFK"], ["GRU", "JFK"], ["HND", "SIN"], ["FRA", "JNB"], ["LAX", "HNL"]] as const;
+const SHOW = [["LAX", "HND"], ["JFK", "LHR"], ["LHR", "DXB"], ["DXB", "SIN"], ["SIN", "SYD"], ["LAX", "JFK"], ["GRU", "JFK"], ["HND", "SIN"], ["FRA", "JNB"], ["LAX", "HNL"], ["ORD", "FRA"], ["MEX", "LAX"]] as const;
 
 interface Arc { pts: [number, number, number][]; phase: number; speed: number }
 
@@ -81,7 +81,7 @@ export function TitleGlobe({ className }: { className?: string }) {
     const land = landRings();
     const routes = arcs();
     const col = {
-      sea: cssVar("--map-water", "#8FD0EC"), land: cssVar("--map-land-focus", "#A8D99A"), coast: cssVar("--map-land-border", "#8CC67E"),
+      sea: cssVar("--map-water", "#8FD0EC"), land: cssVar("--map-land-focus", "#A8D99A"),
       edge: cssVar("--edge", cssVar("--text", "#1F2D3D")), route: cssVar("--coral", cssVar("--accent", "#FF6F59")), dot: cssVar("--airport-fill", "#FFFFFF"),
       beach: cssVar("--map-coast-glow", "#F3E2B3"),
     };
@@ -97,7 +97,7 @@ export function TitleGlobe({ className }: { className?: string }) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
       const R = Math.min(w, h) / 2 - 10, cx = w / 2, cy = h / 2 - 4;
-      const secs = still ? 0 : (now - t0) / 1000;
+      const secs = still ? 0 : Math.max(0, now - t0) / 1000; // a frame's timestamp can predate t0
       const lam0 = (-118 - secs * 3.2) * RAD; // starts over Los Angeles and turns as the Earth does, 3.2 degrees a second
       const sl = Math.sin(tilt), cl = Math.cos(tilt);
       // Rotate a unit vector into view space: z toward the viewer.
@@ -153,8 +153,7 @@ export function TitleGlobe({ className }: { className?: string }) {
       }
       ctx.lineJoin = "round";
       ctx.strokeStyle = col.beach; ctx.lineWidth = 3; ctx.stroke();
-      ctx.fillStyle = col.land; ctx.fill();
-      ctx.strokeStyle = col.coast; ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = col.land; ctx.fill(); // the fill covers the inner half of every border, so only coasts keep a beach
 
       // Routes and the toy planes on them.
       ctx.lineCap = "round";
@@ -173,7 +172,7 @@ export function TitleGlobe({ className }: { className?: string }) {
           ctx.beginPath(); ctx.arc(cx + end[0] * R, cy - end[1] * R, 4, 0, Math.PI * 2);
           ctx.fillStyle = col.dot; ctx.fill(); ctx.strokeStyle = col.edge; ctx.lineWidth = 2; ctx.stroke();
         }
-        const t = (a.phase + secs * a.speed) % 1;
+        const t = (a.phase + secs * a.speed) % 1; // secs >= 0, so t is in [0, 1)
         const i = Math.min(sp.length - 2, Math.floor(t * (sp.length - 1)));
         const v = sp[i]!, n = sp[i + 1]!;
         if (v[2] > 0.05) plane(ctx, cx + v[0] * R, cy - v[1] * R, Math.atan2(-(n[1] - v[1]), n[0] - v[0]), col);

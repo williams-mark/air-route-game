@@ -607,6 +607,8 @@ for (const theme of themes) {
     p2.on("pageerror", (e) => errs.push(e.message));
     await p2.addInitScript(() => { try { localStorage.clear(); } catch {} });
     await p2.goto(`${base}?skin=${SKIN}`);
+    // The title menu comes first; New game opens the setup screen.
+    await p2.getByRole("navigation", { name: "Title menu" }).getByRole("button", { name: "New game" }).click({ timeout: 30000 });
     await p2.locator("#start-hub").waitFor({ timeout: 30000 });
     assert((await p2.locator("#start-hub option").count()) >= 55, "hub list should offer about 60 airports");
     await p2.locator("#start-airline").fill("Thames Air");
@@ -614,7 +616,7 @@ for (const theme of themes) {
     await p2.locator(".start-map").getByRole("button", { name: "Europe" }).click();
     await p2.locator('.start-map .hub[data-id="LHR"]').click();
     assert((await p2.locator("#start-hub").inputValue()) === "LHR", "clicking LHR on the map should choose it");
-    await p2.getByRole("button", { name: "New game" }).click();
+    await p2.getByRole("button", { name: "Start game" }).click();
     await p2.locator(".topbar .brand strong", { hasText: "Thames Air" }).waitFor({ timeout: 15000 });
     assert(/LHR/.test(await p2.locator(".brand").innerText()), "hub chip should say LHR");
     await p2.getByRole("button", { name: "Routes", exact: true }).click();
@@ -722,7 +724,8 @@ for (const theme of themes) {
     const line = p5.locator(".rc-fuel");
     await line.waitFor({ timeout: 8000 });
     const lt = await line.innerText();
-    assert(/\$\d+\.\d\d\/gal/.test(lt) && /\+20% fuel/.test(lt), "creator fuel line: " + lt);
+    // The creator's line is compact (cost and the +20% case); the price per gallon is in its tooltip.
+    assert(/fuel/i.test(lt) && /\+20%/.test(lt) && /\$\d+\.\d\d a gallon/.test((await line.getAttribute("title")) ?? ""), "creator fuel line: " + lt);
     await shot(p5, theme, "fuel-creator");
     await p5.keyboard.press("Escape");
     await p5.locator("body").click({ position: { x: 5, y: 5 } }).catch(() => {});

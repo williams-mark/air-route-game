@@ -39,11 +39,12 @@ const hub = flag("hub");
 await page.goto(hub ? `${base}?theme=dark` : `${base}?nostart=1&seed=2015&theme=dark&paused=1`);
 await page.waitForFunction(() => window.__argMap && window.__argMap.loaded(), null, { timeout: 30000 });
 if (hub) {
+  await page.getByRole("navigation", { name: "Title menu" }).getByRole("button", { name: "New game" }).click();
   await page.locator("#start-hub").waitFor();
   await page.locator("#start-airline").fill(flag("name", "Playtest Air"));
   await page.locator("#start-hub").selectOption(hub);
   await page.screenshot({ path: path.join(outDir, "start-screen.png") });
-  await page.getByRole("button", { name: "New game" }).click();
+  await page.getByRole("button", { name: "Start game" }).click();
   await page.waitForTimeout(1500);
   await page.keyboard.press("Space").catch(() => {});
   if ((await page.getByRole("button", { name: "Resume" }).count()) === 0) await page.keyboard.press("Space");

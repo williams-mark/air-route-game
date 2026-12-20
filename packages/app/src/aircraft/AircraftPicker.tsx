@@ -99,7 +99,7 @@ export function AircraftPicker({ label, value, onChange, year, types = aircraftT
   const summary = selected ? (
     <>
       <span className="ap-sum-name">{typeShortName(selected)}</span>
-      <span className="ap-sum-meta">{typicalSeats(selected)} seats (max {selected.maxSeats}) {"·"} <abbr title={rangeNote(selected)}>{selected.rangeKm.toLocaleString()} km nominal, {usableRangeKm(selected).toLocaleString()} usable</abbr> {"·"} {usd(selected.listPriceUsdM)}</span>
+      <span className="ap-sum-meta"><span title={`Up to ${selected.maxSeats} seats`}>{typicalSeats(selected)} seats</span> {"·"} <abbr title={`${rangeNote(selected)}; nominal ${selected.rangeKm.toLocaleString()} km`}>{usableRangeKm(selected).toLocaleString()} km</abbr> {"·"} {usd(selected.listPriceUsdM)}</span>
     </>
   ) : <span className="ap-sum-name">No aircraft type available</span>;
   const tabIdx = (cur: number, own: number, selectedIdx: number) => (cur >= 0 ? cur === own : selectedIdx >= 0 ? own === selectedIdx : own === 0) ? 0 : -1;

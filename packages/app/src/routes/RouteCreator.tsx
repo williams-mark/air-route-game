@@ -42,8 +42,8 @@ export function RouteCreator() {
     <>
       <header className="rp-head rc-head">
         <h2 id="rp-title" tabIndex={-1} ref={titleRef}>New route</h2>
-        <span className="rc-pill" role="status" title="Paused. The route is a draft until Open route; opening a hub or outstation is a separate purchase, paid when you confirm it.">
-          <IconPause size={13} />Route draft
+        <span className="rc-pill" role="status" aria-label="Paused: route draft" title="Paused. The route is a draft until Open route; opening a hub or outstation is a separate purchase, paid when you confirm it.">
+          <IconPause size={13} />
         </span>
         <button type="button" className="icon-btn sandbox-close" aria-label="Close sandbox and resume the clock" title="Close (Esc)" onClick={() => c.end()}><IconClose size={16} /></button>
       </header>
@@ -273,9 +273,11 @@ function PairSandbox({ originId, destinationId }: { originId: string; destinatio
   const partial = !!livePrev && !livePrev.ownershipIncluded && livePrev.operatedFraction > 0 && livePrev.operatedFraction < 1;
   // Same basis words as the route list and the route editor: the live model is before ownership unless it charges a notional lease.
   const basis = profitBasis(livePrev ? livePrev.ownershipIncluded : true);
-  const profitLabel = settling ? "Updating" : `Profit / wk${hoursShort ? ` at ${achievable}/wk` : ""}, ${basis.short}`;
+  const profitLabel = settling ? "Updating" : `Profit / wk${hoursShort ? ` at ${achievable}/wk` : ""}`;
   const showProfit = !!ev && !noFlights;
   const lfVal = showProfit ? ev!.loadFactor : null;
+  // Share of potential travellers (local passengers only, so it never exceeds the ring): in the Share ring's tooltip.
+  const carry = showProfit && !settling && week && week.snapshot.weeklyDemand > 0 ? Math.round(Math.min(1, week.playerPassengersOneWay / week.snapshot.weeklyDemand) * 100) : null;
   return (
     <>
       <section className="rc-strip" aria-label="Market">
@@ -293,9 +295,9 @@ function PairSandbox({ originId, destinationId }: { originId: string; destinatio
         </div>
         <div className="rc-mix">
           <div className="seg-bar" role="img" aria-label={`Segment mix: ${mix.map((m) => `${SEG_LABEL[m]} ${pct(market.shares[m])}`).join(", ")}`}>
-            {mix.map((m) => <span key={m} className={`seg-${m}`} style={{ flexGrow: market.shares[m] }} title={`${SEG_LABEL[m]} ${pct(market.shares[m])}`} />)}
+            {mix.map((m) => <span key={m} className={`seg-${m}`} style={{ flexGrow: market.shares[m] }} title={`${SEG_LONG[m]} ${pct(market.shares[m])}`} />)}
           </div>
-          <ul className="seg-legend" aria-hidden="true">{mix.map((m) => <li key={m} title={SEG_LONG[m]}><i className={`seg-${m}`} />{SEG_LABEL[m]} {pct(market.shares[m])}</li>)}</ul>
+          <span className="seg-top" aria-hidden="true">{(() => { const top = mix.reduce((x, y) => (market.shares[y] > market.shares[x] ? y : x)); return <><i className={`seg-${top}`} />{SEG_LABEL[top]} {pct(market.shares[top])}</>; })()}</span>
         </div>
         <div className="rc-rivals" data-testid="rc-competitors" aria-label="Competitors">
           <IconPlane size={16} />
@@ -339,7 +341,7 @@ function PairSandbox({ originId, destinationId }: { originId: string; destinatio
           {sweep.length > 0 && (
             <div className="rc-chart" title={livePrev ? "Where profit peaks by frequency. Click a bar to price it on your fleet." : "Click a bar to pick it."}>
               <FrequencyBars points={sweep} bestFreq={best?.frequency ?? null} current={hoursShort ? achievable : freq} onPick={setFreq} cap={capFreq} capWhere={originId} />
-              <p className="hint rc-chart-basis" data-testid="rc-chart-basis">{!best && aboveCapWins ? `Only frequencies past ${originId}'s free hours make money; outlined bars need more aircraft.` : ownFares ? (best ? "Each bar at its own suggested fare." : "No frequency makes money at its suggested fare.") : best ? "Every bar uses the fares below." : "No frequency makes money at the fares below."}</p>
+              {!best && <p className="hint rc-chart-basis" data-testid="rc-chart-basis">{aboveCapWins ? `Only frequencies past ${originId}'s free hours make money; outlined bars need more aircraft.` : ownFares ? "No frequency makes money at its suggested fare." : "No frequency makes money at the fares below."}</p>}
             </div>
           )}
         </section>
@@ -351,18 +353,11 @@ function PairSandbox({ originId, destinationId }: { originId: string; destinatio
               <span className={`big ${!showProfit || settling ? "settling" : ev!.profit >= 0 ? "pos" : "neg"}`}>{showProfit ? usdSigned(ev!.profit) : "–"}</span>
             </div>
             <Ring value={lfVal} label="Load" tone={lfVal === null ? undefined : lfVal >= 0.75 ? "pos" : lfVal >= 0.55 ? "mid" : "neg"} title="Load factor" />
-            <Ring value={week && !noFlights ? week.snapshot.playerShare : null} label="Share" title="Your share of everyone who flies this market (you and rivals); not of all potential travellers" />
+            <Ring value={week && !noFlights ? week.snapshot.playerShare : null} label="Share" title={`Your share of everyone who flies this market (you and rivals).${carry !== null ? ` You would carry ${carry}% of ${Math.round(week!.snapshot.weeklyDemand).toLocaleString()} potential passengers a week each way.` : ""}`} />
           </div>
-          {/* The same two denominators as the inspector (playtest d296682 #9): share of flyers on the ring, share of potential here. Both
-              from the same market evaluation and local passengers only, so the carry share can never exceed the ring. */}
-          {showProfit && !settling && week && week.snapshot.weeklyDemand > 0 && (
-            <p className="hint rc-carry" data-testid="rc-carry">
-              You would carry {Math.round(Math.min(1, week.playerPassengersOneWay / week.snapshot.weeklyDemand) * 100)}% of {Math.round(week.snapshot.weeklyDemand).toLocaleString()} potential/wk each way
-            </p>
-          )}
           <div className="rc-chips">
             {capLine && <Chip tone="warn" role="status" title={capLine}>Capped at {achievable}/wk</Chip>}
-            {substituted && <Chip tone="info" role="status">{substituted}</Chip>}
+            {substituted && <Chip tone="info" role="status" title={substituted}>Flown by {substituted.replace(/^Planned .*?, flown by /, "")}</Chip>}
             {planned && <Chip tone="info" role="status" title="No free aircraft today; figures use the standalone model">Planned, not flying yet</Chip>}
             {partial && <Chip tone="info" role="status" title="Your fleet can fly this share of the round trips">Fleet flies {Math.round(livePrev!.operatedFraction * 100)}%</Chip>}
             {ev && !ev.feasible && <Chip tone="alert" role="alert" title={ev.infeasibleReasons.join("; ")}>{ev.infeasibleReasons[0] ?? "Not feasible"}</Chip>}
@@ -371,7 +366,7 @@ function PairSandbox({ originId, destinationId }: { originId: string; destinatio
           {showProfit && !settling && (
             <FuelCheck fuelWeekly={livePrev ? livePrev.figures.fuelCost : week ? fuelCostWeekly(week.evaluation) : 0}
               priceUsdPerGallon={livePrev ? livePrev.figures.fuelUsdPerGallon : week?.evaluation.fuelUsdPerGallon ?? 0}
-              day={livePrev ? day : wkDay} profit={ev!.profit} usd={usd} usdSigned={usdSigned} />
+              day={livePrev ? day : wkDay} profit={ev!.profit} usd={usd} usdSigned={usdSigned} compact />
           )}
           <FareStrip text={fareText} onChange={setFareText} km={market.distanceKm} from={a} to={b}
             suggested={suggested && fareTouched && parsed?.Y !== suggested.Y ? suggested.Y : null}
@@ -420,13 +415,10 @@ function FareStrip({ text, onChange, km, from, to, suggested, suggestedTitle, on
               <label htmlFor={`rc-fare-${c}`}>{SHORT_CABIN[c]}</label>
               <div className="rp-fare-in">
                 <span aria-hidden="true">$</span>
-                <input id={`rc-fare-${c}`} type="number" inputMode="numeric" min={1} step={1} value={text[c]} placeholder={c === "Y" ? "req." : "–"}
-                  title={c === "Y" ? "Required" : "Optional; blank = not offered"} onChange={(e) => onChange({ ...text, [c]: e.target.value })} aria-invalid={note !== null || undefined} />
+                <input id={`rc-fare-${c}`} type="number" inputMode="numeric" min={1} step={1} value={text[c]} placeholder={String(hint)}
+                  title={`${c === "Y" ? "Required" : "Optional; blank = not offered"}. Market fare $${hint}: double-click to use it.`} onDoubleClick={() => { if (text[c] === "") onChange({ ...text, [c]: String(hint) }); }} onChange={(e) => onChange({ ...text, [c]: e.target.value })} aria-invalid={note !== null || undefined} />
               </div>
               {note && <div className="rp-input-note" role="status">{note}</div>}
-              <button type="button" className="link-btn rp-hint" onClick={() => onChange({ ...text, [c]: String(hint) })} title="Use the market fare" aria-label={`Market ${SHORT_CABIN[c]} fare $${hint}`}>
-                mkt ${hint}
-              </button>
             </div>
           );
         })}
