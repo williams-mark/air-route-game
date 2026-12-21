@@ -71,14 +71,17 @@ function applyScale(pct: number) {
   document.documentElement.style.fontSize = `${(16 * pct) / 100}px`;
 }
 
-const initialSkin: Skin = (() => {
-  try {
-    const q = new URLSearchParams(location.search).get("skin");
-    if ((SKINS as readonly string[]).includes(q ?? "")) return q as Skin;
-  } catch { /* ignore */ }
-  const s = read("arg-skin");
-  return (SKINS as readonly string[]).includes(s ?? "") ? (s as Skin) : "model";
-})();
+/**
+ * Players get the model look only (owner, 21 Dec 2026): Settings > Look is gone. The hall and classic code stays, reachable with
+ * `?skin=hall` or `?skin=classic` for development and e2e. A look saved by the old Settings row (`arg-skin`) is ignored, because it
+ * kept early players on the old look after model became the default.
+ */
+export function pickSkin(search: string): Skin {
+  const q = new URLSearchParams(search).get("skin");
+  return (SKINS as readonly string[]).includes(q ?? "") ? (q as Skin) : "model";
+}
+const initialSkin: Skin = (() => { try { return pickSkin(location.search); } catch { return "model"; } })();
+try { localStorage.removeItem("arg-skin"); } catch { /* storage blocked: nothing saved */ }
 const initialScale = (() => {
   const n = Number(read("arg-scale"));
   return (UI_SCALES as readonly number[]).includes(n) ? n : 100;
@@ -108,7 +111,7 @@ export const useUi = create<UiState>((set) => ({
   feedOpen: true,
   snoozed: [],
   dealPanel: null,
-  setSkin: (skin) => { applySkin(skin); write("arg-skin", skin); set({ skin }); },
+  setSkin: (skin) => { applySkin(skin); set({ skin }); },
   setExplain: (explain) => { if (explain) document.documentElement.dataset.explain = "1"; else delete document.documentElement.dataset.explain; set({ explain }); },
   // The route inspector belongs to the map and the Routes list: switching to any other screen closes it in the same click.
   setView: (view) => {

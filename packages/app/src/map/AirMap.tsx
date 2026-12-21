@@ -22,7 +22,7 @@ export interface AirMapProps {
   routes: MapRoute[];
   /** Sim-minutes. Aircraft positions are a pure function of this; hold it constant to pause. */
   simTime: number;
-  /** The UI look (Settings > Look); a change re-reads the map colours. */
+  /** The UI look (model for players; ?skin= for hall or classic); a change re-reads the map colours. */
   look?: string;
   preset: CameraPresetId;
   /** Increment to (re)fly to `preset`. */

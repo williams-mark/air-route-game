@@ -2,9 +2,11 @@
 The owner reported that PR #35 brought back the old style after PR #34's playful look was chosen.
 - **What actually regressed:** main still defaults to the model look. Its palette, fonts, toolbar, time pill and title screen are intact (screenshots of #34's head and main matched everywhere else). The one regression was in commit 8d38226 ("airports back to dots"): it dropped the model look's pill-sign labels as well as the pins, so airport codes fell back to the base haloed text from `theme.css`, the hall and classic label. That made the map read as the old style.
 - **Fix** (`skins/model.css`): the pill signs from #34 are restored beside each dot, with the hub's sign inverted. Airports stay dots, as the owner asked in the #35 session; the pins and stems are not restored.
-- **Not changed:** the published artifact (https://claude.ai/artifact/86RkKqWdaFAqUF34vsKYFm) still serves the PR #35 build until it is republished.
+- **Artifact:** after #36 merged, the public game link (https://claude.ai/artifact/86RkKqWdaFAqUF34vsKYFm) was republished from 96e29fc on 21 Dec 2026, version 1797828295-b711.
+- **Owner's "old style" on the public link (21 Dec):** the link served 96e29fc, but the owner's browser had an `arg-skin` saved from before the model look existed, so the title rendered in hall/classic. Settings > Look > Model fixed it. Anyone who picked a look before 17 Dec is stuck the same way. Fixed for everyone, next item.
+- **Model look only for players (owner, 21 Dec 2026):** Settings > Look is removed. `store.ts` `pickSkin` ignores the saved `arg-skin` and clears it on load, so players stuck on an old look get model. The hall and classic code is kept on purpose: `?skin=hall` and `?skin=classic` still reach it for development and e2e (hall e2e 36/36 after the change). New `src/skin.test.ts`; the e2e Settings check now looks for "UI scale" and asserts there is no Look row.
 - **Known, older than this branch:** on a 390 px phone, far-side labels (DUB, BOG) peek out beside the map controls. Main and #34 both show it; declutter does not avoid the overlay controls.
-- **Gate:** `pnpm typecheck && pnpm test && pnpm build` exit 0, 1,163 tests; e2e model 36/36.
+- **Gate** (after the Look removal): `pnpm typecheck && pnpm test && pnpm build` exit 0, 1,166 tests (app 418); e2e model 36/36, hall 36/36.
 
 ## claude/inspiring-dirac-q8tv8h: title screen, leaner route creator, equal rivals, phone layout (20 Dec 2026)
 The owner asked for a hard pass:
@@ -113,7 +115,7 @@ The owner asked for the open items from the Model Airport build to be fixed, and
     - The model dock fits in one row down to about 630 px, with smaller keys below 780 px.
     - Hall's signs drop their words below 1280 px rather than push Board, Finance and Settings off the band.
     - Narrower still, the row scrolls: the mouse wheel scrolls it sideways, the hidden end fades, and the open view's button scrolls into sight.
-- **Playable artifact** (owner request, 17 and 20 Dec 2026): the public game link, https://claude.ai/artifact/86RkKqWdaFAqUF34vsKYFm, serves `build:single` of 1ad97ac (PR #35, republished 20 Dec 2026, version 1797800478-42e2; was ef465e7) and is renamed "Air.io" (was "Air Route Game: departure hall").
+- **Playable artifact** (owner request, 17 and 20 Dec 2026): the public game link, https://claude.ai/artifact/86RkKqWdaFAqUF34vsKYFm, serves `build:single` of 96e29fc (main after PR #36, republished 21 Dec 2026, version 1797828295-b711; was 1ad97ac, then ef465e7) and is renamed "Air.io" (was "Air Route Game: departure hall").
   - The copy carries a `claude:search` meta tag (9.3 MB). It was published in replace mode, which dropped the 125 loose `aircraft/*.webp` files: the single build inlines them and never fetches those paths.
   - Checked before upload under a strict content policy. It starts, runs the clock, and draws toy planes, pins, waves and all four fleet pictures. There were no errors, policy violations or outside requests.
   - Export works there, because that artifact declares the `downloads` capability (`save/saves.ts` uses it). Saves themselves stay in each viewer's browser storage.
