@@ -96,7 +96,7 @@ for (const theme of themes) {
 
   await check(theme, "every view renders its key text", async () => {
     const views = [["Routes", "Routes", /routes/i], ["Fleet", "Fleet", /Your aircraft|Fleet/i], ["Orders / Offers", "Orders / Offers", /new order/i], ["Finance", "Finance", /Finance/i],
-      ["Settings", "Settings", /Look/i], ["Cabin designer", "Cabin designer", /./]];
+      ["Settings", "Settings", /UI scale/i], ["Cabin designer", "Cabin designer", /./]];
     for (const [btn, h1, body] of views) {
       await nav(page, btn);
       await heading(page, h1);
@@ -106,6 +106,7 @@ for (const theme of themes) {
     }
     await nav(page, "Routes"); assert(/LAX.SFO/.test(await page.locator("main.view").innerText()), "starting route LAX-SFO missing in Routes");
     await nav(page, "Fleet"); assert(/B737-800/.test(await page.locator("main.view").innerText()), "starting fleet missing in Fleet");
+    await nav(page, "Settings"); assert(await page.locator("#s-skin").count() === 0, "Settings should not offer a Look choice (model only since 21 Dec 2026)");
     await nav(page, "Map");
     await page.locator(".dock").waitFor();
   });

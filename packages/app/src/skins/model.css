@@ -1,5 +1,5 @@
 /*
- * Model-airport skin (Settings > Look; the default look). Everything is scoped to :root[data-skin="model"], so the departure
+ * Model-airport skin (the only look players get; Settings > Look was removed 21 Dec 2026). Everything is scoped to :root[data-skin="model"], so the departure
  * hall and the classic panels stay untouched when it is off.
  * Language: a tabletop diorama. Every object has a 2px ink outline and a solid lip under it; a button presses down into its lip;
  * the pressed or current one fills coral. Fredoka for headings and figures, Nunito for words (both OFL, bundled in main.tsx).

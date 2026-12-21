@@ -1,5 +1,5 @@
 /*
- * Departure-hall skin (Settings > Look). Everything here is scoped to :root[data-skin="hall"], so the classic look
+ * Departure-hall skin (kept, but players cannot pick it since 21 Dec 2026; reach it with ?skin=hall). Everything here is scoped to :root[data-skin="hall"], so the classic look
  * (theme.css, shell.css and the per-feature sheets) stays untouched when the skin is off.
  * The text budget (hidden intros and notes, the (i) button) is shared with the model look: skins/budget.css.
  * Language: blue wayfinding signs for navigation, navy split-flap tiles for live numbers, a departures board for the
